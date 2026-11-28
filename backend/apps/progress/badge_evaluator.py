@@ -216,6 +216,7 @@ class BadgeEvaluator:
                 # Guard against concurrent evaluation race conditions
                 try:
                     with transaction.atomic():
+                        # The UserBadge post-save handler mints its artifact here.
                         UserBadge.objects.get_or_create(user=user, badge=badge)
                 except IntegrityError:
                     # Race condition caught and handled gracefully; badge was already awarded

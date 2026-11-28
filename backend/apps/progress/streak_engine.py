@@ -212,7 +212,6 @@ class StreakEngine:
                 profile.longest_streak = profile.current_streak
 
             new_multiplier = cls.get_multiplier_for_streak(profile.current_streak)
-            profile.current_multiplier = new_multiplier
             profile.save()
 
             multiplier_unlocked = new_multiplier > old_multiplier

@@ -6,7 +6,7 @@ from django.db import transaction
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 
-from .models import DailyActivity, ExerciseAttempt, LessonProgress
+from .models import DailyActivity, ExerciseAttempt, LessonProgress, UserBadge
 from .streak_engine import get_user_local_date
 
 logger = logging.getLogger(__name__)
@@ -120,3 +120,11 @@ def on_xp_event(sender, instance, created, **kwargs):
             )
         except Exception as exc:
             logger.error("Failed to enqueue leaderboard update: %s", exc)
+
+
+@receiver(post_save, sender=UserBadge)
+def on_user_badge_awarded(sender, instance, created, **kwargs):
+    if created:
+        from apps.progress.services.badge_generator import mint_badge_artifact
+
+        mint_badge_artifact(instance)

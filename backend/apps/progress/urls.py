@@ -4,7 +4,10 @@ from .views import ExportNotesView  # ✅ ADDED
 from .views import QuizNonceView  # NEW: Imported the Nonce View
 from .views import (
     ActivityTimelineView,
+    BadgeExportView,
     BadgeListView,
+    BadgePreviewView,
+    BadgeVerificationView,
     BufferMetricsView,
     BulkProgressUpdateView,
     BulkSyncProgressView,
@@ -65,6 +68,21 @@ urlpatterns = [
     path("streak/recovery/", StreakRecoveryView.as_view(), name="streak-recovery"),
     path("export/pdf/", UserProgressPDFExportView.as_view(), name="export-pdf"),
     path("badges/", BadgeListView.as_view(), name="badges"),
+    path(
+        "badges/verify/<str:badge_uuid>/",
+        BadgeVerificationView.as_view(),
+        name="badge-verify",
+    ),
+    path(
+        "badges/<uuid:badge_uuid>/export/",
+        BadgeExportView.as_view(),
+        name="badge-export",
+    ),
+    path(
+        "badges/<uuid:badge_uuid>/preview/",
+        BadgePreviewView.as_view(),
+        name="badge-preview",
+    ),
     # Progress
     path("me/", MyProgressView.as_view(), name="my-progress"),
     path("bulk-sync/", BulkSyncProgressView.as_view(), name="bulk-sync"),
