@@ -10,6 +10,9 @@ from apps.content.models import Lesson
 from apps.core.fields import EncryptedCharField
 from apps.core.models import AuditableModel
 
+# Width x height x frames. At 4 bytes a pixel this is about 160 MB.
+MAX_ANIMATION_PIXELS = 40_000_000
+
 
 class MentorProfile(models.Model):
     """
@@ -209,6 +212,22 @@ class UserProfile(AuditableModel):
         related_name="users",
     )
 
+    # Opt-in adaptive challenge difficulty (Glicko-2), written only by
+    # apps.progress.services.adaptive_difficulty.
+    adaptive_difficulty_enabled = models.BooleanField(
+        default=False,  # pyright: ignore[reportArgumentType]
+        help_text="Adapt challenge difficulty to the learner's rating",
+    )
+    skill_rating = models.FloatField(
+        default=1500.0  # pyright: ignore[reportArgumentType]
+    )
+    rating_deviation = models.FloatField(
+        default=350.0  # pyright: ignore[reportArgumentType]
+    )
+    rating_volatility = models.FloatField(
+        default=0.06  # pyright: ignore[reportArgumentType]
+    )
+
     github_access_token = EncryptedCharField(max_length=255, blank=True, default="")
     github_access_token_hash = models.CharField(
         max_length=64, blank=True, default="", db_index=True
@@ -273,21 +292,57 @@ class UserProfile(AuditableModel):
         self.save(update_fields=["jwt_token_version", "last_password_change"])
 
     def _convert_to_webp(self, image_field):
-        """Helper method to convert an ImageField to WebP format."""
-        if image_field and not image_field.name.lower().endswith(".webp"):
+        """Helper method to convert an ImageField to WebP format.
+
+        The EXIF orientation is applied to the pixels first, because the WebP
+        output carries no EXIF data (which also drops GPS and camera details).
+        """
+        if not image_field:
+            return
+
+        is_webp = image_field.name.lower().endswith(".webp")
+        # A stored WebP is left alone; a new upload may still carry metadata.
+        if not is_webp or not image_field._committed:
             import os
             from io import BytesIO
 
             from django.core.files.base import ContentFile
-            from PIL import Image
+            from PIL import Image, ImageOps, ImageSequence
 
             img = Image.open(image_field)
 
-            if img.mode != "RGBA" and img.mode != "RGB":
-                img = img.convert("RGBA")
+            options = {"format": "WEBP", "quality": 85, "exif": b"", "xmp": b""}
+
+            # Only an RGB profile still describes the pixels after conversion.
+            if img.mode in ("RGB", "RGBA") and img.info.get("icc_profile"):
+                options["icc_profile"] = img.info["icc_profile"]
+
+            # Every frame of an animation is held in memory while it is encoded,
+            # so a very large one is stored as its first frame only.
+            if (
+                img.format == "WEBP"
+                and getattr(img, "is_animated", False)
+                and img.n_frames * img.width * img.height <= MAX_ANIMATION_PIXELS
+            ):
+                frames, durations = [], []
+                for frame in ImageSequence.Iterator(img):
+                    frame.load()
+                    durations.append(frame.info.get("duration", 0))
+                    frames.append(ImageOps.exif_transpose(frame.convert("RGBA")))
+                options.update(
+                    save_all=True,
+                    append_images=frames[1:],
+                    duration=durations,
+                    loop=img.info.get("loop", 0),
+                )
+                img = frames[0]
+            else:
+                img = ImageOps.exif_transpose(img)
+                if img.mode != "RGBA" and img.mode != "RGB":
+                    img = img.convert("RGBA")
 
             output = BytesIO()
-            img.save(output, format="WEBP", quality=85)
+            img.save(output, **options)
             output.seek(0)
 
             base_name = os.path.splitext(os.path.basename(image_field.name))[0]
@@ -375,6 +430,67 @@ class UserSession(models.Model):
                 UserSession.objects.filter(user=self.user).exclude(
                     pk__in=ids_to_keep
                 ).delete()
+
+
+class UserLoginHistory(models.Model):
+    """
+    One risk evaluation of a password login, with the outcome.
+
+    A challenged row also holds the hash of the emailed code.
+    """
+
+    ALLOWED = "allowed"
+    FLAGGED = "flagged"
+    CHALLENGED = "challenged"
+    CONFIRMED = "confirmed"
+    REJECTED = "rejected"
+
+    OUTCOME_CHOICES = [
+        (ALLOWED, "Allowed"),
+        (FLAGGED, "Risky but allowed"),
+        (CHALLENGED, "Email code required"),
+        (CONFIRMED, "Confirmed by email code"),
+        (REJECTED, "Wrong or expired code"),
+    ]
+    # Only these count as known behaviour when scoring later logins.
+    SUCCESSFUL_OUTCOMES = (ALLOWED, FLAGGED, CONFIRMED)
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="login_history",
+    )
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    user_agent = models.CharField(max_length=512, blank=True)
+    device_fingerprint = models.CharField(max_length=64)
+    latitude = models.FloatField(null=True, blank=True)
+    longitude = models.FloatField(null=True, blank=True)
+    country = models.CharField(max_length=64, blank=True)
+    asn = models.PositiveBigIntegerField(null=True, blank=True)
+    is_proxy = models.BooleanField(default=False)  # type: ignore[arg-type]
+    risk_score = models.PositiveSmallIntegerField(default=0)  # type: ignore[arg-type]
+    reasons = models.JSONField(default=list, blank=True)
+    outcome = models.CharField(max_length=16, choices=OUTCOME_CHOICES)
+    code_hash = models.CharField(max_length=64, blank=True, editable=False)
+    code_attempts = models.PositiveSmallIntegerField(default=0, editable=False)  # type: ignore[arg-type]
+    code_used = models.BooleanField(default=False, editable=False)  # type: ignore[arg-type]
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        db_table = "accounts_userloginhistory"
+        ordering = ["-created_at", "-id"]
+        indexes = [
+            models.Index(
+                fields=["user", "-created_at"], name="login_history_user_recent"
+            )
+        ]
+
+    def __str__(self):
+        return (
+            f"UserLoginHistory(user={self.user_id}, "  # type: ignore[attr-defined]
+            f"score={self.risk_score}, "
+            f"outcome={self.outcome})"
+        )
 
 
 class GitCredential(models.Model):
