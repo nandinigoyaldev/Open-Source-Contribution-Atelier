@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import uuid
+
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.exceptions import ObjectDoesNotExist
@@ -18,8 +20,10 @@ STREAK_MILESTONES = [
 ]
 
 
+
 class CodeSubmission(models.Model):
     objects = models.Manager()
+    id: int
 
     class Status(models.TextChoices):
         PENDING_REVIEW = "pending_review", "Pending Review"
@@ -163,6 +167,21 @@ class UserBadge(models.Model):
         ]
 
 
+class MintedBadge(models.Model):
+    user_badge = models.OneToOneField(
+        UserBadge, on_delete=models.CASCADE, related_name="minted_artifact"
+    )
+    badge_uuid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    score = models.PositiveIntegerField()
+    metadata = models.JSONField(default=dict)
+    signature = models.CharField(max_length=64)
+    issued_at = models.DateTimeField()
+    is_revoked = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["-issued_at"]
+
+
 class XPEvent(models.Model):
     """Tracks XP changes for a user from various source actions."""
 
@@ -196,7 +215,9 @@ class XPEvent(models.Model):
         ]
         constraints = [
             models.CheckConstraint(
-                check=models.Q(base_points__gte=0) & models.Q(base_points__lte=1000),
+                # Django 5.0 requires `check`; the installed stubs only expose `condition`.
+                check=models.Q(base_points__gte=0)  # type: ignore[call-arg]
+                & models.Q(base_points__lte=1000),
                 name="base_points_range_constraint",
             )
         ]
@@ -383,28 +404,30 @@ class QuizAttempt(models.Model):
 
     def __str__(self):
         return f"{self.user.username} - {self.question_id} - {'✓' if self.is_correct else '✗'}"
-
-
-import uuid
-
-
 class Certificate(models.Model):
     class DoesNotExist(ObjectDoesNotExist):
         pass
 
     objects = models.Manager()
+
     user = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="certificates"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="certificates",
     )
+
     course_name = models.CharField(
-        max_length=255, default="Open Source Contribution Course"
+        max_length=255,
+        default="Open Source Contribution Course",
     )
+
     verification_hash = models.CharField(
-        max_length=64,
-        unique=True,
-        default=uuid.uuid4,
-        db_index=True,
-    )
+    max_length=64,
+    unique=True,
+    default=uuid.uuid4,  # type: ignore[arg-type]
+    db_index=True,
+)
+
     issued_at = models.DateTimeField(auto_now_add=True)
     is_active = models.BooleanField(default=True)
 
@@ -413,7 +436,6 @@ class Certificate(models.Model):
 
     def __str__(self):
         return f"Certificate for {self.user.username} - {self.verification_hash}"
-
 
 class StreakProfile(models.Model):
     """Tracks daily coding streaks for a user."""
@@ -434,10 +456,6 @@ class StreakProfile(models.Model):
         from apps.progress.streak_engine import StreakEngine
 
         return StreakEngine.get_multiplier_for_streak(self.current_streak)
-
-    @current_multiplier.setter
-    def current_multiplier(self, value):
-        pass
 
     class Meta:
         indexes = [
@@ -568,6 +586,7 @@ class DailyActivity(models.Model):
         on_delete=models.CASCADE,
         related_name="daily_activities",
     )
+    user_id: int
     date = models.DateField()
     activity_type = models.CharField(max_length=64, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -609,7 +628,7 @@ class DailyActivity(models.Model):
             streak_profile, _ = StreakProfile.objects.select_for_update().get_or_create(
                 user=user
             )
-            obj, created = cls.objects.get_or_create(
+            _, created = cls.objects.get_or_create(
                 user=user,
                 date=date,
                 defaults={"activity_type": activity_type},
@@ -793,6 +812,7 @@ class WeeklyGoal(models.Model):
         on_delete=models.CASCADE,
         related_name="weekly_goals",
     )
+    user_id: int
     week_start_date = models.DateField(db_index=True)
     target_lessons = models.PositiveIntegerField(default=5)
     target_xp = models.PositiveIntegerField(default=500)
@@ -872,6 +892,8 @@ class LeaderboardArchive(models.Model):
 
 
 class ProgressBufferDeadLetter(models.Model):
+    id: int
+
     STATUS_PENDING, STATUS_REPLAYED, STATUS_DISCARDED = (
         "pending",
         "replayed",
@@ -972,6 +994,7 @@ class RewardTransactionSaga(models.Model):
         on_delete=models.CASCADE,
         related_name="reward_sagas",
     )
+    user_id: int
     status = models.CharField(
         max_length=20,
         choices=Status.choices,
@@ -1015,6 +1038,8 @@ class FinancialReward(models.Model):
         on_delete=models.CASCADE,
         related_name="financial_rewards",
     )
+    id: int
+    user_id: int
     saga_id = models.CharField(max_length=64, blank=True, default="", db_index=True)
     amount = models.DecimalField(max_digits=10, decimal_places=2)
     currency = models.CharField(max_length=10, default="USD")

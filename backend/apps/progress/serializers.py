@@ -49,6 +49,17 @@ class UserBadgeSerializer(serializers.ModelSerializer):
         return val if val else None
 
 
+class BadgeVerificationSerializer(serializers.Serializer):
+    badge_uuid = serializers.UUIDField()
+    user_handle = serializers.CharField(allow_blank=True)
+    badge_name = serializers.CharField(allow_blank=True)
+    badge_slug = serializers.CharField(allow_blank=True)
+    score = serializers.IntegerField()
+    score_definition = serializers.CharField(allow_blank=True)
+    issued_at = serializers.DateTimeField()
+    signature = serializers.CharField()
+
+
 class LessonProgressSerializer(serializers.ModelSerializer):
     lesson_slug = serializers.ReadOnlyField(source="lesson.slug")
 
