@@ -193,6 +193,12 @@ CORS_EXPOSE_HEADERS = [
     "X-RateLimit-Remaining",
     "X-RateLimit-Reset",
     "Retry-After",
+    # AI tutor daily token budget (see docs/API/rate-limits.md).
+    "X-AI-Token-Budget-Limit",
+    "X-AI-Token-Budget-Remaining",
+    "X-AI-Token-Budget-Reset",
+    "X-AI-Token-Budget-Scope",
+    "X-AI-Token-Budget-Warning",
 ]
 CORS_ALLOW_HEADERS = [*default_cors_headers, "x-request-id"]
 
@@ -393,7 +399,7 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "config.security_middleware.ContentSecurityPolicyMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
-    "django.middleware.gzip.GZipMiddleware",
+    "apps.core.middleware.compression.AdaptiveCompressionMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "apps.localization.middleware.LocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -417,6 +423,13 @@ MIDDLEWARE = [
     "allauth.account.middleware.AccountMiddleware",
     "django_prometheus.middleware.PrometheusAfterMiddleware",
 ]
+
+# Response compression (apps/core/middleware/compression.py). Bodies smaller than
+# COMPRESSION_MIN_SIZE bytes are sent as is. Brotli quality 5 came out smaller than
+# gzip level 6 on curriculum JSON at about the same CPU cost; 11 is far too slow for
+# per-request use (backend/scripts/benchmark_compression.py).
+COMPRESSION_MIN_SIZE = int(os.getenv("COMPRESSION_MIN_SIZE", "1024"))
+COMPRESSION_BROTLI_QUALITY = int(os.getenv("COMPRESSION_BROTLI_QUALITY", "5"))
 
 if TESTING:
     INSTALLED_APPS.append("nplusone.ext.django")
@@ -558,16 +571,62 @@ USE_TZ = True
 
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# ==============================================================================
+# S3-Compatible Storage & Multi-Region Replication Settings
+# ==============================================================================
+USE_S3_STORAGE = os.getenv("USE_S3_STORAGE", "false").lower() in ("true", "1", "yes")
+AWS_ACCESS_KEY_ID = os.getenv("AWS_ACCESS_KEY_ID")
+AWS_SECRET_ACCESS_KEY = os.getenv("AWS_SECRET_ACCESS_KEY")
+AWS_STORAGE_BUCKET_NAME = os.getenv("AWS_STORAGE_BUCKET_NAME", "atelier-media-primary")
+AWS_S3_REGION_NAME = os.getenv("AWS_S3_REGION_NAME", "us-east-1")
+AWS_S3_ENDPOINT_URL = os.getenv("AWS_S3_ENDPOINT_URL")
+AWS_S3_CUSTOM_DOMAIN = os.getenv("AWS_S3_CUSTOM_DOMAIN")
+
+# Dual-region bucket replication settings
+AWS_S3_REPLICA_BUCKET_NAME = os.getenv(
+    "AWS_S3_REPLICA_BUCKET_NAME", "atelier-media-replica"
+)
+AWS_S3_REPLICA_REGION_NAME = os.getenv("AWS_S3_REPLICA_REGION_NAME", "eu-central-1")
+AWS_S3_REPLICA_ENDPOINT_URL = os.getenv("AWS_S3_REPLICA_ENDPOINT_URL")
+AWS_S3_REPLICATION_ENABLED = os.getenv(
+    "AWS_S3_REPLICATION_ENABLED", "true"
+).lower() in (
+    "true",
+    "1",
+    "yes",
+)
+
+# Immutable 1-year CDN edge caching header for static media
+AWS_S3_OBJECT_PARAMETERS = {
+    "CacheControl": "public, max-age=31536000, immutable",
+}
+
 STORAGES = {
     "default": {
-        "BACKEND": "django.core.files.storage.FileSystemStorage",
+        "BACKEND": (
+            "config.storage.MediaS3Storage"
+            if USE_S3_STORAGE
+            else "django.core.files.storage.FileSystemStorage"
+        ),
     },
     "staticfiles": {
         "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
     },
 }
 
-MEDIA_URL = "/media/"
+if USE_S3_STORAGE:
+    if AWS_S3_CUSTOM_DOMAIN:
+        MEDIA_URL = f"https://{AWS_S3_CUSTOM_DOMAIN}/media/"
+    elif AWS_S3_ENDPOINT_URL:
+        MEDIA_URL = (
+            f"{AWS_S3_ENDPOINT_URL.rstrip('/')}/{AWS_STORAGE_BUCKET_NAME}/media/"
+        )
+    else:
+        MEDIA_URL = f"https://{AWS_STORAGE_BUCKET_NAME}.s3.{AWS_S3_REGION_NAME}.amazonaws.com/media/"
+else:
+    MEDIA_URL = "/media/"
+
 MEDIA_ROOT = BASE_DIR / "media"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -611,6 +670,15 @@ GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET", "")
 # ── AI Tutor ────────────────────────────────────────────────────────────────────
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 LLM_MODEL = os.getenv("LLM_MODEL", "gpt-3.5-turbo")
+# Daily LLM token budget per user, reset at 00:00 UTC (apps/ai_tutor/token_budget.py).
+# Admins can set per-user overrides and shared organization pools in the admin.
+AI_TUTOR_FREE_DAILY_TOKENS = int(os.getenv("AI_TUTOR_FREE_DAILY_TOKENS", "10000"))
+AI_TUTOR_PREMIUM_DAILY_TOKENS = int(os.getenv("AI_TUTOR_PREMIUM_DAILY_TOKENS", "50000"))
+# Responses carry X-AI-Token-Budget-Warning from this share of the budget on.
+AI_TUTOR_TOKEN_WARNING_PERCENT = int(os.getenv("AI_TUTOR_TOKEN_WARNING_PERCENT", "90"))
+# None: write each request's tokens straight to the ledger only when the cache is
+# per process (LocMemCache), where the flush worker cannot see the counters.
+AI_TUTOR_TOKEN_LEDGER_WRITE_THROUGH = None
 
 # ── Discord Integration ────────────────────────────────────────────────────────
 # Discord webhook URL for achievement announcements
@@ -668,6 +736,27 @@ EMAIL_VERIFICATION_TIMEOUT_HOURS = int(
 # ── OTP Email Verification ───────────────────────────────────────────────────
 # How many minutes an OTP verification code remains valid.
 OTP_TIMEOUT_MINUTES = int(os.getenv("OTP_TIMEOUT_MINUTES", "10"))
+
+# ── Suspicious Login Detection ───────────────────────────────────────────────
+# Every password login is scored and saved in UserLoginHistory. Asking for an
+# emailed code is off by default: turn it on only once email delivery works and
+# the login page can send "email_code".
+LOGIN_RISK_CONFIRMATION_ENABLED = os.getenv(
+    "LOGIN_RISK_CONFIRMATION_ENABLED", "False"
+).lower() in {"1", "true", "yes", "on"}
+# A score above this needs confirmation.
+LOGIN_RISK_THRESHOLD = int(os.getenv("LOGIN_RISK_THRESHOLD", "50"))
+LOGIN_RISK_CODE_TIMEOUT_MINUTES = int(
+    os.getenv("LOGIN_RISK_CODE_TIMEOUT_MINUTES", "10")
+)
+LOGIN_RISK_MAX_CODE_ATTEMPTS = int(os.getenv("LOGIN_RISK_MAX_CODE_ATTEMPTS", "5"))
+LOGIN_RISK_MAX_CODES_PER_HOUR = int(os.getenv("LOGIN_RISK_MAX_CODES_PER_HOUR", "5"))
+# Dotted path of the IP geolocation / ASN lookup. The default knows nothing and
+# calls no outside service.
+LOGIN_RISK_IP_PROVIDER = (
+    os.getenv("LOGIN_RISK_IP_PROVIDER", "").strip()
+    or "apps.accounts.services.ip_intelligence.OfflineIPIntelligence"
+)
 
 # ── API Versioning Configuration ──────────────────────────────────────────────
 DEFAULT_API_VERSION = "1.0"
@@ -873,8 +962,9 @@ CELERY_BEAT_SCHEDULE = {
     },
 }
 
-MEDIA_URL = "/media/"
-MEDIA_ROOT = os.path.join(BASE_DIR, "media")
+if not USE_S3_STORAGE:
+    MEDIA_URL = "/media/"
+    MEDIA_ROOT = os.path.join(BASE_DIR, "media")
 
 # Cache timeout for Search API (in seconds) - Default: 1 hour
 SEARCH_CACHE_TIMEOUT = 60 * 60
@@ -974,24 +1064,35 @@ _audit_handlers: list = ["console_audit"] + (
     ["file_audit"] if _audit_file_enabled else []
 )
 
+_log_format_is_json = os.getenv("LOG_FORMAT", "").lower() == "json" or os.getenv(
+    "STRUCTURED_LOGGING", ""
+).lower() in ("true", "1", "yes")
+
 _logging_handlers = {
-    # General-purpose console handler: human-readable, PII-masked.
+    # General-purpose console handler: human-readable or structured JSON if LOG_FORMAT=json.
     "console": {
         "class": "logging.StreamHandler",
         "filters": ["request_id", "mask_sensitive_data"],
-        "formatter": "verbose",
-    },  # Audit console handler: structured JSON with request correlation.
+        "formatter": "structured_json" if _log_format_is_json else "verbose",
+    },
+    # Structured JSON console handler with full OpenTelemetry/request correlation.
+    "json_console": {
+        "class": "logging.StreamHandler",
+        "filters": ["request_id", "mask_sensitive_data"],
+        "formatter": "structured_json",
+    },
+    # Audit console handler: structured JSON with request correlation.
     "console_audit": {
         "class": "logging.StreamHandler",
         "filters": ["request_id", "mask_sensitive_data"],
-        "formatter": "json_audit",
+        "formatter": "structured_json",
     },
     # Audit file handler: structured JSON with request correlation (resilient to permission errors).
     "file_audit": {
         "class": "config.logging_filters.ResilientFileHandler",
         "filename": _audit_log_file,
         "filters": ["request_id", "mask_sensitive_data"],
-        "formatter": "json_audit",
+        "formatter": "structured_json",
         "delay": True,
     },
 }
@@ -1007,22 +1108,23 @@ LOGGING = {
         "request_id": {
             "()": "apps.core.logging_filters.RequestIdFilter",
         },
-        # Masks PII (emails, JWT tokens, secrets) from console output.
+        # Masks PII (passwords, tokens, credit card digits) from log output.
         "mask_sensitive_data": {
-            "()": "config.logging_filters.SensitiveDataFilter",
+            "()": "apps.core.logging.PIIRedactionFilter",
+        },
+        "pii_filter": {
+            "()": "apps.core.logging.PIIRedactionFilter",
         },
     },
     # ── Formatters ──────────────────────────────────────────────────────────
     "formatters": {
-        # Structured JSON formatter used by the audit file handler and the
-        # dedicated audit console handler.  Includes request_id / user_id
-        # fields that are injected by RequestIdFilter.
+        # Unified structured JSON formatter injecting timestamp, level, trace_id,
+        # span_id, user_id, service, duration_ms, and message.
+        "structured_json": {
+            "()": "apps.core.logging.StructuredJsonFormatter",
+        },
         "json_audit": {
-            "format": (
-                '{"time": "%(asctime)s", "level": "%(levelname)s", '
-                '"request_id": "%(request_id)s", "user_id": "%(user_id)s", '
-                '"message": "%(message)s"}'
-            ),
+            "()": "apps.core.logging.StructuredJsonFormatter",
         },
         # Human-readable formatter for general console output.
         "verbose": {
@@ -1151,10 +1253,23 @@ if SENTRY_DSN:
         send_default_pii=False,
     )
 
+
 # ──────────────────────────────────────────
 # Audit Trail Configuration
 # ──────────────────────────────────────────
-AUDIT_RETENTION_DAYS = int(os.getenv("AUDIT_RETENTION_DAYS", "90"))
+def _parse_audit_retention_days(raw: str | None) -> int:
+    if raw is None:
+        return 90
+    try:
+        days = int(raw)
+        if days > 0:
+            return days
+    except ValueError:
+        pass
+    raise ImproperlyConfigured("AUDIT_RETENTION_DAYS must be a positive integer")
+
+
+AUDIT_RETENTION_DAYS = _parse_audit_retention_days(os.getenv("AUDIT_RETENTION_DAYS"))
 AUDIT_ARCHIVE_DIR = os.getenv("AUDIT_ARCHIVE_DIR", str(BASE_DIR / "archives" / "audit"))
 # The daily checkpoint job POSTs the chain heads here. Empty means log only.
 AUDIT_CHECKPOINT_URL = os.getenv("AUDIT_CHECKPOINT_URL", "").strip()
@@ -1211,6 +1326,15 @@ NOTIFICATION_DELIVERY_RETENTION_DAYS = int(
 )
 NOTIFICATION_FAILED_RETENTION_DAYS = int(
     os.getenv("NOTIFICATION_FAILED_RETENTION_DAYS", "180")
+)
+
+# /health/ reports "Notification Delivery" as unhealthy (overall "degraded") once this many
+# dead letters were created within the window. A threshold of 0 turns the check off.
+NOTIFICATION_DEAD_LETTER_HEALTH_THRESHOLD = int(
+    os.getenv("NOTIFICATION_DEAD_LETTER_HEALTH_THRESHOLD", "10")
+)
+NOTIFICATION_DEAD_LETTER_HEALTH_WINDOW_SECONDS = int(
+    os.getenv("NOTIFICATION_DEAD_LETTER_HEALTH_WINDOW_SECONDS", "3600")
 )
 
 # ── Notification outbox (see docs/NOTIFICATION_OUTBOX.md) ──

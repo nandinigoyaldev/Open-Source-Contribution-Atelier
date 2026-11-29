@@ -4,7 +4,10 @@ from .views import ExportNotesView  # ✅ ADDED
 from .views import QuizNonceView  # NEW: Imported the Nonce View
 from .views import (
     ActivityTimelineView,
+    BadgeExportView,
     BadgeListView,
+    BadgePreviewView,
+    BadgeVerificationView,
     BufferMetricsView,
     BulkProgressUpdateView,
     BulkSyncProgressView,
@@ -30,6 +33,8 @@ from .views import (
     QuizAttemptView,
     ReadingProgressView,
     RecommendationsView,
+    StreakFreezeClaimView,
+    StreakFreezeView,
     StreakRecoveryView,
     StreakStatusView,
     UserProgressPDFExportView,
@@ -63,8 +68,29 @@ urlpatterns = [
     path("xp-breakdown/", XPBreakdownView.as_view(), name="xp-breakdown"),
     path("streak/", StreakStatusView.as_view(), name="streak-status"),
     path("streak/recovery/", StreakRecoveryView.as_view(), name="streak-recovery"),
+    path("streak/freezes/", StreakFreezeView.as_view(), name="streak-freezes"),
+    path(
+        "streak/freezes/claim-weekly/",
+        StreakFreezeClaimView.as_view(),
+        name="streak-freezes-claim-weekly",
+    ),
     path("export/pdf/", UserProgressPDFExportView.as_view(), name="export-pdf"),
     path("badges/", BadgeListView.as_view(), name="badges"),
+    path(
+        "badges/verify/<str:badge_uuid>/",
+        BadgeVerificationView.as_view(),
+        name="badge-verify",
+    ),
+    path(
+        "badges/<uuid:badge_uuid>/export/",
+        BadgeExportView.as_view(),
+        name="badge-export",
+    ),
+    path(
+        "badges/<uuid:badge_uuid>/preview/",
+        BadgePreviewView.as_view(),
+        name="badge-preview",
+    ),
     # Progress
     path("me/", MyProgressView.as_view(), name="my-progress"),
     path("bulk-sync/", BulkSyncProgressView.as_view(), name="bulk-sync"),
