@@ -123,6 +123,23 @@ CONTENT_SECURITY_POLICY = (
     "form-action 'self'; "
 )
 
+# ── Content Security Policy (CSP) & Reporting ────────────────────────────────
+# When True, CSP is emitted as Content-Security-Policy-Report-Only instead of blocking.
+CSP_REPORT_ONLY = os.getenv("CSP_REPORT_ONLY", "false").lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
+# Reporting endpoint URI for CSP violation reports
+CSP_REPORT_URI = os.getenv("CSP_REPORT_URI", "/api/security/csp-report/")
+# Reporting-Endpoints group name for modern Reporting API v3
+CSP_REPORT_TO_GROUP = os.getenv("CSP_REPORT_TO_GROUP", "csp-endpoint")
+# Dedicated report-only policy override (defaults to CONTENT_SECURITY_POLICY if empty)
+CONTENT_SECURITY_POLICY_REPORT_ONLY = os.getenv(
+    "CONTENT_SECURITY_POLICY_REPORT_ONLY", ""
+)
+
 # Session & CSRF Cookie Security
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_HTTPONLY = True
