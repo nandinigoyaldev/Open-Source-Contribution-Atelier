@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { AdaptiveDifficultyToggle } from "../features/auth/AdaptiveDifficultyToggle";
 import { ProfileSettingsForm } from "../features/auth/ProfileSettingsForm";
 import { ShortcutSettingsModal } from "../features/shortcuts/ShortcutSettingsModal";
 
@@ -16,6 +17,7 @@ export function ProfileSettingsPage() {
         </p>
       </div>
       <ProfileSettingsForm />
+      <AdaptiveDifficultyToggle />
       <section
         aria-labelledby="keyboard-shortcuts-heading"
         className="mt-8 rounded-2xl border-4 border-black p-6 dark:border-[#2e2924]"
