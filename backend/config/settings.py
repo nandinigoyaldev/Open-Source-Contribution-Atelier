@@ -1271,6 +1271,22 @@ def _parse_audit_retention_days(raw: str | None) -> int:
 
 AUDIT_RETENTION_DAYS = _parse_audit_retention_days(os.getenv("AUDIT_RETENTION_DAYS"))
 AUDIT_ARCHIVE_DIR = os.getenv("AUDIT_ARCHIVE_DIR", str(BASE_DIR / "archives" / "audit"))
+AUDIT_ARCHIVE_BATCH_SIZE = int(os.getenv("AUDIT_ARCHIVE_BATCH_SIZE", "5000"))
+# Set to keep archives in a private object storage bucket instead of local disk.
+AUDIT_ARCHIVE_BUCKET = os.getenv("AUDIT_ARCHIVE_BUCKET", "").strip()
+if AUDIT_ARCHIVE_BUCKET:
+    STORAGES["audit_archive"] = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            "bucket_name": AUDIT_ARCHIVE_BUCKET,
+            "location": "audit",
+            "default_acl": "private",
+            "querystring_auth": True,
+            "custom_domain": None,
+            "file_overwrite": False,
+            "object_parameters": {"ServerSideEncryption": "AES256"},
+        },
+    }
 # The daily checkpoint job POSTs the chain heads here. Empty means log only.
 AUDIT_CHECKPOINT_URL = os.getenv("AUDIT_CHECKPOINT_URL", "").strip()
 
