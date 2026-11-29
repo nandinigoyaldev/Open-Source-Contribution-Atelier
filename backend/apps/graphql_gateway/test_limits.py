@@ -2,13 +2,14 @@
 Tests for the GraphQL gateway budgets.
 """
 
+from typing import Any
 from unittest.mock import patch
 
 import requests
 from django.contrib.auth import get_user_model
 from django.test import override_settings
 from django.urls import reverse
-from rest_framework.test import APITestCase
+from rest_framework.test import APIClient, APITestCase
 
 from apps.graphql_gateway import gateway
 
@@ -18,7 +19,8 @@ class GraphQLLimitsTest(APITestCase):
         user = get_user_model().objects.create_user(
             username="limits", password="password123"
         )
-        self.client.force_authenticate(user=user)
+        self.api = APIClient()
+        self.api.force_authenticate(user=user)
         self.url = reverse("graphql_gateway:graphql_gateway")
         gateway._graphql_router = None  # fresh circuit breakers
         patcher = patch("apps.graphql_gateway.gateway.requests.post")
@@ -26,11 +28,11 @@ class GraphQLLimitsTest(APITestCase):
         self.addCleanup(patcher.stop)
         self.upstream.return_value.json.return_value = {"data": {"modules": []}}
 
-    def run_query(self, query, variables=None):
+    def run_query(self, query, variables=None) -> Any:
         body = {"query": query}
         if variables is not None:
             body["variables"] = variables
-        return self.client.post(self.url, body, format="json")
+        return self.api.post(self.url, body, format="json")
 
     def assert_rejected(self, response, code):
         error = response.json()["errors"][0]
