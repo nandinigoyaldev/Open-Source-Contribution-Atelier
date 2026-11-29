@@ -34,6 +34,8 @@ Welcome to the permanent **Hall of Fame & Contributor Legacy** for **Open-Source
 
 | 1 | @Akanksha7Dixit | 🥉 Bronze Contributor ⚡ | 2 | 50 | 2026-11-29 |
 
+| 1 | @harshvardhan60792 | 🥇 Gold Contributor ⚡ | 5 | 125 | 2026-11-29 |
+
 ---
 
 ## 🌟 Historic Milestones & Seasonal Legacy
