@@ -4,11 +4,11 @@ Welcome to the permanent **Hall of Fame & Contributor Legacy** for **Open-Source
 
 | 1 | @brandonphelps1212 | 🥉 Bronze Contributor  | 1 | 25 | 2026-10-20 |
 
-| 1 | @Anshuu2004 | 💎 Diamond Contributor ⚡ | 31 | 775 | 2026-11-23 |
+| 1 | @Anshuu2004 | 💎 Diamond Contributor ⚡ | 34 | 850 | 2026-11-29 |
 
 | 1 | @ArshiBansal | 🥉 Bronze Contributor  | 1 | 25 | 2026-10-24 |
 
-| 1 | @chanchall26 | 💎 Diamond Contributor ⚡ | 54 | 1350 | 2026-11-23 |
+| 1 | @chanchall26 | 💎 Diamond Contributor ⚡ | 59 | 1475 | 2026-11-29 |
 
 | 1 | @S-Gijbile-19 | 🥇 Gold Contributor ⚡ | 5 | 125 | 2026-10-28 |
 
@@ -31,6 +31,8 @@ Welcome to the permanent **Hall of Fame & Contributor Legacy** for **Open-Source
 | 1 | @divyanshAgarwal123 | 🥇 Gold Contributor  | 5 | 125 | 2026-11-16 |
 
 | 1 | @riteshbonthalakoti | 🥉 Bronze Contributor ⚡ | 2 | 50 | 2026-11-26 |
+
+| 1 | @Akanksha7Dixit | 🥉 Bronze Contributor ⚡ | 2 | 50 | 2026-11-29 |
 
 ---
 

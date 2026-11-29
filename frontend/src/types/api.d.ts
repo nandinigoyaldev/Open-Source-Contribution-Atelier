@@ -2396,6 +2396,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/content/search/suggestions/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Close lesson title matches for a query that has no direct title hit. */
+        get: operations["api_content_search_suggestions_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/content/semantic-search/": {
         parameters: {
             query?: never;
@@ -7055,6 +7072,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/progress/streak/freezes/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Freeze tokens held, how to get more and the latest ledger entries. */
+        get: operations["api_progress_streak_freezes_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/progress/streak/freezes/claim-weekly/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Claim the free token for a completed weekly lesson goal. */
+        post: operations["api_progress_streak_freezes_claim_weekly_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/progress/streak/recovery/": {
         parameters: {
             query?: never;
@@ -7256,6 +7307,24 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["api_rbac_revoke_create"];
+    "/api/progress/adaptive-difficulty/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The learner's opt-in switch and current rating. */
+        get: operations["api_progress_adaptive_difficulty_retrieve"];
+        /** @description The learner's opt-in switch and current rating. */
+        put: operations["api_progress_adaptive_difficulty_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
         delete?: never;
         options?: never;
         head?: never;
@@ -7523,6 +7592,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sandbox/conflict-scenarios/{id}/hint/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["api_sandbox_conflict_scenarios_hint_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sandbox/conflict-scenarios/{id}/resolve_conflict/": {
         parameters: {
             query?: never;
@@ -7533,6 +7618,23 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["api_sandbox_conflict_scenarios_resolve_conflict_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sandbox/conflict-scenarios/{id}/start/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Open a scenario: starting code and, if opted in, its parameters. */
+        post: operations["api_sandbox_conflict_scenarios_start_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11582,6 +11684,23 @@ export interface paths {
             cookie?: never;
         };
         get: operations["api_v1_api_content_search_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/content/search/suggestions/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Close lesson title matches for a query that has no direct title hit. */
+        get: operations["api_v1_api_content_search_suggestions_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -16249,6 +16368,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/api/progress/streak/freezes/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Freeze tokens held, how to get more and the latest ledger entries. */
+        get: operations["api_v1_api_progress_streak_freezes_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/progress/streak/freezes/claim-weekly/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Claim the free token for a completed weekly lesson goal. */
+        post: operations["api_v1_api_progress_streak_freezes_claim_weekly_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/api/progress/streak/recovery/": {
         parameters: {
             query?: never;
@@ -16374,6 +16527,24 @@ export interface paths {
     };
     "/api/v1/api/project-health/history/": {
         parameters: {
+    "/api/v1/api/progress/adaptive-difficulty/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The learner's opt-in switch and current rating. */
+        get: operations["api_v1_api_progress_adaptive_difficulty_retrieve"];
+        /** @description The learner's opt-in switch and current rating. */
+        put: operations["api_v1_api_progress_adaptive_difficulty_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
             query?: never;
             header?: never;
             path?: never;
@@ -16717,6 +16888,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/api/sandbox/conflict-scenarios/{id}/hint/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["api_v1_api_sandbox_conflict_scenarios_hint_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/api/sandbox/conflict-scenarios/{id}/resolve_conflict/": {
         parameters: {
             query?: never;
@@ -16727,6 +16914,23 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["api_v1_api_sandbox_conflict_scenarios_resolve_conflict_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/sandbox/conflict-scenarios/{id}/start/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Open a scenario: starting code and, if opted in, its parameters. */
+        post: operations["api_v1_api_sandbox_conflict_scenarios_start_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -19374,6 +19578,14 @@ export interface components {
          * @enum {string}
          */
         ActivityTypeD42Enum: "lesson" | "exercise" | "quiz" | "sandbox" | "peer_review" | "challenge";
+        AdaptiveDifficultySettings: {
+            enabled: boolean;
+            /** Format: double */
+            readonly skill_rating: number;
+            /** Format: double */
+            readonly rating_deviation: number;
+            readonly level: components["schemas"]["LevelEnum"];
+        };
         /**
          * @description * `manual` - Manual
          *     * `auto` - Auto-tagged
@@ -20149,9 +20361,18 @@ export interface components {
             /** @default false */
             remember: boolean;
             totp_code?: string;
+            email_code?: string;
             username: string;
             password: string;
         };
+        /**
+         * @description * `weekly_goal` - Earned from weekly goal
+         *     * `xp_redeem` - Redeemed with XP
+         *     * `shop_purchase` - Bought in the shop
+         *     * `consumed` - Used on a missed day
+         * @enum {string}
+         */
+        EntryTypeEnum: "weekly_goal" | "xp_redeem" | "shop_purchase" | "consumed";
         /** @description Serializer for EventHandler model. */
         EventHandler: {
             readonly id: number;
@@ -21234,6 +21455,21 @@ export interface components {
             expected_version?: number | null;
             /** @description Client-generated idempotency key per completion attempt */
             idempotency_key?: string;
+        };
+        /**
+         * @description * `guided` - guided
+         *     * `standard` - standard
+         *     * `expert` - expert
+         * @enum {string}
+         */
+        LevelEnum: "guided" | "standard" | "expert";
+        LessonTitleSuggestion: {
+            slug: string;
+            title: string;
+            kind: string;
+        };
+        LessonTitleSuggestionList: {
+            suggestions: components["schemas"]["LessonTitleSuggestion"][];
         };
         LicenseScenario: {
             readonly id: number;
@@ -24302,6 +24538,42 @@ export interface components {
             feature_request: string;
             user?: number | null;
         };
+        StreakFreezeLedger: {
+            readonly id: number;
+            entry_type: components["schemas"]["EntryTypeEnum"];
+            /** Format: int64 */
+            delta: number;
+            /** Format: int64 */
+            balance_after: number;
+            /** Format: int64 */
+            xp_spent?: number;
+            /** Format: date */
+            protected_date?: string | null;
+            /** Format: date */
+            week_start?: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        StreakFreezeStatus: {
+            streak_freezes: number;
+            price_xp: number;
+            xp_balance: number;
+            total_earned: number;
+            total_redeemed: number;
+            total_used: number;
+            /** Format: date */
+            last_protected_date: string | null;
+            weeks: components["schemas"]["StreakFreezeWeek"][];
+            history: components["schemas"]["StreakFreezeLedger"][];
+        };
+        StreakFreezeWeek: {
+            /** Format: date */
+            week_start: string;
+            target_lessons: number;
+            completed_lessons: number;
+            claimed: boolean;
+            claimable: boolean;
+        };
         StudyGroup: {
             readonly id: number;
             name: string;
@@ -26342,6 +26614,13 @@ export interface operations {
         responses: {
             /** @description Streak freeze purchased. */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not enough XP. */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -29245,6 +29524,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    api_content_search_suggestions_retrieve: {
+        parameters: {
+            query?: {
+                /** @description Search text, at most 80 characters. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonTitleSuggestionList"];
+                };
             };
         };
     };
@@ -39774,6 +40075,44 @@ export interface operations {
             };
         };
     };
+    api_progress_streak_freezes_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StreakFreezeStatus"];
+                };
+            };
+        };
+    };
+    api_progress_streak_freezes_claim_weekly_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StreakFreezeStatus"];
+                };
+            };
+        };
+    };
     api_progress_streak_recovery_retrieve: {
         parameters: {
             query?: never;
@@ -40199,6 +40538,50 @@ export interface operations {
                 };
             };
         };
+    api_progress_adaptive_difficulty_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdaptiveDifficultySettings"];
+                };
+            };
+        };
+    };
+    api_progress_adaptive_difficulty_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdaptiveDifficultySettings"];
+                "application/x-www-form-urlencoded": components["schemas"]["AdaptiveDifficultySettings"];
+                "multipart/form-data": components["schemas"]["AdaptiveDifficultySettings"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdaptiveDifficultySettings"];
+                };
+            };
+        };
+    };
     };
     api_sandbox_clear_execution_create: {
         parameters: {
@@ -40452,6 +40835,30 @@ export interface operations {
             };
         };
     };
+    api_sandbox_conflict_scenarios_hint_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this conflict scenario. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
     api_sandbox_conflict_scenarios_resolve_conflict_create: {
         parameters: {
             query?: never;
@@ -40476,6 +40883,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConflictScenario"];
+                };
+            };
+        };
+    };
+    api_sandbox_conflict_scenarios_start_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this conflict scenario. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
@@ -46148,6 +46579,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Not enough XP. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     api_v1_api_auth_signup_create: {
@@ -49046,6 +49484,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    api_v1_api_content_search_suggestions_retrieve: {
+        parameters: {
+            query?: {
+                /** @description Search text, at most 80 characters. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonTitleSuggestionList"];
+                };
             };
         };
     };
@@ -59575,6 +60035,44 @@ export interface operations {
             };
         };
     };
+    api_v1_api_progress_streak_freezes_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StreakFreezeStatus"];
+                };
+            };
+        };
+    };
+    api_v1_api_progress_streak_freezes_claim_weekly_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StreakFreezeStatus"];
+                };
+            };
+        };
+    };
     api_v1_api_progress_streak_recovery_retrieve: {
         parameters: {
             query?: never;
@@ -59732,6 +60230,50 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description No response body */
+    api_v1_api_progress_adaptive_difficulty_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdaptiveDifficultySettings"];
+                };
+            };
+        };
+    };
+    api_v1_api_progress_adaptive_difficulty_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdaptiveDifficultySettings"];
+                "application/x-www-form-urlencoded": components["schemas"]["AdaptiveDifficultySettings"];
+                "multipart/form-data": components["schemas"]["AdaptiveDifficultySettings"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdaptiveDifficultySettings"];
+                };
+            };
+        };
+    };
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -60253,6 +60795,30 @@ export interface operations {
             };
         };
     };
+    api_v1_api_sandbox_conflict_scenarios_hint_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this conflict scenario. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
     api_v1_api_sandbox_conflict_scenarios_resolve_conflict_create: {
         parameters: {
             query?: never;
@@ -60277,6 +60843,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConflictScenario"];
+                };
+            };
+        };
+    };
+    api_v1_api_sandbox_conflict_scenarios_start_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this conflict scenario. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
