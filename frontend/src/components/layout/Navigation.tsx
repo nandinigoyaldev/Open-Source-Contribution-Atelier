@@ -13,6 +13,7 @@ import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../../features/auth/AuthContext";
 import LogoutButtonWithConfirm from "./LogoutButtonWithConfirm";
 import { ThemeToggle } from "../ui/ThemeToggle";
+import { HeaderSyncIndicator } from "../ui/HeaderSyncIndicator";
 import { StreakFreezePopover } from "../ui/StreakFreezePopover";
 import { isTypingTarget } from "../../lib/accessibility";
 import { useCustomShortcuts } from "../../features/shortcuts/useCustomShortcuts";
@@ -170,13 +171,10 @@ export function Navigation() {
   const { labels, matches } = useCustomShortcuts();
   const helpKeys = labels("help.toggle").join(" / ");
 
-  const isItemActive = useCallback(
-    (path: string) => {
-      if (typeof window === "undefined") return false;
-      return window.location.pathname === path;
-    },
-    [],
-  );
+  const isItemActive = useCallback((path: string) => {
+    if (typeof window === "undefined") return false;
+    return window.location.pathname === path;
+  }, []);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -207,8 +205,9 @@ export function Navigation() {
           <SearchButton onClick={() => navigate("/dashboard")} />
         </div>
 
-        {/* Right: Theme + Shortcuts + User */}
+        {/* Right: Sync Status + Theme + Shortcuts + User */}
         <div className="flex items-center gap-x-2 shrink-0">
+          <HeaderSyncIndicator />
           <KeyboardShortcutsButton />
           {user && <StreakFreezePopover />}
           <ThemeToggle iconSize={16} buttonClassName="p-2" />
