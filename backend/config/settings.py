@@ -688,6 +688,16 @@ DISCORD_ANNOUNCEMENTS_ENABLED = (
     os.getenv("DISCORD_ANNOUNCEMENTS_ENABLED", "true").lower() == "true"
 )
 
+# ── Internal Webhook Relay Signing & Verification ───────────────────────────
+RELAY_WEBHOOK_SECRET = (
+    os.getenv("RELAY_WEBHOOK_SECRET") or os.getenv("WEBHOOK_RELAY_SECRET") or SECRET_KEY
+)
+RELAY_TIMESTAMP_TOLERANCE_SECONDS = int(
+    os.getenv("RELAY_TIMESTAMP_TOLERANCE_SECONDS", "30")
+)
+RELAY_NONCE_CACHE_TTL = int(os.getenv("RELAY_NONCE_CACHE_TTL", "300"))
+
+
 # ── Web Push (VAPID) ───────────────────────────────────────────────────────────
 # Blank/unset VAPID_PRIVATE_KEY keeps push mocked (see notifications.vapid).
 VAPID_PRIVATE_KEY = os.getenv("VAPID_PRIVATE_KEY", "").strip()

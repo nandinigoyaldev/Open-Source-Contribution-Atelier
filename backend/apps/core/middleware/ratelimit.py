@@ -259,6 +259,29 @@ class RateLimitMiddleware(MiddlewareMixin):
 
         path = request.path_info or request.path or ""
 
+        # Rate limit bypass protection for internal webhook relays
+        relay_sig_header = request.META.get(
+            "HTTP_X_ATELIER_RELAY_SIGNATURE"
+        ) or request.META.get("HTTP_X_RELAY_SIGNATURE")
+        if relay_sig_header:
+            from apps.webhooks.security import verify_relay_signature
+
+            res = verify_relay_signature(request)
+            if res.ok:
+                request.is_valid_relay = True
+                return None
+            return JsonResponse(
+                {
+                    "error": "Invalid relay signature",
+                    "reason": res.reason,
+                    "detail": f"Relay signature verification failed: {res.reason}",
+                },
+                status=401,
+            )
+
+        if getattr(request, "is_valid_relay", False):
+            return None
+
         if not path.startswith(("/api/", "/api/v1/", "/oauth/", "/accounts/")):
             return None
 
