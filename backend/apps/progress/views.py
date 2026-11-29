@@ -4,6 +4,7 @@ import os
 import uuid  # NEW: Added for cryptographic nonce generation
 from datetime import datetime
 from datetime import timezone as dt_timezone
+from html import escape as escape_html
 
 from django.contrib.auth import get_user_model
 
@@ -13,6 +14,7 @@ from django.db import transaction
 from django.db.models import Count, Min, Sum
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import content_disposition_header
 from drf_spectacular.utils import (
@@ -50,13 +52,18 @@ from .models import (
     HelpRequest,
     LessonBookmark,
     LessonProgress,
+    MintedBadge,
     ProgressBufferDeadLetter,
     QuizAttempt,
+    StreakFreezeInventory,
+    StreakFreezeLedger,
+    StreakProfile,
     UserBadge,
     WeeklyGoal,
 )
 from .serializers import (
     BadgeSerializer,
+    BadgeVerificationSerializer,
     BulkSyncSerializer,
     CertificateVerificationSerializer,
     DailyProgressSerializer,
@@ -65,6 +72,7 @@ from .serializers import (
     LessonProgressSerializer,
     ProgressBufferDeadLetterSerializer,
     QuizAttemptSerializer,
+    StreakFreezeStatusSerializer,
     WeeklyGoalSerializer,
 )
 from .services.activity_timeline import (
@@ -73,6 +81,11 @@ from .services.activity_timeline import (
     parse_date,
     parse_limit,
     parse_types,
+)
+from .services.badge_generator import (
+    render_badge_png,
+    render_badge_svg,
+    verify_badge_artifact,
 )
 from .throttles import HelpRequestRateThrottle
 
@@ -350,6 +363,150 @@ class BadgeListView(ListAPIView):
         if search:
             queryset = queryset.filter(name__icontains=search.strip())
         return queryset
+
+
+class BadgeVerificationView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, _request, badge_uuid):
+        try:
+            parsed_uuid = uuid.UUID(str(badge_uuid))
+        except (ValueError, AttributeError):
+            return Response(
+                {"is_authentic": False, "error": "Invalid badge UUID."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        artifact = (
+            MintedBadge.objects.select_related("user_badge__user", "user_badge__badge")
+            .filter(badge_uuid=parsed_uuid)
+            .first()
+        )
+        if artifact is None:
+            return Response(
+                {"is_authentic": False, "error": "Badge not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        authentic = verify_badge_artifact(artifact)
+        if artifact.is_revoked:
+            verification_status = "revoked"
+        elif authentic:
+            verification_status = "valid"
+        else:
+            verification_status = "invalid_signature"
+
+        metadata = artifact.metadata if isinstance(artifact.metadata, dict) else {}
+        badge_data = BadgeVerificationSerializer(
+            {
+                "badge_uuid": artifact.badge_uuid,
+                "user_handle": metadata.get("user_handle", ""),
+                "badge_name": metadata.get("badge_name", ""),
+                "badge_slug": metadata.get("badge_slug", ""),
+                "score": artifact.score,
+                "score_definition": metadata.get("score_definition", ""),
+                "issued_at": artifact.issued_at,
+                "signature": artifact.signature,
+            }
+        ).data
+        return Response(
+            {
+                "is_authentic": authentic,
+                "verification_status": verification_status,
+                "badge": badge_data,
+            }
+        )
+
+
+class BadgeExportView(APIView):
+    permission_classes = [permissions.AllowAny]
+    format_kwarg = None
+
+    def perform_content_negotiation(self, request, force=False):
+        renderers = self.get_renderers()
+        return renderers[0], renderers[0].media_type
+
+    def get(self, request, badge_uuid):
+        output_format = request.query_params.get("format", "svg").lower()
+        if output_format not in {"svg", "png"}:
+            return Response(
+                {"error": "Format must be either 'svg' or 'png'."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        artifact = MintedBadge.objects.filter(badge_uuid=badge_uuid).first()
+        if artifact is None:
+            return Response(
+                {"error": "Badge not found."}, status=status.HTTP_404_NOT_FOUND
+            )
+        if not verify_badge_artifact(artifact):
+            return Response(
+                {"error": "Badge is revoked or its signature is invalid."},
+                status=status.HTTP_410_GONE,
+            )
+
+        svg = render_badge_svg(artifact.metadata, artifact.signature)
+        if output_format == "png":
+            content = render_badge_png(svg)
+            content_type = "image/png"
+            filename = f"badge-{artifact.badge_uuid}.png"
+        else:
+            content = svg.encode("utf-8")
+            content_type = "image/svg+xml"
+            filename = f"badge-{artifact.badge_uuid}.svg"
+
+        response = HttpResponse(content, content_type=content_type)
+        response["Content-Disposition"] = content_disposition_header(
+            as_attachment=False, filename=filename
+        )
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
+
+
+class BadgePreviewView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request, badge_uuid):
+        artifact = MintedBadge.objects.filter(badge_uuid=badge_uuid).first()
+        if artifact is None:
+            return HttpResponse("Badge not found.", status=404)
+        if not verify_badge_artifact(artifact):
+            return HttpResponse("Badge is revoked or invalid.", status=410)
+
+        metadata = artifact.metadata
+        title = f"{metadata['user_handle']} earned {metadata['badge_name']}"
+        description = (
+            f"{metadata['badge_name']} earned by {metadata['user_handle']}. "
+            f"Progress score: {artifact.score}."
+        )
+        preview_url = request.build_absolute_uri(
+            reverse("badge-preview", kwargs={"badge_uuid": artifact.badge_uuid})
+        )
+        image_path = reverse("badge-export", kwargs={"badge_uuid": artifact.badge_uuid})
+        image_url = request.build_absolute_uri(f"{image_path}?format=png")
+        html = f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{escape_html(title, quote=True)}">
+  <meta property="og:description" content="{escape_html(description, quote=True)}">
+  <meta property="og:url" content="{escape_html(preview_url, quote=True)}">
+  <meta property="og:image" content="{escape_html(image_url, quote=True)}">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="600">
+  <meta property="og:image:height" content="320">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{escape_html(title, quote=True)}">
+  <meta name="twitter:description" content="{escape_html(description, quote=True)}">
+  <meta name="twitter:image" content="{escape_html(image_url, quote=True)}">
+  <title>{escape_html(title)}</title>
+</head>
+<body><h1>{escape_html(title)}</h1><p>{escape_html(description)}</p>
+<img src="{escape_html(image_url, quote=True)}" alt="{escape_html(title, quote=True)}">
+</body>
+</html>"""
+        return HttpResponse(html, content_type="text/html; charset=utf-8")
 
 
 @extend_schema_view(
@@ -1466,9 +1623,7 @@ class LessonBookmarkView(APIView):
             user=request.user, lesson__slug=slug
         ).first()
         if bookmark is None:
-            return Response(
-                {"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND
-            )
+            return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
 
         # expected_id is the bookmark the client saw (the offline queue sends it
         # for a removal made offline). Another id means the lesson was bookmarked
@@ -2108,6 +2263,64 @@ class StreakStatusView(APIView):
             ),
         }
         return Response(formatted_data, status=status.HTTP_200_OK)
+
+
+def _streak_freeze_status(user):
+    from apps.progress.services import streak_engine
+
+    profile = (
+        StreakProfile.objects.filter(  # pyright: ignore[reportAttributeAccessIssue]
+            user=user
+        ).first()
+    )
+    inventory = StreakFreezeInventory.objects.filter(user=user).first()
+    ledger = StreakFreezeLedger.objects.filter(user=user)
+    last_protected = (
+        ledger.filter(protected_date__isnull=False)
+        .order_by("-protected_date")
+        .values_list("protected_date", flat=True)
+        .first()
+    )
+    return StreakFreezeStatusSerializer(
+        {
+            "streak_freezes": profile.streak_freezes if profile else 0,
+            "price_xp": streak_engine.freeze_price(),
+            "xp_balance": streak_engine.xp_balance(user),
+            "total_earned": inventory.total_earned if inventory else 0,
+            "total_redeemed": inventory.total_redeemed if inventory else 0,
+            "total_used": inventory.total_used if inventory else 0,
+            "last_protected_date": last_protected,
+            "weeks": streak_engine.recent_weeks(user),
+            "history": ledger[:20],
+        }
+    ).data
+
+
+class StreakFreezeView(APIView):
+    """Freeze tokens held, how to get more and the latest ledger entries."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    @extend_schema(responses=StreakFreezeStatusSerializer)
+    def get(self, request):
+        return Response(_streak_freeze_status(request.user))
+
+
+class StreakFreezeClaimView(APIView):
+    """Claim the free token for a completed weekly lesson goal."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    @extend_schema(request=None, responses=StreakFreezeStatusSerializer)
+    def post(self, request):
+        from apps.progress.services.streak_engine import claim_weekly_goal_freezes
+
+        if not claim_weekly_goal_freezes(request.user):
+            return Response(
+                {"error": "No completed weekly goal to claim."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return Response(_streak_freeze_status(request.user))
 
 
 class StreakRecoveryView(APIView):
