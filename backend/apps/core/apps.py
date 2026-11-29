@@ -13,6 +13,7 @@ class CoreConfig(AppConfig):
 
         import apps.core.celery_signals  # noqa
         import apps.core.checks  # noqa
+        import apps.core.lock_signals  # noqa
 
         def configure_sqlite(sender, connection, **kwargs):
             if connection.vendor == "sqlite":
@@ -81,6 +82,16 @@ class CoreConfig(AppConfig):
                 name="audit-events-archive-daily",
                 defaults={
                     "func": "apps.audit.tasks.archive_audit_events",
+                    "schedule_type": Schedule.DAILY,
+                    "repeats": -1,
+                },
+            )
+
+            # Daily audit chain check, publishing the chain heads
+            Schedule.objects.get_or_create(  # pyright: ignore[reportAttributeAccessIssue]
+                name="audit-chain-checkpoint-daily",
+                defaults={
+                    "func": "apps.audit.tasks.publish_audit_checkpoints",
                     "schedule_type": Schedule.DAILY,
                     "repeats": -1,
                 },
