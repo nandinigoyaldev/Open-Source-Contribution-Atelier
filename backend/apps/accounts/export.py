@@ -8,7 +8,7 @@ from asgiref.sync import sync_to_async
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db.models import QuerySet
 
-from apps.accounts.models import MentorProfile
+from apps.accounts.models import MentorProfile, UserLoginHistory, UserLoginHistory
 from apps.chat.models import Message
 from apps.content.models import Comment
 from apps.dashboard.models import Issue, PullRequest
@@ -87,6 +87,7 @@ class DataExportService:
             "peer_reviews": PeerReview.objects.filter(reviewer=self.user),
             "comments": Comment.all_objects.filter(user=self.user),
             "messages": Message.objects.filter(user=self.user),
+            "login_history": UserLoginHistory._default_manager.filter(user=self.user),
         }
 
     def gather_data(self):
@@ -138,7 +139,8 @@ class DataExportService:
         return {
             field.name: getattr(obj, field.attname)
             for field in obj._meta.fields
-            if field.name not in ["user", "recipient", "assigned_to", "password"]
+            if field.name
+            not in ["user", "recipient", "assigned_to", "password", "code_hash"]
         }
 
     def _queryset_to_list(self, qs: QuerySet):

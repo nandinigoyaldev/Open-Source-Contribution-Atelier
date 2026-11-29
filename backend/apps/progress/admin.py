@@ -5,6 +5,7 @@ from .models import (
     ExerciseAttempt,
     FinancialReward,
     LessonProgress,
+    MintedBadge,
     ProgressBufferDeadLetter,
     RewardTransactionSaga,
     UserBadge,
@@ -16,6 +17,25 @@ admin.site.register(UserBadge)
 admin.site.register(LessonProgress)
 admin.site.register(ExerciseAttempt)
 admin.site.register(UserNote)
+
+
+@admin.register(MintedBadge)
+class MintedBadgeAdmin(admin.ModelAdmin):
+    list_display = ("badge_uuid", "user_badge", "score", "issued_at", "is_revoked")
+    list_filter = ("is_revoked", "issued_at")
+    search_fields = (
+        "badge_uuid",
+        "user_badge__user__username",
+        "user_badge__badge__name",
+    )
+    readonly_fields = (
+        "user_badge",
+        "badge_uuid",
+        "score",
+        "metadata",
+        "signature",
+        "issued_at",
+    )
 
 
 @admin.register(ProgressBufferDeadLetter)
