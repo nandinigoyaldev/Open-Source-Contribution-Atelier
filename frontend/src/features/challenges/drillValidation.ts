@@ -84,13 +84,59 @@ const checkToneCoach: DrillCheck = (answer) => {
   return null;
 };
 
-/** A Tailwind focus utility, or a CSS :focus rule that draws something. */
-function hasFocusStyle(answer: string): boolean {
+/** True when the declaration paints something: not none, and not zero width. */
+function isVisibleDeclaration(declaration: string): boolean {
+  const match = declaration.match(
+    /^\s*(outline|box-shadow|border(?:-(?:top|right|bottom|left))?)(-width|-color|-style)?\s*:\s*(.+?)\s*(?:!important)?\s*$/i,
+  );
+  if (!match) return false;
+  const value = match[3].toLowerCase();
+  if (/^(none|hidden|transparent|initial|unset)$/.test(value)) return false;
+  const lengths = value
+    .split(/[\s,]+/)
+    .filter((token) => /^-?(\d+|\d*\.\d+)([a-z]+)?$/.test(token))
+    .map((token) => parseFloat(token));
+  if (!lengths.length) return true;
+  // A shadow may start with zero offsets; a border or outline may not be 0 wide.
+  return match[1].toLowerCase() === "box-shadow"
+    ? lengths.some((length) => length !== 0)
+    : lengths.every((length) => length !== 0);
+}
+
+/** Whether a selector such as `.card button.primary:focus` styles this button. */
+function selectsFocused(selector: string, button: string): boolean {
+  const subject =
+    selector
+      .trim()
+      .split(/\s*[>+~]\s*|\s+/)
+      .pop() ?? "";
+  if (!/:focus(-visible)?(?![\w-])/.test(subject)) return false;
+  const simple = subject.replace(/::?[\w-]+(\([^)]*\))?|\[[^\]]*\]/g, "");
+  const tag = simple.match(/^(\*|[a-z][\w-]*)/i)?.[1].toLowerCase();
+  if (tag && tag !== "*" && tag !== "button") return false;
+  const attribute = (name: string) =>
+    button.match(new RegExp(`\\s${name}=["']([^"']*)["']`, "i"))?.[1] ?? "";
+  const classes = `${attribute("class")} ${attribute("className")}`.split(
+    /\s+/,
+  );
+  const ids = simple.match(/#[\w-]+/g) ?? [];
+  return (
+    (simple.match(/\.[\w-]+/g) ?? []).every((name) =>
+      classes.includes(name.slice(1)),
+    ) && ids.every((id) => id.slice(1) === attribute("id"))
+  );
+}
+
+/** A Tailwind focus utility, or a CSS :focus rule that draws on every button. */
+function hasFocusStyle(answer: string, buttons: string[]): boolean {
   if (/(?<!:)\bfocus(-visible)?:[a-z]+-/.test(answer)) return true;
-  const rules = answer.match(/:focus(-visible)?\b[^{}]*\{[^}]*\}/g) ?? [];
-  return rules.some((rule) =>
-    /\b(outline|box-shadow|border)[a-z-]*\s*:(?!\s*(none|0)\s*[;}!])/.test(
-      rule,
+  const css = answer.replace(/\/\*[\s\S]*?\*\/|<[^>]*>/g, "\n");
+  const visible = Array.from(css.matchAll(/([^{}]+)\{([^{}]*)\}/g)).filter(
+    (rule) => rule[2].split(";").some(isVisibleDeclaration),
+  );
+  return buttons.every((button) =>
+    visible.some((rule) =>
+      rule[1].split(",").some((selector) => selectsFocused(selector, button)),
     ),
   );
 }
@@ -107,7 +153,7 @@ const checkAccessibility: DrillCheck = (answer) => {
   if (!images.every((tag) => /\salt=["'][^"']+["']/i.test(tag))) {
     return "Every image needs descriptive alt text.";
   }
-  if (!hasFocusStyle(answer)) {
+  if (!hasFocusStyle(answer, buttons)) {
     return "Add a visible keyboard focus style.";
   }
   return null;

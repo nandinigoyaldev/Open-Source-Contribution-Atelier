@@ -71,9 +71,17 @@ describe("validateDrill", () => {
     [".icon-button:focus-visible { outline: 2px solid blue; }", true],
     ["button:focus { box-shadow: 0 0 0 2px blue; }", true],
     ["button:focus { outline: none; }", false],
+    ["button:focus { outline: 0px solid blue; }", false],
+    ["button:focus { outline-width: 0; }", false],
+    [
+      "button { outline: none; } .unrelated:focus { outline: 2px solid blue; }",
+      false,
+    ],
+    [".card button:focus { outline: 2px solid blue; }", true],
+    ["a:focus, *:focus-visible { outline: 3px solid; }", true],
   ])("checks the CSS focus rule %s", (rule, accepted) => {
     const markup =
-      '<button aria-label="Close">x</button>\n<img src="a.png" alt="Team logo">';
+      '<button class="icon-button" aria-label="Close">x</button>\n<img src="a.png" alt="Team logo">';
     const result = validateDrill("a11y-compliance-audit", `${markup}\n${rule}`);
     expect(result === null).toBe(accepted);
   });
