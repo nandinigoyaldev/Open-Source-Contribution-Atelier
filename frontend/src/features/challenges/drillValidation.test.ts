@@ -79,6 +79,15 @@ describe("validateDrill", () => {
     ],
     [".card button:focus { outline: 2px solid blue; }", true],
     ["a:focus, *:focus-visible { outline: 3px solid; }", true],
+    ["button:focus { outline: 2px solid rgb(255, 0, 0); }", true],
+    ["button:focus { outline: 2px solid blue; outline: none; }", false],
+    ["button:focus { outline: none; outline: 2px solid blue; }", true],
+    ["button:focus { outline: 2px solid blue; outline-width: 0; }", false],
+    [
+      "button:focus { outline: 2px solid blue !important; outline: none; }",
+      true,
+    ],
+    ["button:focus { border: 1px solid blue; border-top: none; }", true],
   ])("checks the CSS focus rule %s", (rule, accepted) => {
     const markup =
       '<button class="icon-button" aria-label="Close">x</button>\n<img src="a.png" alt="Team logo">';

@@ -93,6 +93,8 @@ function isVisibleDeclaration(declaration: string): boolean {
   const value = match[3].toLowerCase();
   if (/^(none|hidden|transparent|initial|unset)$/.test(value)) return false;
   const lengths = value
+    // Colour functions such as rgb(255, 0, 0) contain numbers that are not widths.
+    .replace(/\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([^)]*\)/g, "color")
     .split(/[\s,]+/)
     .filter((token) => /^-?(\d+|\d*\.\d+)([a-z]+)?$/.test(token))
     .map((token) => parseFloat(token));
@@ -101,6 +103,48 @@ function isVisibleDeclaration(declaration: string): boolean {
   return match[1].toLowerCase() === "box-shadow"
     ? lengths.some((length) => length !== 0)
     : lengths.every((length) => length !== 0);
+}
+
+/**
+ * Whether a rule body still paints a focus indicator after the cascade: a later
+ * declaration replaces an earlier one unless the earlier one is !important.
+ */
+function paintsFocus(body: string): boolean {
+  const effective = new Map<string, { visible: boolean; important: boolean }>();
+  for (const declaration of body.split(";")) {
+    const property = declaration.split(":")[0].trim().toLowerCase();
+    if (
+      !/^(outline|box-shadow|border(-(top|right|bottom|left))?)(-(width|color|style))?$/.test(
+        property,
+      )
+    ) {
+      continue;
+    }
+    const important = /!important/i.test(declaration);
+    if (effective.get(property)?.important && !important) continue;
+    // A shorthand resets every longhand under it.
+    for (const [name, entry] of effective) {
+      if (name.startsWith(`${property}-`) && (important || !entry.important)) {
+        effective.delete(name);
+      }
+    }
+    effective.set(property, {
+      visible: isVisibleDeclaration(declaration),
+      important,
+    });
+  }
+  const entries = Array.from(effective);
+  return entries.some(
+    ([property, { visible }]) =>
+      visible &&
+      !entries.some(
+        ([name, other]) =>
+          !other.visible &&
+          ["width", "color", "style"].some(
+            (part) => name === `${property}-${part}`,
+          ),
+      ),
+  );
 }
 
 /** Whether a selector such as `.card button.primary:focus` styles this button. */
@@ -132,7 +176,7 @@ function hasFocusStyle(answer: string, buttons: string[]): boolean {
   if (/(?<!:)\bfocus(-visible)?:[a-z]+-/.test(answer)) return true;
   const css = answer.replace(/\/\*[\s\S]*?\*\/|<[^>]*>/g, "\n");
   const visible = Array.from(css.matchAll(/([^{}]+)\{([^{}]*)\}/g)).filter(
-    (rule) => rule[2].split(";").some(isVisibleDeclaration),
+    (rule) => paintsFocus(rule[2]),
   );
   return buttons.every((button) =>
     visible.some((rule) =>
