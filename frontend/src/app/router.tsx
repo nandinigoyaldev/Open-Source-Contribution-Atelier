@@ -207,6 +207,12 @@ const CollabSessionPage = lazy(() =>
   })),
 );
 
+const StudyGroupPage = lazy(() =>
+  import("../pages/StudyGroupPage").then((module) => ({
+    default: module.StudyGroupPage,
+  })),
+);
+
 const CollabNotesPage = lazy(() =>
   import("../pages/CollabNotesPage").then((module) => ({
     default: module.CollabNotesPage,
@@ -874,6 +880,15 @@ export function AppRouter() {
           element={
             <ProtectedRoute>
               <CollabSessionPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/study-groups/:groupId"
+          element={
+            <ProtectedRoute>
+              <StudyGroupPage />
             </ProtectedRoute>
           }
         />

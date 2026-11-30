@@ -29,9 +29,6 @@ from apps.sandbox.routing import websocket_urlpatterns as sandbox_ws  # noqa: E4
 from apps.study_groups.routing import (  # noqa: E402
     websocket_urlpatterns as study_groups_ws,
 )
-from apps.study_groups.routing import (
-    websocket_urlpatterns as study_groups_ws,  # noqa: E402
-)
 
 combined_websocket_urlpatterns = (
     accounts_ws

@@ -346,3 +346,210 @@ class StudyGroupSessionConsumer(AsyncWebsocketConsumer):
             return
 
         await self.send(text_data=json.dumps(event))
+
+
+class StudyGroupWebRTCConsumer(AsyncWebsocketConsumer):
+    """
+    WebSocket signaling consumer for WebRTC peer-to-peer data channels
+    and pair programming sessions within study groups.
+    """
+
+    @database_sync_to_async
+    def verify_membership(self, group_id: str, user) -> bool:
+        """Check if group exists and user has active membership."""
+        try:
+            if group_id.isdigit():
+                group = StudyGroup.objects.filter(id=int(group_id)).first()  # type: ignore
+            else:
+                group = StudyGroup.objects.filter(slug=group_id).first()  # type: ignore
+
+            if not group:
+                return False
+
+            if group.visibility == StudyGroup.Visibility.PUBLIC:
+                return True
+
+            return GroupMembership.objects.filter(  # type: ignore
+                group=group,
+                user=user,
+                status=GroupMembership.Status.ACTIVE,
+            ).exists()
+        except Exception:
+            return False
+
+    async def connect(self):
+        user = self.scope.get("user")
+        if not user or not user.is_authenticated:
+            logger.warning("WS StudyGroup WebRTC rejected: unauthenticated user")
+            await self.close(code=4001)
+            return
+
+        self.group_id = self.scope["url_route"]["kwargs"].get("group_id")
+        if not self.group_id:
+            logger.warning("WS StudyGroup WebRTC rejected: missing group_id")
+            await self.close(code=4002)
+            return
+
+        # Check membership authorization before subscribing
+        is_member = await self.verify_membership(self.group_id, user)
+        if not is_member:
+            logger.warning(
+                "WS StudyGroup WebRTC rejected: user=%s not member of group=%s",
+                user.id,
+                self.group_id,
+            )
+            await self.close(code=4003)
+            return
+
+        self.user = user
+        self.room_group_name = f"study_group_webrtc_{self.group_id}"
+
+        if self.channel_layer is not None:
+            await self.channel_layer.group_add(self.room_group_name, self.channel_name)
+        await self.accept()
+
+        logger.info(
+            "WS StudyGroup WebRTC connected: user=%s group=%s",
+            self.user.id,
+            self.group_id,
+        )
+
+        if self.channel_layer is not None:
+            await self.channel_layer.group_send(
+                self.room_group_name,
+                {
+                    "type": "peer_joined",
+                    "user_id": self.user.id,
+                    "username": self.user.username,
+                    "sender_channel": self.channel_name,
+                },
+            )
+
+    async def disconnect(self, code):
+        if hasattr(self, "room_group_name") and self.channel_layer is not None:
+            await self.channel_layer.group_send(
+                self.room_group_name,
+                {
+                    "type": "peer_left",
+                    "user_id": self.user.id,
+                    "username": self.user.username,
+                    "sender_channel": self.channel_name,
+                },
+            )
+            await self.channel_layer.group_discard(
+                self.room_group_name, self.channel_name
+            )
+            logger.info(
+                "WS StudyGroup WebRTC disconnected: group=%s code=%s",
+                self.room_group_name,
+                code,
+            )
+
+    async def receive(self, text_data=None, bytes_data=None):
+        try:
+            data = json.loads(text_data or "{}")
+        except json.JSONDecodeError:
+            logger.error("WS StudyGroup WebRTC receive: invalid JSON")
+            return
+
+        if not isinstance(data, dict):
+            logger.warning("WS StudyGroup WebRTC receive: non-object payload")
+            return
+
+        action = data.get("action")
+        target_peer_id = data.get("target_peer_id")
+
+        if self.channel_layer is None:
+            return
+
+        if action in ["offer", "answer", "ice-candidate"]:
+            await self.channel_layer.group_send(
+                self.room_group_name,
+                {
+                    "type": "webrtc_signal",
+                    "action": action,
+                    "data": data.get("data"),
+                    "sender_id": self.user.id,
+                    "sender_username": self.user.username,
+                    "target_peer_id": target_peer_id,
+                    "sender_channel": self.channel_name,
+                },
+            )
+        elif action in ["relay_data", "cursor", "selection", "terminal"]:
+            await self.channel_layer.group_send(
+                self.room_group_name,
+                {
+                    "type": "fallback_relay",
+                    "action": action,
+                    "data": data.get("data"),
+                    "sender_id": self.user.id,
+                    "sender_username": self.user.username,
+                    "target_peer_id": target_peer_id,
+                    "sender_channel": self.channel_name,
+                },
+            )
+
+    async def peer_joined(self, event):
+        if event["sender_channel"] == self.channel_name:
+            return
+        await self.send(
+            text_data=json.dumps(
+                {
+                    "type": "peer_joined",
+                    "user_id": event["user_id"],
+                    "username": event["username"],
+                }
+            )
+        )
+
+    async def peer_left(self, event):
+        if event["sender_channel"] == self.channel_name:
+            return
+        await self.send(
+            text_data=json.dumps(
+                {
+                    "type": "peer_left",
+                    "user_id": event["user_id"],
+                    "username": event["username"],
+                }
+            )
+        )
+
+    async def webrtc_signal(self, event):
+        if event["sender_channel"] == self.channel_name:
+            return
+        target_peer_id = event.get("target_peer_id")
+        if target_peer_id is not None and str(target_peer_id) != str(self.user.id):
+            return
+
+        await self.send(
+            text_data=json.dumps(
+                {
+                    "type": "webrtc_signal",
+                    "action": event["action"],
+                    "data": event["data"],
+                    "sender_id": event["sender_id"],
+                    "sender_username": event["sender_username"],
+                    "user_id": event["sender_id"],
+                }
+            )
+        )
+
+    async def fallback_relay(self, event):
+        if event["sender_channel"] == self.channel_name:
+            return
+        target_peer_id = event.get("target_peer_id")
+        if target_peer_id is not None and str(target_peer_id) != str(self.user.id):
+            return
+
+        await self.send(
+            text_data=json.dumps(
+                {
+                    "type": "fallback_relay",
+                    "action": event["action"],
+                    "data": event["data"],
+                    "sender_id": event["sender_id"],
+                    "sender_username": event["sender_username"],
+                }
+            )
+        )
