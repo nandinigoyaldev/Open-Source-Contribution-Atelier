@@ -59,6 +59,25 @@ describe("validateDrill", () => {
     expect(validateDrill("a11y-compliance-audit", answer)).toMatch(/alt/);
   });
 
+  it("accepts spaces inside the role interpolation", () => {
+    const answer = SOLUTIONS["merge-conflict-rescue"].replace(
+      "${role}",
+      "${ role }",
+    );
+    expect(validateDrill("merge-conflict-rescue", answer)).toBeNull();
+  });
+
+  it.each([
+    [".icon-button:focus-visible { outline: 2px solid blue; }", true],
+    ["button:focus { box-shadow: 0 0 0 2px blue; }", true],
+    ["button:focus { outline: none; }", false],
+  ])("checks the CSS focus rule %s", (rule, accepted) => {
+    const markup =
+      '<button aria-label="Close">x</button>\n<img src="a.png" alt="Team logo">';
+    const result = validateDrill("a11y-compliance-audit", `${markup}\n${rule}`);
+    expect(result === null).toBe(accepted);
+  });
+
   it("rejects a drill it has no check for", () => {
     expect(validateDrill("unknown-drill", "anything")).not.toBeNull();
   });

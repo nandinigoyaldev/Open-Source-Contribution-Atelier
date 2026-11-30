@@ -39,7 +39,7 @@ const checkMergeConflict: DrillCheck = (answer) => {
   }
   if (
     !/formatUser\s*\([^)]*\brole\b/.test(answer) ||
-    !/\$\{role\}/.test(answer)
+    !/\$\{\s*role\s*\}/.test(answer)
   ) {
     return "The feature branch role parameter is missing from the result.";
   }
@@ -84,6 +84,17 @@ const checkToneCoach: DrillCheck = (answer) => {
   return null;
 };
 
+/** A Tailwind focus utility, or a CSS :focus rule that draws something. */
+function hasFocusStyle(answer: string): boolean {
+  if (/(?<!:)\bfocus(-visible)?:[a-z]+-/.test(answer)) return true;
+  const rules = answer.match(/:focus(-visible)?\b[^{}]*\{[^}]*\}/g) ?? [];
+  return rules.some((rule) =>
+    /\b(outline|box-shadow|border)[a-z-]*\s*:(?!\s*(none|0)\s*[;}!])/.test(
+      rule,
+    ),
+  );
+}
+
 const checkAccessibility: DrillCheck = (answer) => {
   const buttons = answer.match(/<button\b[^>]*>/gi) ?? [];
   const images = answer.match(/<img\b[^>]*>/gi) ?? [];
@@ -96,7 +107,7 @@ const checkAccessibility: DrillCheck = (answer) => {
   if (!images.every((tag) => /\salt=["'][^"']+["']/i.test(tag))) {
     return "Every image needs descriptive alt text.";
   }
-  if (!/focus(-visible)?:/.test(answer)) {
+  if (!hasFocusStyle(answer)) {
     return "Add a visible keyboard focus style.";
   }
   return null;
