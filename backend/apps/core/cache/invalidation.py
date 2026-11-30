@@ -1,12 +1,36 @@
+import fnmatch
 import logging
 import math
 import random
-import re
 import time
 
 from django.core.cache import cache
 
 logger = logging.getLogger(__name__)
+
+
+# Names of the tags that currently hold keys. Only used when django_redis is
+# not the cache backend, where the tags cannot be listed with SCAN.
+TAG_INDEX_KEY = "cache_tag_index"
+
+
+def _get_tag_index() -> set:
+    tags = cache.get(TAG_INDEX_KEY, set())
+    return tags if isinstance(tags, set) else set(tags)
+
+
+def _add_tag_to_index(tag: str):
+    tags = _get_tag_index()
+    if tag not in tags:
+        tags.add(tag)
+        cache.set(TAG_INDEX_KEY, tags, timeout=None)
+
+
+def _remove_tag_from_index(tag: str):
+    tags = _get_tag_index()
+    if tag in tags:
+        tags.discard(tag)
+        cache.set(TAG_INDEX_KEY, tags, timeout=None)
 
 
 def add_key_to_tag(tag: str, key: str):
@@ -25,7 +49,10 @@ def add_key_to_tag(tag: str, key: str):
         if not isinstance(keys, set):
             keys = set(keys)
         keys.add(key)
-        cache.set(tag_key, keys)
+        # No timeout: the tag has to outlive every key registered under it,
+        # otherwise the keys can no longer be found when the tag is invalidated.
+        cache.set(tag_key, keys, timeout=None)
+        _add_tag_to_index(tag)
 
 
 def get_keys_for_tag(tag: str) -> set:
@@ -57,6 +84,7 @@ def remove_tag(tag: str):
     except Exception as e:
         logger.warning("Caught exception: %s", e)
         cache.delete(f"cache_tag:{tag}")
+        _remove_tag_from_index(tag)
 
 
 def get_tagged_cache(key: str, beta: float = 1.0):
@@ -115,12 +143,9 @@ def invalidate_tag(tag: str):
                 matching_tags.append(k_str.replace("cache_tag:", ""))
         except Exception as e:
             logger.warning("Caught exception: %s", e)
-            if hasattr(cache, "_cache"):
-                for k in list(cache._cache.keys()):
-                    if k.startswith("cache_tag:") and re.match(
-                        tag.replace("*", ".*"), k.replace("cache_tag:", "")
-                    ):
-                        matching_tags.append(k.replace("cache_tag:", ""))
+            # Works on any Django cache backend (LocMem, the built-in Redis
+            # backend) instead of reading backend internals.
+            matching_tags = [t for t in _get_tag_index() if fnmatch.fnmatchcase(t, tag)]
 
         for t in matching_tags:
             invalidate_tag_direct(t)
