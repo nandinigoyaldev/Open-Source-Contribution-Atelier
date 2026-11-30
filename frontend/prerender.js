@@ -2,6 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import postcss from "postcss";
+import {
+  applySocialMeta,
+  resolveSiteUrl,
+  writeLessonPreviewPages,
+} from "./scripts/og-meta.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const toAbsolute = (p) => path.resolve(__dirname, p);
@@ -105,6 +110,9 @@ async function prerender() {
     },
   ];
 
+  // Absolute address for og:url and og:image, when the build knows it
+  const siteUrl = resolveSiteUrl();
+
   console.log("Starting server-side rendering (SSR) prerendering...");
 
   const assetsDir = toAbsolute("dist/client/assets");
@@ -130,12 +138,6 @@ async function prerender() {
         `<div id="root">${appHtml}</div>`,
       );
 
-      // Update title tag
-      html = html.replace(
-        /<title>(.*?)<\/title>/,
-        `<title>${route.title}</title>`,
-      );
-
       // Extract and inline critical CSS for initial paint
       if (coreCss) {
         const criticalCss = extractCriticalCss(coreCss, appHtml);
@@ -158,17 +160,9 @@ async function prerender() {
       const antiFoucScript = `\n  <script>document.documentElement.classList.add('hydrated-styles-ready');</script>`;
       html = html.replace("</head>", `${antiFoucScript}\n</head>`);
 
-      // Inject description meta tag
-      const metaTags = `
-  <meta name="description" content="${route.description}" />
-  <meta property="og:title" content="${route.title}" />
-  <meta property="og:description" content="${route.description}" />
-  <meta property="og:image" content="/icons/icon-512x512.png" />
-  <meta name="twitter:title" content="${route.title}" />
-  <meta name="twitter:description" content="${route.description}" />
-  <meta name="twitter:image" content="/icons/icon-512x512.png" />
-`;
-      html = html.replace("</head>", `${metaTags}\n</head>`);
+      // Set the title and replace the generic description, Open Graph and
+      // Twitter tags of the template with this route's own (escaped) values
+      html = applySocialMeta(html, route, { siteUrl });
 
       // Ensure parent directory exists
       const outPath = toAbsolute(route.output);
@@ -179,6 +173,24 @@ async function prerender() {
     } catch (err) {
       console.error(`✗ Failed to pre-render route ${route.path}:`, err);
     }
+  }
+
+  // Lesson links are what learners share, so each lesson gets a static copy of
+  // the app shell with its own title, description and image. The shell is not
+  // server-rendered (lesson pages need a signed-in user), only its tags differ.
+  try {
+    const curriculum = JSON.parse(
+      fs.readFileSync(toAbsolute("public/content/curriculum.json"), "utf-8"),
+    );
+    const written = writeLessonPreviewPages({
+      template,
+      curriculum,
+      clientDir: toAbsolute("dist/client"),
+      siteUrl,
+    });
+    console.log(`✓ Wrote link preview pages for ${written.length} lessons`);
+  } catch (err) {
+    console.error("✗ Failed to write lesson link preview pages:", err);
   }
 
   console.log("Prerendering completed successfully.");
