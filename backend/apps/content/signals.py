@@ -98,6 +98,7 @@ def publish_lesson_indexed_event(sender, instance, **kwargs):
             "description": instance.summary,
             "tags": instance.category,
             "body_text": instance.content,
+            "organization_id": instance.organization_id,
         },
     )
 
