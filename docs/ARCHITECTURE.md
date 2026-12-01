@@ -320,3 +320,11 @@ The `CollabConsumer` handles complex state for pair programming sessions. It lev
 ### Heartbeats and Reconnection
 - **Ping/Pong Heartbeats**: Real-time connections are kept alive via ping/pong frames automatically handled by the underlying ASGI server (Daphne/Uvicorn). No manual application-level pings are required.
 - **Reconnection Strategy**: If a client disconnects unexpectedly, the frontend client (e.g., ReconnectingWebSocket or similar abstraction) is responsible for initiating a reconnection. The state (like cursor positions) is eventually consistent upon reconnection because the authoritative state is synced via CRDTs or fetched via REST APIs before binding to the WebSocket.
+
+### StudyGroupSessionConsumer & Durable Redis Streams Backplane
+Real-time collaborative study group sessions (`ws/study-groups/<group_id>/` and `ws/study/<room_id>/`) use a distributed pub/sub architecture backed by Redis Streams (`StudyGroupStreamBackplane`):
+
+- **Durable Event Streaming (`XADD`)**: Study room events (messages, whiteboard sync, timer events, challenge milestones) are appended to a durable Redis stream (`stream:study_group:<room_id>`) rather than relying solely on naive ephemeral pub/sub.
+- **Consumer Group Tracking (`XREADGROUP`)**: Consumers register under consumer group `group:study_group:<room_id>` (`user_<id>_conn_<hash>`). Reconnecting group members can pass their `last_event_id` or query pending unacknowledged events via `XREADGROUP` to catch up on unread group events seamlessly without dropped state.
+- **Stream Trimming (`XTRIM MAXLEN ~ 1000`)**: Streams are trimmed to approximately 1000 events (`STUDY_GROUP_STREAM_MAXLEN`) per room to prevent unbounded memory growth.
+- **Graceful Degradation**: If Redis Streams connectivity is degraded, unreachable, or in-memory mode is forced (`FORCE_INMEMORY_CHANNEL_LAYER=1`), the backplane degrades gracefully to standard `ChannelLayer.group_send` broadcasting without crashing active WebSocket connections.

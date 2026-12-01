@@ -15,6 +15,7 @@ echo "$@" >> "$FAKE_LOG"
 case "$*" in
   *" config --services"*) printf 'db\nbackend\nfrontend\n' ;;
   *" logs "*) echo "fake logs for: $*" ;;
+  *" exec -T $FAKE_FAIL_EXEC "*) exit 1 ;;
 esac
 exit 0
 """
@@ -52,12 +53,13 @@ class TestComposeSmokeScript(unittest.TestCase):
             f'#!/bin/sh\nexec "{Path(sys.executable).as_posix()}" "$@"\n',
         )
 
-    def run_script(self, fail_url=""):
+    def run_script(self, fail_url="", fail_exec="none"):
         env = dict(os.environ)
         env.update(
             PATH=f"{self.tmp.as_posix()}{os.pathsep}{env['PATH']}",
             FAKE_LOG=self.log.as_posix(),
             FAKE_FAIL_URL=fail_url,
+            FAKE_FAIL_EXEC=fail_exec,
             SMOKE_TIMEOUT="3",
         )
         return subprocess.run(
@@ -81,6 +83,12 @@ class TestComposeSmokeScript(unittest.TestCase):
         self.assertTrue(
             any(" logs " in c and "backend" in c for c in self.docker_calls())
         )
+        self.assertTrue(any(" down -v" in c for c in self.docker_calls()))
+
+    def test_fails_when_a_service_runs_as_root(self):
+        result = self.run_script(fail_exec="worker")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("FAIL [worker]: runs as root", result.stderr)
         self.assertTrue(any(" down -v" in c for c in self.docker_calls()))
 
     def test_does_not_use_real_credentials(self):

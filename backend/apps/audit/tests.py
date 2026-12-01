@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
@@ -162,15 +163,15 @@ class AuditTrailTests(TestCase):
             self.assertEqual(AuditEvent.objects.first().resource_id, "101")
 
             files = os.listdir(test_archive_dir)
-            self.assertEqual(len(files), 1)
+            self.assertEqual(len(files), 2)  # the archive and its manifest
+            files = [name for name in files if name.endswith(".json")]
             archive_path = os.path.join(test_archive_dir, files[0])
             with open(archive_path, "r") as f:
                 data = json.load(f)
                 self.assertEqual(len(data), 1)
                 self.assertEqual(data[0]["resource_id"], "102")
 
-            os.remove(archive_path)
-            os.rmdir(test_archive_dir)
+            shutil.rmtree(test_archive_dir)
 
     def test_replay_events_management_command(self):
         """replay_events command successfully rebuilds Lesson state."""

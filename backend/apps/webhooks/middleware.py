@@ -104,3 +104,38 @@ class WebhookSignatureMiddleware:
 
         status, message = rejection_response(result, "Invalid webhook signature")
         return JsonResponse({"error": message}, status=status)
+
+
+class RelaySignatureMiddleware:
+    """
+    Middleware that enforces HMAC-SHA256 signature verification, ±30s timestamp drift
+    tolerance, and cryptographic UUIDv4 nonce replay protection in Redis for internal
+    webhook relays carrying the X-Atelier-Relay-Signature header.
+
+    Attaches request.is_valid_relay = True upon successful verification to enable
+    authorized rate limit bypassing.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request: HttpRequest):
+        relay_header = request.META.get(
+            "HTTP_X_ATELIER_RELAY_SIGNATURE"
+        ) or request.META.get("HTTP_X_RELAY_SIGNATURE")
+        if relay_header:
+            from .security import verify_relay_signature
+
+            result = verify_relay_signature(request)
+            if not result.ok:
+                return JsonResponse(
+                    {
+                        "error": "Invalid relay signature",
+                        "reason": result.reason,
+                        "detail": f"Relay signature verification failed: {result.reason}",
+                    },
+                    status=401,
+                )
+            request.is_valid_relay = True
+
+        return self.get_response(request)

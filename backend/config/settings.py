@@ -123,6 +123,23 @@ CONTENT_SECURITY_POLICY = (
     "form-action 'self'; "
 )
 
+# ── Content Security Policy (CSP) & Reporting ────────────────────────────────
+# When True, CSP is emitted as Content-Security-Policy-Report-Only instead of blocking.
+CSP_REPORT_ONLY = os.getenv("CSP_REPORT_ONLY", "false").lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
+# Reporting endpoint URI for CSP violation reports
+CSP_REPORT_URI = os.getenv("CSP_REPORT_URI", "/api/security/csp-report/")
+# Reporting-Endpoints group name for modern Reporting API v3
+CSP_REPORT_TO_GROUP = os.getenv("CSP_REPORT_TO_GROUP", "csp-endpoint")
+# Dedicated report-only policy override (defaults to CONTENT_SECURITY_POLICY if empty)
+CONTENT_SECURITY_POLICY_REPORT_ONLY = os.getenv(
+    "CONTENT_SECURITY_POLICY_REPORT_ONLY", ""
+)
+
 # Session & CSRF Cookie Security
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_HTTPONLY = True
@@ -385,6 +402,15 @@ RATE_LIMIT_BACKEND = os.getenv(
 ).lower()
 RATE_LIMIT_REDIS_URL = ENV_REDIS_URL or CHECK_REDIS_URL
 
+# ── Distributed WebSocket / Redis Streams Pub/Sub Backplane ────────────────
+STUDY_GROUP_STREAM_MAXLEN = int(os.getenv("STUDY_GROUP_STREAM_MAXLEN", "1000"))
+REDIS_STREAMS_ENABLED = os.getenv("REDIS_STREAMS_ENABLED", "true").lower() in (
+    "1",
+    "true",
+    "yes",
+    "on",
+)
+
 PERF_TRACK_SAMPLE_RATE = 0.1  # 10% sampling
 
 MIDDLEWARE = [
@@ -569,6 +595,13 @@ TIME_ZONE = "UTC"
 USE_I18N = True
 USE_TZ = True
 
+# Budgets for /api/graphql/graphql/, see docs/GRAPHQL_LIMITS.md.
+GRAPHQL_MAX_QUERY_LENGTH = int(os.getenv("GRAPHQL_MAX_QUERY_LENGTH", "10000"))
+GRAPHQL_MAX_DEPTH = int(os.getenv("GRAPHQL_MAX_DEPTH", "10"))
+GRAPHQL_MAX_COMPLEXITY = int(os.getenv("GRAPHQL_MAX_COMPLEXITY", "1000"))
+GRAPHQL_MAX_VARIABLES_BYTES = int(os.getenv("GRAPHQL_MAX_VARIABLES_BYTES", "16384"))
+GRAPHQL_MAX_RESPONSE_BYTES = int(os.getenv("GRAPHQL_MAX_RESPONSE_BYTES", "1048576"))
+
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
@@ -602,7 +635,7 @@ AWS_S3_OBJECT_PARAMETERS = {
     "CacheControl": "public, max-age=31536000, immutable",
 }
 
-STORAGES = {
+STORAGES: dict[str, dict[str, object]] = {
     "default": {
         "BACKEND": (
             "config.storage.MediaS3Storage"
@@ -688,6 +721,16 @@ DISCORD_ANNOUNCEMENTS_ENABLED = (
     os.getenv("DISCORD_ANNOUNCEMENTS_ENABLED", "true").lower() == "true"
 )
 
+# ── Internal Webhook Relay Signing & Verification ───────────────────────────
+RELAY_WEBHOOK_SECRET = (
+    os.getenv("RELAY_WEBHOOK_SECRET") or os.getenv("WEBHOOK_RELAY_SECRET") or SECRET_KEY
+)
+RELAY_TIMESTAMP_TOLERANCE_SECONDS = int(
+    os.getenv("RELAY_TIMESTAMP_TOLERANCE_SECONDS", "30")
+)
+RELAY_NONCE_CACHE_TTL = int(os.getenv("RELAY_NONCE_CACHE_TTL", "300"))
+
+
 # ── Web Push (VAPID) ───────────────────────────────────────────────────────────
 # Blank/unset VAPID_PRIVATE_KEY keeps push mocked (see notifications.vapid).
 VAPID_PRIVATE_KEY = os.getenv("VAPID_PRIVATE_KEY", "").strip()
@@ -731,6 +774,12 @@ PASSWORD_RESET_MAX_PER_HOUR = int(os.getenv("PASSWORD_RESET_MAX_PER_HOUR", "5"))
 # How many hours the link sent after signup stays valid.
 EMAIL_VERIFICATION_TIMEOUT_HOURS = int(
     os.getenv("EMAIL_VERIFICATION_TIMEOUT_HOURS", "24")
+)
+
+# ── Organization Invitations ──────────────────────────────────────────────────
+# How many days a signed organization invitation link remains valid.
+ORGANIZATION_INVITATION_EXPIRY_DAYS = int(
+    os.getenv("ORGANIZATION_INVITATION_EXPIRY_DAYS", "7")
 )
 
 # ── OTP Email Verification ───────────────────────────────────────────────────
@@ -1271,6 +1320,22 @@ def _parse_audit_retention_days(raw: str | None) -> int:
 
 AUDIT_RETENTION_DAYS = _parse_audit_retention_days(os.getenv("AUDIT_RETENTION_DAYS"))
 AUDIT_ARCHIVE_DIR = os.getenv("AUDIT_ARCHIVE_DIR", str(BASE_DIR / "archives" / "audit"))
+AUDIT_ARCHIVE_BATCH_SIZE = int(os.getenv("AUDIT_ARCHIVE_BATCH_SIZE", "5000"))
+# Set to keep archives in a private object storage bucket instead of local disk.
+AUDIT_ARCHIVE_BUCKET = os.getenv("AUDIT_ARCHIVE_BUCKET", "").strip()
+if AUDIT_ARCHIVE_BUCKET:
+    STORAGES["audit_archive"] = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            "bucket_name": AUDIT_ARCHIVE_BUCKET,
+            "location": "audit",
+            "default_acl": "private",
+            "querystring_auth": True,
+            "custom_domain": None,
+            "file_overwrite": False,
+            "object_parameters": {"ServerSideEncryption": "AES256"},
+        },
+    }
 # The daily checkpoint job POSTs the chain heads here. Empty means log only.
 AUDIT_CHECKPOINT_URL = os.getenv("AUDIT_CHECKPOINT_URL", "").strip()
 

@@ -1,12 +1,35 @@
+import logging
 import time
 from datetime import timedelta
+from typing import Dict
 
 from django.core.cache import cache
 from django.db.models import Avg, Count, Max
 from django.utils import timezone
-from rest_framework.permissions import IsAdminUser
+from rest_framework import status
+from rest_framework.permissions import AllowAny, IsAdminUser
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+logger = logging.getLogger(__name__)
+
+# Prometheus metrics setup (safe duplicate registration handling)
+try:
+    from prometheus_client import Counter
+
+    I18N_MISSING_KEYS_TOTAL = Counter(
+        "i18n_missing_translation_keys_total",
+        "Total missing translation key lookups",
+        ["locale", "type"],
+    )
+    I18N_FALLBACK_TOTAL = Counter(
+        "i18n_fallback_resolution_total",
+        "Total locale fallback resolutions",
+        ["requested_locale", "resolved_locale"],
+    )
+except Exception:
+    I18N_MISSING_KEYS_TOTAL = None
+    I18N_FALLBACK_TOTAL = None
 
 from apps.core.middleware.db_pool_monitor import (
     CACHE_KEY_HISTORY,
@@ -94,6 +117,130 @@ class I18nDetectView(APIView):
             fallback_chain.append("en")
 
         return Response({"locale": locale, "fallback_chain": fallback_chain})
+
+
+class I18nTelemetryView(APIView):
+    """
+    Receives runtime telemetry beacons from frontend clients for missing
+    translation keys, locale fallback resolutions, and ICU formatting errors.
+    """
+
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        events = request.data.get("events", [])
+        if not isinstance(events, list):
+            return Response(
+                {"error": "Invalid format, 'events' list required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        recorded = 0
+        now_iso = timezone.now().isoformat()
+        aggregates = cache.get("i18n_telemetry_aggregates") or {}
+        recent_log = cache.get("i18n_telemetry_recent_events") or []
+
+        for item in events:
+            if not isinstance(item, dict):
+                continue
+            key = str(item.get("key", "")).strip()
+            event_type = str(item.get("type", "missing_key"))
+            locale = str(item.get("locale", "unknown"))
+            resolved = str(item.get("resolved_locale", ""))
+            count = int(item.get("count", 1))
+
+            if not key:
+                continue
+
+            recorded += count
+
+            # Prometheus metric
+            if event_type == "fallback_hit" and I18N_FALLBACK_TOTAL:
+                I18N_FALLBACK_TOTAL.labels(
+                    requested_locale=locale, resolved_locale=resolved or "en"
+                ).inc(count)
+            elif I18N_MISSING_KEYS_TOTAL:
+                I18N_MISSING_KEYS_TOTAL.labels(locale=locale, type=event_type).inc(count)
+
+            # In-memory aggregate cache
+            agg_key = f"{locale}:{key}"
+            if agg_key not in aggregates:
+                aggregates[agg_key] = {
+                    "key": key,
+                    "locale": locale,
+                    "type": event_type,
+                    "resolved_locale": resolved,
+                    "count": 0,
+                    "first_seen": now_iso,
+                    "last_seen": now_iso,
+                    "url": item.get("url", ""),
+                }
+            aggregates[agg_key]["count"] += count
+            aggregates[agg_key]["last_seen"] = now_iso
+
+            recent_log.append(
+                {
+                    "key": key,
+                    "locale": locale,
+                    "type": event_type,
+                    "resolved_locale": resolved,
+                    "count": count,
+                    "timestamp": now_iso,
+                    "url": item.get("url", ""),
+                }
+            )
+
+            if event_type == "missing_key":
+                logger.warning(
+                    "Missing translation key reported: [%s] '%s' (%d hits)",
+                    locale,
+                    key,
+                    count,
+                    extra={"i18n_event": item},
+                )
+
+        # Keep recent log bounded to 200 items
+        recent_log = recent_log[-200:]
+        cache.set("i18n_telemetry_aggregates", aggregates, timeout=86400)
+        cache.set("i18n_telemetry_recent_events", recent_log, timeout=86400)
+
+        return Response(
+            {"status": "accepted", "events_recorded": recorded},
+            status=status.HTTP_202_ACCEPTED,
+        )
+
+
+class I18nTelemetrySummaryView(APIView):
+    """
+    Exposes aggregated translation key telemetry for maintainers & dashboard.
+    GET /api/i18n/telemetry/summary/
+    """
+
+    permission_classes = [IsAdminUser]
+
+    def get(self, request):
+        aggregates = cache.get("i18n_telemetry_aggregates") or {}
+        recent_log = cache.get("i18n_telemetry_recent_events") or []
+
+        # Group by locale
+        by_locale: Dict[str, int] = {}
+        top_keys = sorted(
+            aggregates.values(), key=lambda x: x["count"], reverse=True
+        )[:50]
+
+        for item in aggregates.values():
+            loc = item["locale"]
+            by_locale[loc] = by_locale.get(loc, 0) + item["count"]
+
+        return Response(
+            {
+                "total_tracked_keys": len(aggregates),
+                "total_occurrences": sum(by_locale.values()),
+                "by_locale": by_locale,
+                "top_missing_or_fallback_keys": top_keys,
+                "recent_events": recent_log[-20:],
+            }
+        )
 
 
 class DbPoolStatusView(APIView):
