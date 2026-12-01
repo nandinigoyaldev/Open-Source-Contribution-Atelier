@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import "./GitTerminal.css";
+import { GitCommandText } from "./ui/GitFlagTooltip";
 
 interface File {
   name: string;
@@ -250,7 +251,14 @@ export function GitTerminal() {
         >
           {output.map((line, i) => (
             <div key={i} className="terminal-line">
-              {line}
+              {line.startsWith("$ ") ? (
+                <>
+                  {"$ "}
+                  <GitCommandText command={line.slice(2)} />
+                </>
+              ) : (
+                line
+              )}
             </div>
           ))}
           <div className="terminal-input-line">

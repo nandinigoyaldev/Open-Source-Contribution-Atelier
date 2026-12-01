@@ -15,6 +15,7 @@ import { useFailureAnimation } from "../../hooks/useFailureAnimation";
 import { Textarea } from "./Textarea";
 import { GitCheatSheet } from "./GitCheatSheet";
 import { ContextualGitCheatSheet } from "./ContextualGitCheatSheet";
+import { GitCommandText } from "./GitFlagTooltip";
 import {
   buildReplayShareUrl,
   replayCommandsFromTerminalLines,
@@ -45,7 +46,9 @@ function LineRenderer({ line }: { line: TerminalLine }) {
           {line.prompt ?? "~"}
         </span>
         <span className="text-yellow-300 shrink-0 select-none">$</span>
-        <span className="text-white break-all">{line.text}</span>
+        <span className="text-white break-all">
+          <GitCommandText command={line.text} />
+        </span>
       </div>
     );
   }
@@ -263,8 +266,10 @@ export function GitTerminal({
         setShowSuggestions(false);
         return;
       }
-    } else if (e.key === "Tab") {
-      e.preventDefault(); // Prevent focus shift even if no suggestions
+    } else if (e.key === "Tab" && !e.shiftKey) {
+      // Plain Tab stays in the input like a shell. Shift+Tab moves focus back
+      // to the flag tooltips in the output.
+      e.preventDefault();
       return;
     }
 
