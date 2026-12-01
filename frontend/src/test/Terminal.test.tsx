@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, cleanup, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { GitTerminal } from "../components/ui/GitTerminal";
@@ -44,6 +44,10 @@ vi.mock("../hooks/useTerminalAutocomplete", () => {
   };
 });
 
+// jsdom has no scrollIntoView, which the terminal calls to auto-scroll.
+beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn();
+});
 afterEach(() => cleanup());
 
 const CHECKOUT_B = "Create a new branch and switch to it right away.";
@@ -158,5 +162,48 @@ describe("Git terminal flag tooltips", () => {
     const line = flag.closest(".terminal-line")?.cloneNode(true) as HTMLElement;
     line.querySelectorAll('[role="tooltip"]').forEach((t) => t.remove());
     expect(line.textContent).toBe('$ git commit -m "first"');
+  });
+
+  it("leaves echo output that starts with $ as plain text", async () => {
+    const user = userEvent.setup();
+    render(<StandaloneGitTerminal />);
+
+    await user.type(
+      screen.getByPlaceholderText("Type a command..."),
+      "echo $ git reset --hard{Enter}",
+    );
+
+    expect(screen.getByText("$ git reset --hard")).toBeInTheDocument();
+    expect(document.querySelectorAll("[data-git-flag]")).toHaveLength(0);
+  });
+
+  it("keeps the tooltip inside a narrow log", () => {
+    render(<GitTerminal />);
+    const flag = getFlag("-b");
+    const log = screen.getByRole("log", { name: /terminal output/i });
+    const box = (left: number, right: number, top: number) =>
+      ({
+        left,
+        right,
+        top,
+        bottom: top + 20,
+        width: right - left,
+        height: 20,
+        x: left,
+        y: top,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    vi.spyOn(log, "getBoundingClientRect").mockImplementation(() =>
+      box(0, 200, 0),
+    );
+    vi.spyOn(flag, "getBoundingClientRect").mockImplementation(() =>
+      box(90, 110, 100),
+    );
+
+    act(() => flag.focus());
+    const tooltip = tooltipOf(flag);
+    expect(tooltip).toBeVisible();
+    // 110px of room on either side minus the 8px margin.
+    expect(tooltip.style.maxWidth).toBe("102px");
   });
 });

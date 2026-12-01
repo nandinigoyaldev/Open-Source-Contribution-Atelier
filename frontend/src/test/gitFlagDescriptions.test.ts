@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   COMMON_GIT_FLAGS,
   GIT_FLAG_DESCRIPTIONS,
+  GLOBAL_GIT_FLAGS,
   describeGitFlag,
   splitGitCommand,
 } from "../lib/gitFlagDescriptions";
@@ -22,7 +23,11 @@ describe("gitFlagDescriptions dictionary", () => {
   });
 
   it("only has non-empty descriptions keyed by real flag names", () => {
-    const tables = [...Object.values(GIT_FLAG_DESCRIPTIONS), COMMON_GIT_FLAGS];
+    const tables = [
+      ...Object.values(GIT_FLAG_DESCRIPTIONS),
+      COMMON_GIT_FLAGS,
+      GLOBAL_GIT_FLAGS,
+    ];
     for (const table of tables) {
       for (const [flag, description] of Object.entries(table)) {
         expect(flag).toMatch(/^(-[A-Za-z]|--[a-z][a-z-]*)$/);
@@ -68,6 +73,29 @@ describe("describeGitFlag", () => {
       `-a: ${GIT_FLAG_DESCRIPTIONS.commit["-a"]} -m: ${GIT_FLAG_DESCRIPTIONS.commit["-m"]}`,
     );
     expect(describeGitFlag("commit", "-az")).toBeNull();
+  });
+
+  it("stops a grouped flag at a letter that takes a value", () => {
+    // `-mam` is -m with the message "am", it does not turn on -a.
+    expect(describeGitFlag("commit", "-mam")).toBe(
+      `-m: ${GIT_FLAG_DESCRIPTIONS.commit["-m"]}`,
+    );
+    expect(describeGitFlag("commit", "-mfix")).toBe(
+      `-m: ${GIT_FLAG_DESCRIPTIONS.commit["-m"]}`,
+    );
+    expect(describeGitFlag("checkout", "-bfeature")).toBe(
+      `-b: ${GIT_FLAG_DESCRIPTIONS.checkout["-b"]}`,
+    );
+  });
+
+  it("only reads -v as verbose where it means that", () => {
+    expect(describeGitFlag("tag", "-v")).toBe(
+      "Check the GPG signature of the tag.",
+    );
+    expect(describeGitFlag(null, "-v")).toBe(
+      "Print the installed Git version.",
+    );
+    expect(describeGitFlag("commit", "-v")).toBe(COMMON_GIT_FLAGS["-v"]);
   });
 
   it("returns null for unknown flags and odd subcommand names", () => {
@@ -117,6 +145,47 @@ describe("splitGitCommand", () => {
         description: GIT_FLAG_DESCRIPTIONS.commit["--message"],
       },
       { text: '="first commit"' },
+    ]);
+  });
+
+  it("keeps escaped quotes inside a word", () => {
+    expect(flagsOf('git commit -m "say \\" --amend now"')).toEqual(["-m"]);
+    expect(flagsOf("git commit -m don\\'t --amend")).toEqual(["-m", "--amend"]);
+    for (const command of [
+      'git commit -m "say \\" --amend now"',
+      "git commit -m don\\'t --amend",
+      'git commit -m "path\\\\" --amend',
+      'git commit -m "trailing\\',
+    ]) {
+      expect(
+        splitGitCommand(command)
+          .map((s) => s.text)
+          .join(""),
+      ).toBe(command);
+    }
+    expect(flagsOf('git commit -m "path\\\\" --amend')).toEqual([
+      "-m",
+      "--amend",
+    ]);
+  });
+
+  it("skips the value of a global option before picking the subcommand", () => {
+    const commitAll = GIT_FLAG_DESCRIPTIONS.commit["-a"];
+    for (const command of [
+      "git -C repo commit -a",
+      "git -c user.name=Ada commit -a",
+      "git --git-dir .git commit -a",
+      "git --git-dir=.git commit -a",
+    ]) {
+      const last = splitGitCommand(command)
+        .filter((s) => s.description)
+        .pop();
+      expect(last).toEqual({ text: "-a", description: commitAll });
+    }
+    expect(flagsOf("git -C repo commit -a")).toEqual(["-C", "-a"]);
+    expect(splitGitCommand("git -v")).toEqual([
+      { text: "git " },
+      { text: "-v", description: "Print the installed Git version." },
     ]);
   });
 

@@ -29,13 +29,12 @@ function measurePlacement(trigger: HTMLElement): Placement {
   const spaceRight = box.right - rect.left;
   const spaceLeft = rect.right - box.left;
   const alignEnd = spaceLeft > spaceRight;
+  // Never wider than the room on the chosen side, even in a very narrow log.
+  const room = (alignEnd ? spaceLeft : spaceRight) - 8;
   return {
     below: rect.top - box.top < 72,
     alignEnd,
-    maxWidth: Math.max(
-      160,
-      Math.min(256, (alignEnd ? spaceLeft : spaceRight) - 8),
-    ),
+    maxWidth: Math.max(0, Math.min(256, room)),
   };
 }
 

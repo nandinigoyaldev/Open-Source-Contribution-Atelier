@@ -290,6 +290,7 @@ const SUBCOMMAND_ENTRIES: Record<string, readonly FlagEntry[]> = {
     [["-m", "--message"], "Use the text that follows as the tag message."],
     [["-d", "--delete"], "Delete the tag."],
     [["-l", "--list"], "List tags, optionally only those matching a pattern."],
+    [["-v", "--verify"], "Check the GPG signature of the tag."],
   ],
   clean: [
     [
@@ -345,6 +346,45 @@ const COMMON_ENTRIES: readonly FlagEntry[] = [
   [["--version"], "Print the installed Git version."],
 ];
 
+// Options written before the subcommand, as in `git -C repo status`. Here `-v`
+// prints the Git version instead of meaning "verbose".
+const GLOBAL_ENTRIES: readonly FlagEntry[] = [
+  [["-v", "--version"], "Print the installed Git version."],
+  [["-C"], "Run Git as if it was started in the given directory."],
+  [
+    ["-c"],
+    "Set a config value for this one command only, for example -c user.name=Ada.",
+  ],
+  [["--git-dir"], "Use the given path as the repository's .git directory."],
+  [["--work-tree"], "Use the given path as the working directory."],
+];
+
+// Global options that take the next word as their value, so in
+// `git -C repo commit` the subcommand is `commit`, not `repo`.
+const GLOBAL_OPTIONS_WITH_VALUE: ReadonlySet<string> = new Set([
+  "-C",
+  "-c",
+  "--git-dir",
+  "--work-tree",
+  "--namespace",
+]);
+
+// Short options that take a value. In a group such as `-mfix` the letters
+// after one of these are its value (the message "fix"), not more flags.
+const SHORT_OPTIONS_WITH_VALUE: Readonly<Record<string, string>> = {
+  branch: "u",
+  checkout: "bB",
+  switch: "cC",
+  commit: "m",
+  log: "n",
+  merge: "m",
+  stash: "m",
+  clone: "b",
+  init: "b",
+  restore: "s",
+  tag: "m",
+};
+
 function buildTable(entries: readonly FlagEntry[]): GitFlagTable {
   const table: Record<string, string> = {};
   for (const [flags, description] of entries) {
@@ -367,6 +407,9 @@ export const GIT_FLAG_DESCRIPTIONS: Readonly<Record<string, GitFlagTable>> =
 /** Flags that mean the same thing for every subcommand. */
 export const COMMON_GIT_FLAGS: GitFlagTable = buildTable(COMMON_ENTRIES);
 
+/** Options that go before the subcommand, e.g. `git -C <path>`. */
+export const GLOBAL_GIT_FLAGS: GitFlagTable = buildTable(GLOBAL_ENTRIES);
+
 const hasOwn = (table: object | undefined, key: string): boolean =>
   table !== undefined && Object.prototype.hasOwnProperty.call(table, key);
 
@@ -378,17 +421,23 @@ function lookupFlag(table: GitFlagTable | undefined, flag: string) {
 
 /**
  * Explain a single flag for a Git subcommand. Grouped short flags such as
- * `-am` are explained letter by letter when every letter is known.
- * Returns `null` for flags that are not in the dictionary.
+ * `-am` are explained letter by letter when every letter is known, stopping
+ * at a letter that takes a value. Without a subcommand the flag is read as a
+ * global option. Returns `null` for flags that are not in the dictionary.
  */
 export function describeGitFlag(
   subcommand: string | null | undefined,
   flag: string,
 ): string | null {
-  const table =
-    subcommand && hasOwn(GIT_FLAG_DESCRIPTIONS, subcommand)
+  const table = !subcommand
+    ? GLOBAL_GIT_FLAGS
+    : hasOwn(GIT_FLAG_DESCRIPTIONS, subcommand)
       ? GIT_FLAG_DESCRIPTIONS[subcommand]
       : undefined;
+  const withValue =
+    subcommand && hasOwn(SHORT_OPTIONS_WITH_VALUE, subcommand)
+      ? SHORT_OPTIONS_WITH_VALUE[subcommand]
+      : "";
 
   const direct = lookupFlag(table, flag);
   if (direct) return direct;
@@ -399,6 +448,7 @@ export function describeGitFlag(
       const description = lookupFlag(table, `-${letter}`);
       if (!description) return null;
       parts.push(`-${letter}: ${description}`);
+      if (withValue.includes(letter)) break;
     }
     return parts.join(" ");
   }
@@ -413,8 +463,11 @@ export interface GitCommandSegment {
 }
 
 // Whitespace runs, or words made of quoted and unquoted chunks, so a flag-like
-// string inside a quoted commit message is never treated as a flag.
-const TOKEN_PATTERN = /\s+|(?:"[^"]*"?|'[^']*'?|[^\s"']+)+/g;
+// string inside a quoted commit message is never treated as a flag. Like a
+// shell, a backslash keeps the next character literal, so `\"` inside double
+// quotes does not end them and `\'` outside quotes does not start a quote.
+const TOKEN_PATTERN =
+  /\s+|(?:"(?:\\[\s\S]|[^"\\])*"?|'[^']*'?|\\[\s\S]?|[^\s"'\\]+)+/g;
 const FLAG_PATTERN = /^--?[A-Za-z]/;
 
 /**
@@ -434,6 +487,7 @@ export function splitGitCommand(command: string): GitCommandSegment[] {
   let isGit = false;
   let subcommand: string | null = null;
   let optionsEnded = false;
+  let nextIsValue = false;
 
   for (const token of command.match(TOKEN_PATTERN) ?? []) {
     if (/^\s/.test(token)) {
@@ -443,8 +497,10 @@ export function splitGitCommand(command: string): GitCommandSegment[] {
 
     const index = wordIndex++;
     if (index === 0) isGit = token === "git";
+    const isValue = nextIsValue;
+    nextIsValue = false;
 
-    if (index === 0 || !isGit || optionsEnded) {
+    if (index === 0 || !isGit || optionsEnded || isValue) {
       pushText(token);
       continue;
     }
@@ -461,6 +517,9 @@ export function splitGitCommand(command: string): GitCommandSegment[] {
 
     const eq = token.startsWith("--") ? token.indexOf("=") : -1;
     const flag = eq === -1 ? token : token.slice(0, eq);
+    if (subcommand === null && eq === -1) {
+      nextIsValue = GLOBAL_OPTIONS_WITH_VALUE.has(flag);
+    }
     const description = describeGitFlag(subcommand, flag);
     if (!description) {
       pushText(token);

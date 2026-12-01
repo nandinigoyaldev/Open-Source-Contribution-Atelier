@@ -7,11 +7,18 @@ interface File {
   content: string;
 }
 
+// Typed commands are marked when they are echoed, so ordinary output that
+// happens to start with "$ " (like `echo $ git reset --hard`) stays plain text.
+interface OutputLine {
+  text: string;
+  isCommand?: boolean;
+}
+
 export function GitTerminal() {
   const [input, setInput] = useState("");
-  const [output, setOutput] = useState<string[]>([
-    "Welcome to Git Sandbox!",
-    "Type `git init` to start",
+  const [output, setOutput] = useState<OutputLine[]>([
+    { text: "Welcome to Git Sandbox!" },
+    { text: "Type `git init` to start" },
   ]);
   const [files, setFiles] = useState<File[]>([]);
   const [isGitInit, setIsGitInit] = useState(false);
@@ -178,8 +185,8 @@ export function GitTerminal() {
     addOutput("  help          - Show this help");
   };
 
-  const addOutput = (text: string) => {
-    setOutput((prev) => [...prev, text]);
+  const addOutput = (text: string, isCommand = false) => {
+    setOutput((prev) => [...prev, { text, isCommand }]);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -187,7 +194,7 @@ export function GitTerminal() {
       const cleanInput = input.trim();
 
       // Log to output and history session array
-      addOutput(`$ ${cleanInput}`);
+      addOutput(cleanInput, true);
       setHistory((prev) => [...prev, cleanInput]);
 
       handleCommand(cleanInput);
@@ -251,13 +258,13 @@ export function GitTerminal() {
         >
           {output.map((line, i) => (
             <div key={i} className="terminal-line">
-              {line.startsWith("$ ") ? (
+              {line.isCommand ? (
                 <>
                   {"$ "}
-                  <GitCommandText command={line.slice(2)} />
+                  <GitCommandText command={line.text} />
                 </>
               ) : (
-                line
+                line.text
               )}
             </div>
           ))}
