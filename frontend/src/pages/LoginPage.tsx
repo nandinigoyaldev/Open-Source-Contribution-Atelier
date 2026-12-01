@@ -4,6 +4,7 @@ import { useGoogleLogin } from "@react-oauth/google";
 import { ArrowRight, GitBranch, Moon, Sparkles, Sun, X } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { PasswordInput } from "../components/PasswordInput";
+import { Button } from "../components/ui/Button";
 import { useAuth } from "../features/auth/AuthContext";
 import { DemoLoginButton } from "../features/auth/DemoLoginButton";
 import { useTheme } from "../hooks/useTheme";
@@ -510,7 +511,8 @@ export function LoginPage() {
                   </label>
                 </>
               )}
-              <button
+              <Button
+                variant="workspace"
                 type="submit"
                 disabled={isLoading}
                 onClick={() => {
@@ -518,7 +520,6 @@ export function LoginPage() {
                     setEmailError("Email is required");
                   }
                 }}
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:focus:ring-offset-slate-900"
               >
                 {isLoading
                   ? requires2FA
@@ -528,7 +529,7 @@ export function LoginPage() {
                     ? "Verify and continue"
                     : "Let Me In!"}
                 {!isLoading && <ArrowRight size={16} aria-hidden="true" />}
-              </button>
+              </Button>
             </form>
             {!requires2FA && (
               <>
@@ -537,11 +538,10 @@ export function LoginPage() {
                   or continue with
                   <span className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
                 </div>
-                <button
-                  type="button"
+                <Button
+                  variant="workspaceOutline"
                   onClick={handleGoogleLogin}
                   disabled={isGoogleLoading}
-                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:-translate-y-0.5 hover:border-indigo-300 hover:bg-indigo-50 hover:shadow-sm active:translate-y-0 dark:border-slate-700 dark:text-slate-200 dark:hover:border-indigo-500/50 dark:hover:bg-indigo-500/10"
                 >
                   {isGoogleLoading ? (
                     <span className="flex items-center gap-2">
@@ -554,7 +554,7 @@ export function LoginPage() {
                       Continue with Google
                     </>
                   )}
-                </button>
+                </Button>
                 <div className="mt-4 hidden rounded-xl border border-indigo-100 bg-indigo-50/70 p-3 dark:border-indigo-400/15 dark:bg-indigo-500/[0.07] lg:block">
                   <div className="flex items-center gap-2 text-xs font-medium text-indigo-900 dark:text-indigo-200">
                     <Sparkles
