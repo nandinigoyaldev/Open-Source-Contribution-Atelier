@@ -157,15 +157,40 @@ const INTERACTIVE_CHALLENGES: ChallengeItem[] = [
   },
 ];
 
+const RESULTS_ID = "challenge-results";
+const optionId = (id: string) => `challenge-option-${id}`;
+const cardId = (id: string) => `challenge-card-${id}`;
+
+function matchesFilters(
+  c: ChallengeItem,
+  search: string,
+  difficulty: string | null,
+  category: string | null,
+) {
+  const q = search.toLowerCase();
+  const matchesSearch =
+    !search ||
+    c.title.toLowerCase().includes(q) ||
+    c.summary.toLowerCase().includes(q) ||
+    c.badge.toLowerCase().includes(q);
+  const matchesDifficulty = !difficulty || c.difficulty === difficulty;
+  const matchesCategory = !category || c.category === category;
+  return matchesSearch && matchesDifficulty && matchesCategory;
+}
+
 export function ChallengePage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadMessage, setUploadMessage] = useState("");
   const [search, setSearch] = useState("");
   const [difficulty, setDifficulty] = useState<string | null>(null);
   const [category, setCategory] = useState<string | null>(null);
+  // Result highlighted from the keyboard. Kept by id so it stays on the
+  // same challenge while the list is filtered around it.
+  const [activeId, setActiveId] = useState<string | null>(null);
 
   // Completed challenges state (persisted in localStorage)
   const [completedIds, setCompletedIds] = useState<string[]>(() => {
@@ -250,16 +275,81 @@ export function ChallengePage() {
     setActiveModalChallenge(null);
   };
 
-  const filtered = INTERACTIVE_CHALLENGES.filter((c) => {
-    const matchesSearch =
-      !search ||
-      c.title.toLowerCase().includes(search.toLowerCase()) ||
-      c.summary.toLowerCase().includes(search.toLowerCase()) ||
-      c.badge.toLowerCase().includes(search.toLowerCase());
-    const matchesDifficulty = !difficulty || c.difficulty === difficulty;
-    const matchesCategory = !category || c.category === category;
-    return matchesSearch && matchesDifficulty && matchesCategory;
-  });
+  const filtered = INTERACTIVE_CHALLENGES.filter((c) =>
+    matchesFilters(c, search, difficulty, category),
+  );
+
+  const activeIndex = filtered.findIndex((c) => c.id === activeId);
+  const activeChallenge = activeIndex === -1 ? null : filtered[activeIndex];
+
+  const handleSearchChange = (value: string) => {
+    setSearch(value);
+    // Drop the highlight once its challenge is filtered out, so it doesn't
+    // come back by surprise when the query gets wider again.
+    if (
+      activeChallenge &&
+      !matchesFilters(activeChallenge, value, difficulty, category)
+    ) {
+      setActiveId(null);
+    }
+  };
+
+  const moveActive = (step: 1 | -1) => {
+    if (filtered.length === 0) return;
+    let next: number;
+    if (activeIndex === -1) {
+      next = step === 1 ? 0 : filtered.length - 1;
+    } else {
+      next = (activeIndex + step + filtered.length) % filtered.length;
+    }
+    const item = filtered[next];
+    setActiveId(item.id);
+    // Focus stays in the search field, so bring the card into view by hand.
+    document
+      .getElementById(cardId(item.id))
+      ?.scrollIntoView({ block: "nearest" });
+  };
+
+  // Only Up, Down, Enter and Escape are handled here. Everything else
+  // (Home, End, Left, Right, typing) keeps its normal text field behaviour.
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (
+      e.altKey ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.shiftKey ||
+      e.nativeEvent.isComposing
+    ) {
+      return;
+    }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      moveActive(e.key === "ArrowDown" ? 1 : -1);
+    } else if (e.key === "Enter" && activeChallenge) {
+      e.preventDefault();
+      navigate(activeChallenge.route);
+    } else if (e.key === "Escape" && activeChallenge) {
+      e.preventDefault();
+      setActiveId(null);
+    }
+  };
+
+  // Escape from a card's buttons goes back to the search field and keeps
+  // that card highlighted, so Up/Down carry on from where the user was.
+  const handleCardKeyDown = (
+    e: React.KeyboardEvent<HTMLDivElement>,
+    item: ChallengeItem,
+  ) => {
+    if (e.key !== "Escape" || activeModalChallenge) return;
+    e.preventDefault();
+    setActiveId(item.id);
+    searchInputRef.current?.focus();
+  };
+
+  const resultCountText =
+    filtered.length === 0
+      ? "No matching drills found"
+      : `${filtered.length} ${filtered.length === 1 ? "drill" : "drills"} found`;
 
   const totalXP = completedIds.reduce((acc, id) => {
     const found = INTERACTIVE_CHALLENGES.find((ch) => ch.id === id);
@@ -353,13 +443,34 @@ export function ChallengePage() {
         <div className="relative w-full md:w-80">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
+            ref={searchInputRef}
             id="challenge-search-input"
             type="text"
+            role="combobox"
+            aria-label="Search challenges"
+            aria-describedby="challenge-search-help"
+            aria-autocomplete="list"
+            aria-expanded={filtered.length > 0}
+            aria-controls={RESULTS_ID}
+            aria-activedescendant={
+              activeChallenge ? optionId(activeChallenge.id) : undefined
+            }
+            autoComplete="off"
             placeholder="Search drills, topics, badges..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => handleSearchChange(e.target.value)}
+            onKeyDown={handleSearchKeyDown}
+            onBlur={() => setActiveId(null)}
             className="w-full rounded-xl border-2 border-black bg-white py-2 pl-10 pr-4 text-xs font-bold text-slate-900 focus:outline-none dark:bg-[#121216] dark:text-white dark:border-white/15 placeholder-slate-400"
           />
+          <p id="challenge-search-help" className="sr-only">
+            Use the Up and Down arrow keys to move through the results and Enter
+            to open the highlighted challenge. Escape clears the highlight, or
+            brings you back here from a result.
+          </p>
+          <p role="status" className="sr-only">
+            {resultCountText}
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -407,21 +518,49 @@ export function ChallengePage() {
         </div>
       </div>
 
-      {/* Challenges Grid */}
-      <div className="grid gap-6 md:grid-cols-2">
-        {filtered.map((item) => {
+      {/* Challenges Grid. Each card's text block is the listbox option and
+          the action buttons sit next to it, not inside it: an option's
+          children are presentational, so some browsers would hide the
+          buttons from screen readers. */}
+      <div
+        id={RESULTS_ID}
+        role={filtered.length > 0 ? "listbox" : undefined}
+        aria-label={filtered.length > 0 ? "Challenge results" : undefined}
+        className="grid gap-6 md:grid-cols-2"
+      >
+        {filtered.map((item, index) => {
           const isCompleted = completedIds.includes(item.id);
+          const isActive = index === activeIndex;
           return (
             <div
               key={item.id}
+              id={cardId(item.id)}
+              onKeyDown={(e) => handleCardKeyDown(e, item)}
               className={clsx(
                 "border-4 border-black bg-white rounded-3xl shadow-card dark:bg-[#1a191f] dark:border-white/10 flex flex-col justify-between overflow-hidden transition-all hover:-translate-y-1",
                 isCompleted && "border-emerald-500 dark:border-emerald-500/50",
+                // Room for the sticky top bar and the mobile bottom nav
+                // when a card is scrolled into view from the keyboard.
+                "scroll-my-20",
+                isActive &&
+                  "outline outline-4 outline-offset-4 outline-amber-600 dark:outline-amber-400",
               )}
             >
               {/* Header portion */}
-              <div className="p-6 border-b-2 border-black/5 dark:border-white/5 space-y-3 flex-1">
-                <div className="flex items-center justify-between">
+              <div
+                id={optionId(item.id)}
+                role="option"
+                aria-selected={isActive}
+                aria-posinset={index + 1}
+                aria-setsize={filtered.length}
+                aria-labelledby={`challenge-title-${item.id}`}
+                aria-describedby={`challenge-meta-${item.id} challenge-summary-${item.id}`}
+                className="p-6 border-b-2 border-black/5 dark:border-white/5 space-y-3 flex-1"
+              >
+                <div
+                  id={`challenge-meta-${item.id}`}
+                  className="flex items-center justify-between"
+                >
                   <div className="flex items-center gap-2">
                     <span
                       className={clsx(
@@ -450,10 +589,16 @@ export function ChallengePage() {
                     </span>
                   )}
                 </div>
-                <h3 className="text-lg font-black text-slate-900 dark:text-white">
+                <h3
+                  id={`challenge-title-${item.id}`}
+                  className="text-lg font-black text-slate-900 dark:text-white"
+                >
                   {item.title}
                 </h3>
-                <p className="text-xs font-medium text-slate-600 dark:text-slate-400 leading-relaxed">
+                <p
+                  id={`challenge-summary-${item.id}`}
+                  className="text-xs font-medium text-slate-600 dark:text-slate-400 leading-relaxed"
+                >
                   {item.summary}
                 </p>
               </div>
