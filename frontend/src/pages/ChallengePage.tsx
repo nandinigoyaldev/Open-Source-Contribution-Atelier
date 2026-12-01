@@ -18,6 +18,7 @@ import clsx from "clsx";
 import { useAuth } from "../features/auth/AuthContext";
 import { fetchApi } from "../lib/api";
 import toast from "react-hot-toast";
+import { validateDrill } from "../features/challenges/drillValidation";
 
 export interface ChallengeItem {
   id: string;
@@ -124,6 +125,7 @@ const INTERACTIVE_CHALLENGES: ChallengeItem[] = [
     instruction:
       "Add required aria-label, alt attributes, and keyboard focus rings to interactive elements.",
     hint: "All interactive buttons require descriptive aria-labels and visible focus indicators.",
+    initialCode: `<button class="icon-button">✕</button>\n<img src="/team.png">`,
   },
   {
     id: "submodule-dependency-sync",
@@ -169,9 +171,9 @@ export function ChallengePage() {
   const [completedIds, setCompletedIds] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem("osca_completed_challenges");
-      return saved ? JSON.parse(saved) : ["git-stash-stack"];
+      return saved ? JSON.parse(saved) : [];
     } catch {
-      return ["git-stash-stack"];
+      return [];
     }
   });
 
@@ -180,6 +182,7 @@ export function ChallengePage() {
     useState<ChallengeItem | null>(null);
   const [userSolutionCode, setUserSolutionCode] = useState("");
   const [showHintModal, setShowHintModal] = useState(false);
+  const [drillError, setDrillError] = useState("");
 
   useEffect(() => {
     try {
@@ -225,9 +228,19 @@ export function ChallengePage() {
     setActiveModalChallenge(item);
     setUserSolutionCode(item.initialCode || "");
     setShowHintModal(false);
+    setDrillError("");
   };
 
   const handleCompleteDrill = (item: ChallengeItem) => {
+    const untouched =
+      item.initialCode !== undefined && userSolutionCode === item.initialCode;
+    const problem = untouched
+      ? "Edit the code to solve the drill before claiming XP."
+      : validateDrill(item.id, userSolutionCode);
+    if (problem) {
+      setDrillError(problem);
+      return;
+    }
     if (!completedIds.includes(item.id)) {
       setCompletedIds((prev) => [...prev, item.id]);
       toast.success(`🎉 Challenge Completed! +${item.xpReward} XP Awarded!`);
@@ -511,19 +524,35 @@ export function ChallengePage() {
                 </p>
               </div>
 
-              {activeModalChallenge.initialCode !== undefined && (
-                <div>
-                  <h4 className="text-xs font-black uppercase text-slate-500 tracking-wider mb-1">
-                    Interactive Editor Workspace:
-                  </h4>
-                  <textarea
-                    value={userSolutionCode}
-                    onChange={(e) => setUserSolutionCode(e.target.value)}
-                    rows={6}
-                    className="w-full p-4 font-mono text-xs bg-slate-950 text-emerald-400 rounded-2xl border-2 border-black focus:outline-none resize-none leading-relaxed"
-                  />
-                </div>
-              )}
+              <div>
+                <label
+                  htmlFor="drill-answer"
+                  className="block text-xs font-black uppercase text-slate-500 tracking-wider mb-1"
+                >
+                  Interactive Editor Workspace:
+                </label>
+                <textarea
+                  id="drill-answer"
+                  value={userSolutionCode}
+                  onChange={(e) => {
+                    setUserSolutionCode(e.target.value);
+                    setDrillError("");
+                  }}
+                  placeholder="Type your commands or answer here"
+                  spellCheck={false}
+                  rows={6}
+                  aria-invalid={Boolean(drillError)}
+                  className="w-full p-4 font-mono text-xs bg-slate-950 text-emerald-400 rounded-2xl border-2 border-black focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 resize-none leading-relaxed"
+                />
+                {drillError && (
+                  <p
+                    role="alert"
+                    className="mt-2 text-xs font-bold text-red-600 dark:text-red-400"
+                  >
+                    {drillError} Try again.
+                  </p>
+                )}
+              </div>
 
               {showHintModal && (
                 <div className="p-4 bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 rounded-2xl text-xs font-bold text-amber-800 dark:text-amber-300">
