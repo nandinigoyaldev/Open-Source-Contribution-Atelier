@@ -1,12 +1,19 @@
+import json
+import logging
 from datetime import timedelta
 
+from django.conf import settings
+from django.core.cache import cache
 from django.db.models import Avg, Count, Q, Sum
 from django.utils import timezone
+from django.utils.decorators import method_decorator
+from django.views.decorators.csrf import csrf_exempt
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .csp_sanitizer import parse_and_sanitize_csp_report
 from .models import (
     AutoFixPR,
     ProjectDependency,
@@ -209,4 +216,142 @@ class VulnerabilitySummaryView(APIView):
                 "trend": trend,
                 "suppressions": suppression_data,
             }
+        )
+
+
+logger = logging.getLogger(__name__)
+
+# Prometheus metrics setup (safe duplicate registration handling)
+try:
+    from prometheus_client import Counter
+
+    CSP_VIOLATIONS_TOTAL = Counter(
+        "csp_violations_total",
+        "Total Content Security Policy violation reports received",
+        ["directive", "disposition"],
+    )
+except Exception:
+    CSP_VIOLATIONS_TOTAL = None
+
+
+@method_decorator(csrf_exempt, name="dispatch")
+class CSPReportView(APIView):
+    """
+    Receives and safely processes Content Security Policy (CSP) violation reports.
+    Sanitizes all URLs to strip query parameters, fragments, authentication tokens,
+    and PII before recording metrics and aggregate statistics.
+    """
+
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []  # Explicitly do not authenticate or parse cookies
+
+    def post(self, request, *args, **kwargs):
+        data = request.data
+        if not data and request.body:
+            try:
+                data = json.loads(request.body.decode("utf-8"))
+            except Exception:
+                data = {}
+
+        sanitized = parse_and_sanitize_csp_report(data)
+        if not sanitized or not sanitized.get("directive"):
+            return Response(
+                {"status": "ignored"}, status=status.HTTP_204_NO_CONTENT
+            )
+
+        directive = sanitized["directive"]
+        disposition = sanitized["disposition"]
+        blocked_host = sanitized["blocked_host"]
+        now_iso = timezone.now().isoformat()
+
+        # 1. Prometheus metric
+        if CSP_VIOLATIONS_TOTAL:
+            try:
+                CSP_VIOLATIONS_TOTAL.labels(
+                    directive=directive, disposition=disposition
+                ).inc()
+            except Exception:
+                pass
+
+        # 2. Structured log (without client IP, cookies, or auth headers)
+        logger.warning(
+            "CSP violation [%s]: directive '%s' blocked '%s' on '%s'",
+            disposition,
+            directive,
+            blocked_host,
+            sanitized["document_path"],
+            extra={
+                "csp_violation": sanitized,
+            },
+        )
+
+        # 3. Update cached aggregates
+        aggregates = cache.get("csp_reports_aggregate") or {}
+        recent = cache.get("csp_reports_recent") or []
+
+        agg_key = f"{directive}:{blocked_host}:{disposition}"
+        if agg_key not in aggregates:
+            aggregates[agg_key] = {
+                "directive": directive,
+                "blocked_host": blocked_host,
+                "disposition": disposition,
+                "count": 0,
+                "first_seen": now_iso,
+                "last_seen": now_iso,
+                "sample_document_path": sanitized["document_path"],
+            }
+        aggregates[agg_key]["count"] += 1
+        aggregates[agg_key]["last_seen"] = now_iso
+
+        recent.append({**sanitized, "timestamp": now_iso})
+        # Bounded ring buffer of last 100 reports
+        recent = recent[-100:]
+
+        cache.set("csp_reports_aggregate", aggregates, timeout=86400)
+        cache.set("csp_reports_recent", recent, timeout=86400)
+
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class CSPSummaryView(APIView):
+    """
+    Exposes aggregated, sanitized CSP violation metrics and configuration mode
+    for security administrators and monitoring dashboards.
+    """
+
+    permission_classes = [permissions.IsAdminUser]
+
+    def get(self, request):
+        aggregates = cache.get("csp_reports_aggregate") or {}
+        recent = cache.get("csp_reports_recent") or []
+
+        by_directive: dict[str, int] = {}
+        by_host: dict[str, int] = {}
+        total_violations = 0
+
+        for item in aggregates.values():
+            cnt = item["count"]
+            total_violations += cnt
+            d = item["directive"]
+            h = item["blocked_host"]
+            by_directive[d] = by_directive.get(d, 0) + cnt
+            by_host[h] = by_host.get(h, 0) + cnt
+
+        return Response(
+            {
+                "csp_mode": (
+                    "report-only"
+                    if getattr(settings, "CSP_REPORT_ONLY", False)
+                    else "enforcing"
+                ),
+                "report_uri": getattr(
+                    settings, "CSP_REPORT_URI", "/api/security/csp-report/"
+                ),
+                "total_violations": total_violations,
+                "violations_by_directive": by_directive,
+                "violations_by_blocked_host": by_host,
+                "aggregated_violations": list(aggregates.values()),
+                "recent_violations": recent[-20:],
+            },
+            status=status.HTTP_200_OK,
         )

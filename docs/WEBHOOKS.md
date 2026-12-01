@@ -136,3 +136,18 @@ Our event dispatch service utilizes Celery for asynchronous processing, ensuring
 1. **Idempotency**: Webhooks may occasionally be delivered more than once. Ensure your event handlers are idempotent. Every request carries an `X-Webhook-Delivery-Id` header. It is the same value on every retry and on a replay from the dead letter queue, so store it and ignore a request whose id you have already processed.
 2. **Response Time**: Respond to webhook requests quickly (with a `2xx` status code). Offload heavy processing to your own asynchronous queues to prevent timeouts.
 3. **Security**: Always validate the `X-Webhook-Signature-V2` header and the timestamp window to prevent spoofing and replay attacks. Use HTTPS for your `target_url` to ensure payloads are encrypted in transit.
+
+## 7. Internal Webhook Relay Signing & Rate Limit Bypass Protection
+
+Internal services and background relay workers dispatching events through internal webhook relays can bypass rate limiting by presenting an authorized cryptographic signature:
+
+- **Header Format**: `X-Atelier-Relay-Signature: t=<timestamp>,n=<nonce>,s=<hmac_sha256_hex>`
+  - `t`: Unix epoch timestamp in seconds.
+  - `n`: Cryptographic nonce generated as a UUIDv4.
+  - `s`: HMAC-SHA256 hex digest of `f"{timestamp}.{nonce}.".encode("utf-8") + payload` signed with `RELAY_WEBHOOK_SECRET`.
+- **Timestamp Drift Enforcement**: Inbound payloads with timestamp drift greater than ±30 seconds are rejected (`stale_timestamp` or `future_timestamp`).
+- **Cryptographic Replay Protection**: Verified nonces are cached in Redis with a 5-minute TTL (`SETNX nonce 1 EX 300`) to guarantee idempotent, replay-safe processing. Replayed nonces are rejected immediately.
+- **Enforcement & Permissions**:
+  - `HasValidRelaySignature`: DRF permission class (`apps.core.permissions` and `apps.webhooks.permissions`).
+  - `RateLimitMiddleware`: Automatically verifies `X-Atelier-Relay-Signature` on API requests. Legitimate signed relays bypass rate limits, while forged/expired/replayed requests are rejected with HTTP 401.
+
