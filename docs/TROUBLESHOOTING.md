@@ -306,6 +306,26 @@ The backend reads `ALLOWED_HOSTS` from the environment (comma-separated). If it 
 
 ---
 
+## Permission denied in the backend or worker container
+
+The `backend` and `worker` containers run as an unprivileged user (`appuser`), not root. Both bind-mount `./backend`, so on Linux that user needs the same ids as the owner of your checkout. The default is `1000:1000`. If yours differ, set them and rebuild:
+
+```bash
+APP_UID=$(id -u) APP_GID=$(id -g) docker compose up --build
+```
+
+You can also put `APP_UID` and `APP_GID` in a `.env` file next to `docker-compose.yml`. `0` is rejected.
+
+Files created by earlier root containers (`media/`, `audit.log`) are still owned by root. Hand them back once:
+
+```bash
+sudo chown -R "$(id -u):$(id -g)" backend
+```
+
+Docker Desktop on macOS and Windows maps file ownership for bind mounts, so no change is normally needed there.
+
+---
+
 ## Reference
 - `docker-compose.yml` (dev): root-level Compose configuration
 - `docker-compose.prod.yml` (prod): Compose configuration for production-style runs
