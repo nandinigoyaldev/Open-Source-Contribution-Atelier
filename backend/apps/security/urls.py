@@ -3,6 +3,8 @@ from rest_framework.routers import DefaultRouter
 
 from .views import (
     AutoFixPRViewSet,
+    CSPReportView,
+    CSPSummaryView,
     ProjectDependencyViewSet,
     VulnerabilityItemViewSet,
     VulnerabilityReportViewSet,
@@ -30,6 +32,12 @@ router.register(
 )
 
 urlpatterns = [
+    path("csp-report/", CSPReportView.as_view(), name="csp-report"),
+    path(
+        "csp-reports/summary/",
+        CSPSummaryView.as_view(),
+        name="csp-reports-summary",
+    ),
     path("summary/", VulnerabilitySummaryView.as_view(), name="vulnerability-summary"),
     path("", include(router.urls)),
 ]

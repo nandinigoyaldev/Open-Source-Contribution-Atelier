@@ -11,6 +11,7 @@ interface I18nContextType {
   locale: string;
   translations: Record<string, string>;
   fallbackChain: string[];
+  keyLocaleMap: Record<string, string>;
   setLocale: (locale: string) => void;
   isLoading: boolean;
 }
@@ -19,6 +20,7 @@ export const I18nContext = createContext<I18nContextType>({
   locale: "en",
   translations: {},
   fallbackChain: ["en"],
+  keyLocaleMap: {},
   setLocale: () => {},
   isLoading: true,
 });
@@ -30,6 +32,7 @@ export const I18nProvider = ({ children }: { children: ReactNode }) => {
   const [locale, setLocaleState] = useState<string>("en");
   const [fallbackChain, setFallbackChain] = useState<string[]>(["en"]);
   const [translations, setTranslations] = useState<Record<string, string>>({});
+  const [keyLocaleMap, setKeyLocaleMap] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   // Initial detection
@@ -85,6 +88,7 @@ export const I18nProvider = ({ children }: { children: ReactNode }) => {
     }
 
     const mergedTranslations: Record<string, string> = {};
+    const keySourceMap: Record<string, string> = {};
 
     // Load fallbacks from lowest priority to highest (so higher overwrites lower)
     for (let i = currentChain.length - 1; i >= 0; i--) {
@@ -98,10 +102,15 @@ export const I18nProvider = ({ children }: { children: ReactNode }) => {
           translationsCache[lang] = {};
         }
       }
-      Object.assign(mergedTranslations, translationsCache[lang]);
+      const dict = translationsCache[lang] || {};
+      for (const [k, v] of Object.entries(dict)) {
+        mergedTranslations[k] = v;
+        keySourceMap[k] = lang;
+      }
     }
 
     setTranslations(mergedTranslations);
+    setKeyLocaleMap(keySourceMap);
     setIsLoading(false);
   };
 
@@ -110,10 +119,11 @@ export const I18nProvider = ({ children }: { children: ReactNode }) => {
       locale,
       translations,
       fallbackChain,
+      keyLocaleMap,
       setLocale,
       isLoading,
     }),
-    [locale, translations, fallbackChain, isLoading],
+    [locale, translations, fallbackChain, keyLocaleMap, isLoading],
   );
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;

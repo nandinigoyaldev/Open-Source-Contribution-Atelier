@@ -25,6 +25,7 @@ class SearchIndexQuerySet(models.QuerySet):
                         "body_text": getattr(
                             obj, "content", getattr(obj, "body_text", "")
                         ),
+                        "organization_id": getattr(obj, "organization_id", None),
                     },
                 )
 
