@@ -97,6 +97,7 @@ default).
 | Access tokens | They carry the profile's `token_version` and the first 16 characters of the password hash. The version is incremented and the hash changes, so every earlier token fails verification (`apps/accounts/jwt.py`). |
 | Refresh tokens | Every outstanding token for the user is added to the SimpleJWT blacklist on the server, and the refresh endpoint verifies the same claims. A refresh token that was never rotated is rejected as well. |
 | Device sessions | The `UserSession` rows (the device list) are deleted. |
+| Django web sessions | All active database-backed sessions (`django.contrib.sessions.models.Session`) for the user are deleted, terminating cookie-based web sessions across other browsers/devices. |
 | WebSocket connections | A `token_revoked` event is published so open connections close. A Redis outage never blocks the change. |
 | Tokens issued before the claims existed | They are accepted only if they were issued after the last password change, so they cannot survive one. |
 
@@ -105,11 +106,12 @@ The change and the revocation run in one database transaction: if revoking fails
 ### What is kept
 
 * **`POST /api/auth/change-password/`** (signed in): the device making the request stays signed in. Its
-  `UserSession` is kept and the response contains a **fresh pair**, `access` and `refresh`, bound to that
+  `UserSession` and web session are kept and the response contains a **fresh pair**, `access` and `refresh`, bound to that
   same session. Store them and replace the old pair. The previous tokens of that device stop working too.
   The existing `status` field is unchanged.
-* **`POST /api/auth/password-reset/confirm/`** (signed out): everything is revoked and nothing is issued. The
-  user signs in again with the new password.
+* **`POST /api/auth/password-reset/confirm/`** (signed out): by default, everything is revoked (including all device
+  and Django web sessions) and nothing is issued. The user signs in again with the new password. If `auto_login` or
+  `establish_session` is requested, the newly established session is preserved and returned with a fresh token pair.
 * A failed change (wrong current password, weak new password) revokes nothing.
 * Other users are never affected.
 

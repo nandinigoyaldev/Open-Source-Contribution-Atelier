@@ -25,6 +25,9 @@ class SearchDocument(models.Model):
     # Denormalized content type name for fast filtering without a JOIN
     content_type_name = models.CharField(max_length=100, blank=True, default="")
 
+    # Tenant organization for multi-tenant permission-aware filtering (null = public/global)
+    organization_id = models.PositiveIntegerField(null=True, blank=True, db_index=True)
+
     # Store the pre-computed tsvector
     search_vector = SearchVectorField(null=True, blank=True)
 
@@ -44,6 +47,10 @@ class SearchDocument(models.Model):
                 fields=["description"],
                 name="trigram_desc_gin_idx",
                 opclasses=["gin_trgm_ops"],
+            ),
+            models.Index(
+                fields=["content_type_name", "organization_id"],
+                name="idx_searchdoc_type_org",
             ),
         ]
         # Prevent duplicate index entries for the same object

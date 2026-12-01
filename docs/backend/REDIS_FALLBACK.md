@@ -213,8 +213,10 @@ timeout 1 bash -c "</dev/tcp/127.0.0.1/6379" && echo "Port 6379 is open"
 | Variable | Default (Local) | Default (Docker) | Purpose |
 | :--- | :--- | :--- | :--- |
 | `REDIS_URL` | `redis://localhost:6379/0` | `redis://redis:6379/0` | Primary Redis connection string. If unreachable, the server falls back to in-memory mode. |
-| `FORCE_INMEMORY_CHANNEL_LAYER` | *Unset* | *Unset* | Set to `1`, `true`, `yes`, or `on` to bypass connection checks and force `InMemoryChannelLayer` + `LocMemCache`. |
+| `FORCE_INMEMORY_CHANNEL_LAYER` | *Unset* | *Unset* | Set to `1`, `true`, `yes`, or `on` to bypass connection checks and force `InMemoryChannelLayer` + `LocMemCache`. Automatically degrades Redis Streams backplanes to standard broadcast. |
 | `RATE_LIMIT_BACKEND` | `local` (if Redis down) | `redis` | Selects rate limiting backend. Defaults to `redis` only when `REDIS_URL` is set and Redis accepts a PING. |
+| `STUDY_GROUP_STREAM_MAXLEN` | `1000` | `1000` | Stream trimming threshold (`XTRIM MAXLEN ~ 1000`) per study room to bound memory usage. |
+| `REDIS_STREAMS_ENABLED` | `true` | `true` | Enables Redis Streams pub/sub backplane for distributed study group WebSocket scale-out. |
 
 ---
 
