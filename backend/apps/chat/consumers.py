@@ -141,6 +141,19 @@ class ChatConsumer(AsyncWebsocketConsumer):
         self.group_name = f"chat_{room_id}"
         self.typing_timeout_task = None
 
+        # Durable Redis Streams backplane for study group sessions and study rooms
+        self.stream_backplane = None
+        if self.room_id.startswith("study_") or "study" in self.room_id:
+            try:
+                from apps.study_groups.streams import StudyGroupStreamBackplane
+
+                self.stream_backplane = StudyGroupStreamBackplane(
+                    self.room_id, channel_layer=self.channel_layer
+                )
+                await self.stream_backplane.ensure_consumer_group()
+            except Exception as e:
+                logger.debug("Study room stream backplane init bypassed: %s", e)
+
         await self.channel_layer.group_add(self.group_name, self.channel_name)
         await self.accept()
 
@@ -317,6 +330,11 @@ class ChatConsumer(AsyncWebsocketConsumer):
                 },
             )
             await self.channel_layer.group_discard(self.group_name, self.channel_name)
+            if getattr(self, "stream_backplane", None):
+                try:
+                    await self.stream_backplane.close()
+                except Exception:
+                    pass
             logger.info(
                 "WS Chat disconnected: group=%s code=%s",
                 self.group_name,
@@ -496,19 +514,41 @@ class ChatConsumer(AsyncWebsocketConsumer):
                 msg = await self.save_message(
                     self.user, self.room_id, content, parent_id
                 )
-                await self.channel_layer.group_send(
-                    self.group_name,
-                    {
-                        "type": "chat_message",
-                        "id": msg.id,  # type: ignore
-                        "parent_id": msg.parent,
-                        "username": self.user.username,
-                        "user_id": self.user.id,
-                        "message": content,
-                        "created_at": msg.created_at.isoformat(),
-                        "sender_channel": self.channel_name,
-                    },
-                )
+                if getattr(self, "stream_backplane", None):
+                    try:
+                        await self.stream_backplane.publish_event(
+                            event_type="chat_message",
+                            data={
+                                "id": msg.id,
+                                "parent_id": (
+                                    msg.parent_id
+                                    if hasattr(msg, "parent_id")
+                                    else parent_id
+                                ),
+                                "username": self.user.username,
+                                "user_id": self.user.id,
+                                "message": content,
+                                "created_at": msg.created_at.isoformat(),
+                            },
+                            sender_id=self.user.id,
+                            sender_channel=self.channel_name,
+                        )
+                    except Exception as e:
+                        logger.debug("Failed publishing to study room stream: %s", e)
+                else:
+                    await self.channel_layer.group_send(
+                        self.group_name,
+                        {
+                            "type": "chat_message",
+                            "id": msg.id,  # type: ignore
+                            "parent_id": msg.parent,
+                            "username": self.user.username,
+                            "user_id": self.user.id,
+                            "message": content,
+                            "created_at": msg.created_at.isoformat(),
+                            "sender_channel": self.channel_name,
+                        },
+                    )
 
     async def user_typing(self, event):
         if event["sender_channel"] == self.channel_name:

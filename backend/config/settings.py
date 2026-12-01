@@ -402,6 +402,15 @@ RATE_LIMIT_BACKEND = os.getenv(
 ).lower()
 RATE_LIMIT_REDIS_URL = ENV_REDIS_URL or CHECK_REDIS_URL
 
+# ── Distributed WebSocket / Redis Streams Pub/Sub Backplane ────────────────
+STUDY_GROUP_STREAM_MAXLEN = int(os.getenv("STUDY_GROUP_STREAM_MAXLEN", "1000"))
+REDIS_STREAMS_ENABLED = os.getenv("REDIS_STREAMS_ENABLED", "true").lower() in (
+    "1",
+    "true",
+    "yes",
+    "on",
+)
+
 PERF_TRACK_SAMPLE_RATE = 0.1  # 10% sampling
 
 MIDDLEWARE = [
