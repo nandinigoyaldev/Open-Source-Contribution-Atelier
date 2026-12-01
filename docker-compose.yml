@@ -53,6 +53,9 @@ services:
     build:
       context: ./backend
       target: dev
+      args:
+        APP_UID: ${APP_UID:-1000}
+        APP_GID: ${APP_GID:-1000}
     command: >
       sh -c "python manage.py migrate &&
              python manage.py runserver 0.0.0.0:8000"
@@ -91,6 +94,9 @@ services:
     build:
       context: ./backend
       target: dev
+      args:
+        APP_UID: ${APP_UID:-1000}
+        APP_GID: ${APP_GID:-1000}
     command: python manage.py qcluster
     # Must exceed Q_CLUSTER["timeout"] (90s) so in-flight tasks can finish
     # on SIGTERM before Docker sends SIGKILL. See docs/WORKER_SHUTDOWN.md.

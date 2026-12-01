@@ -442,3 +442,273 @@ def require_webhook_signature(
         return _wrapped_view
 
     return decorator
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Internal Webhook Relay Signature Verification & Nonce Replay Protection
+# ─────────────────────────────────────────────────────────────────────────────
+
+RELAY_SIGNATURE_HEADER = "X-Atelier-Relay-Signature"
+RELAY_TIMESTAMP_HEADER = "X-Atelier-Relay-Timestamp"
+RELAY_NONCE_HEADER = "X-Atelier-Relay-Nonce"
+
+DEFAULT_RELAY_TIMESTAMP_TOLERANCE_SECONDS = 30
+DEFAULT_RELAY_NONCE_TTL_SECONDS = 300  # 5 minutes
+
+
+@dataclass(frozen=True)
+class RelayVerificationResult:
+    ok: bool
+    reason: str  # "ok", "missing_signature", "missing_timestamp", "missing_nonce", "invalid_timestamp", "stale_timestamp", "future_timestamp", "invalid_nonce_format", "invalid_nonce_version", "replay_detected", "signature_mismatch", "missing_secret"
+    timestamp: Optional[float] = None
+    nonce: Optional[str] = None
+    skew_seconds: Optional[float] = None
+
+    def __bool__(self) -> bool:
+        return self.ok
+
+
+def parse_relay_signature_header(header_value: str) -> Dict[str, str]:
+    """
+    Parses comma-separated key=value pairs from X-Atelier-Relay-Signature.
+    e.g. 't=1712345678,n=f47ac10b-58cc-4372-a567-0e02b2c3d479,s=abcdef...'
+    """
+    params: Dict[str, str] = {}
+    if not header_value:
+        return params
+    for item in header_value.split(","):
+        item = item.strip()
+        if "=" in item:
+            k, v = item.split("=", 1)
+            params[k.strip().lower()] = v.strip()
+    return params
+
+
+def compute_relay_signature(
+    secret: str,
+    payload: bytes,
+    timestamp: Union[str, int, float],
+    nonce: str,
+) -> str:
+    """
+    Computes HMAC-SHA256 hex digest for internal webhook relay payloads.
+    Signed canonical material: f"{timestamp}.{nonce}.".encode("utf-8") + payload
+    """
+    message = f"{timestamp}.{nonce}.".encode("utf-8") + (payload or b"")
+    return hmac.new(
+        secret.encode("utf-8"), msg=message, digestmod=hashlib.sha256
+    ).hexdigest()
+
+
+def build_relay_signature_header(
+    secret: str,
+    payload: bytes = b"",
+    timestamp: Optional[Union[int, float]] = None,
+    nonce: Optional[str] = None,
+) -> str:
+    """
+    Builds the canonical X-Atelier-Relay-Signature header value incorporating
+    Unix epoch timestamp, cryptographic nonce (UUIDv4), and HMAC-SHA256 signature.
+    Format: t=<timestamp>,n=<nonce>,s=<hmac_hex>
+    """
+    import uuid
+
+    if timestamp is None:
+        timestamp = int(time.time())
+    if nonce is None:
+        nonce = str(uuid.uuid4())
+    sig = compute_relay_signature(secret, payload, timestamp, nonce)
+    return f"t={timestamp},n={nonce},s={sig}"
+
+
+def verify_relay_signature(
+    request_or_body: Any,
+    signature_header: Optional[str] = None,
+    timestamp: Optional[Union[str, int, float]] = None,
+    nonce: Optional[str] = None,
+    secret: Optional[str] = None,
+    tolerance: Optional[int] = None,
+    now: Optional[float] = None,
+) -> RelayVerificationResult:
+    """
+    Verify an internal webhook relay signature with rate limit bypass protection:
+      1. Verifies HMAC-SHA256 signature from X-Atelier-Relay-Signature.
+      2. Rejects inbound relay payload with timestamp drift greater than ±30 seconds.
+      3. Validates cryptographic nonce (UUIDv4).
+      4. Caches verified nonce in Redis with a 5-minute TTL (SETNX nonce 1 EX 300)
+         to guarantee idempotent, replay-safe processing.
+    """
+    import uuid
+
+    is_request = hasattr(request_or_body, "META")
+    if is_request:
+        request = request_or_body
+        body = getattr(request, "body", b"") or b""
+        raw_header = (
+            signature_header
+            or request.META.get("HTTP_X_ATELIER_RELAY_SIGNATURE")
+            or request.META.get("HTTP_X_RELAY_SIGNATURE")
+        )
+        ts_hdr = (
+            timestamp
+            or request.META.get("HTTP_X_ATELIER_RELAY_TIMESTAMP")
+            or request.META.get("HTTP_X_RELAY_TIMESTAMP")
+        )
+        nonce_hdr = (
+            nonce
+            or request.META.get("HTTP_X_ATELIER_RELAY_NONCE")
+            or request.META.get("HTTP_X_RELAY_NONCE")
+        )
+    else:
+        body = (
+            request_or_body
+            if isinstance(request_or_body, bytes)
+            else str(request_or_body or "").encode("utf-8")
+        )
+        raw_header = signature_header
+        ts_hdr = timestamp
+        nonce_hdr = nonce
+
+    parsed_sig: Optional[str] = None
+    parsed_ts: Optional[Union[str, int, float]] = ts_hdr
+    parsed_nonce: Optional[str] = nonce_hdr
+
+    if raw_header:
+        params = parse_relay_signature_header(raw_header)
+        if params:
+            parsed_ts = params.get("t") or parsed_ts
+            parsed_nonce = params.get("n") or parsed_nonce
+            parsed_sig = (
+                params.get("s")
+                or params.get("v1")
+                or params.get("sha256")
+                or params.get("sig")
+            )
+        else:
+            parsed_sig = raw_header
+
+    if not parsed_sig:
+        return RelayVerificationResult(False, "missing_signature")
+    if not parsed_ts:
+        return RelayVerificationResult(False, "missing_timestamp")
+    if not parsed_nonce:
+        return RelayVerificationResult(False, "missing_nonce")
+
+    # 1. Reject timestamp drift greater than ±30 seconds
+    try:
+        ts_float = float(parsed_ts)
+    except (ValueError, TypeError):
+        return RelayVerificationResult(False, "invalid_timestamp")
+
+    cur_time = time.time() if now is None else now
+    skew = cur_time - ts_float
+    max_drift = (
+        tolerance
+        if tolerance is not None
+        else getattr(
+            settings,
+            "RELAY_TIMESTAMP_TOLERANCE_SECONDS",
+            DEFAULT_RELAY_TIMESTAMP_TOLERANCE_SECONDS,
+        )
+    )
+
+    if abs(skew) > max_drift:
+        reason = "stale_timestamp" if skew > 0 else "future_timestamp"
+        return RelayVerificationResult(
+            False,
+            reason,
+            timestamp=ts_float,
+            nonce=str(parsed_nonce),
+            skew_seconds=skew,
+        )
+
+    # 2. Validate cryptographic nonce (UUIDv4)
+    try:
+        parsed_uuid = uuid.UUID(str(parsed_nonce))
+        if parsed_uuid.version != 4:
+            return RelayVerificationResult(
+                False,
+                "invalid_nonce_version",
+                timestamp=ts_float,
+                nonce=str(parsed_nonce),
+                skew_seconds=skew,
+            )
+    except (ValueError, TypeError, AttributeError):
+        return RelayVerificationResult(
+            False,
+            "invalid_nonce_format",
+            timestamp=ts_float,
+            nonce=str(parsed_nonce),
+            skew_seconds=skew,
+        )
+
+    # 3. Verify HMAC-SHA256 signature
+    actual_secret = (
+        secret
+        or getattr(settings, "RELAY_WEBHOOK_SECRET", None)
+        or getattr(settings, "WEBHOOK_RELAY_SECRET", None)
+        or getattr(settings, "SECRET_KEY", None)
+    )
+    if not actual_secret:
+        return RelayVerificationResult(
+            False,
+            "missing_secret",
+            timestamp=ts_float,
+            nonce=str(parsed_nonce),
+            skew_seconds=skew,
+        )
+
+    clean_sig = str(parsed_sig).removeprefix("sha256=").strip().lower()
+    expected_sig = compute_relay_signature(
+        actual_secret, body, str(parsed_ts), str(parsed_nonce)
+    ).lower()
+
+    if not hmac.compare_digest(clean_sig, expected_sig):
+        return RelayVerificationResult(
+            False,
+            "signature_mismatch",
+            timestamp=ts_float,
+            nonce=str(parsed_nonce),
+            skew_seconds=skew,
+        )
+
+    # 4. Cache verified nonce in Redis with 5-minute TTL (SETNX nonce 1 EX 300)
+    ttl = getattr(settings, "RELAY_NONCE_CACHE_TTL", DEFAULT_RELAY_NONCE_TTL_SECONDS)
+    nonce_key = f"relay_nonce:{parsed_nonce}"
+    acquired = False
+
+    try:
+        from apps.core.middleware.ratelimit import get_redis_client
+
+        redis_client = get_redis_client()
+        if redis_client is not None:
+            # SET key value NX EX 300
+            acquired = bool(redis_client.set(nonce_key, "1", nx=True, ex=ttl))
+        else:
+            from django.core.cache import cache
+
+            acquired = bool(cache.add(nonce_key, "1", timeout=ttl))
+    except Exception as exc:
+        logger.warning(
+            "Redis SETNX failed for relay nonce, using cache fallback: %s", exc
+        )
+        from django.core.cache import cache
+
+        acquired = bool(cache.add(nonce_key, "1", timeout=ttl))
+
+    if not acquired:
+        return RelayVerificationResult(
+            False,
+            "replay_detected",
+            timestamp=ts_float,
+            nonce=str(parsed_nonce),
+            skew_seconds=skew,
+        )
+
+    return RelayVerificationResult(
+        True,
+        "ok",
+        timestamp=ts_float,
+        nonce=str(parsed_nonce),
+        skew_seconds=skew,
+    )

@@ -9,6 +9,7 @@ from .views import (
     LessonFeedbackMetricsView,
     LessonFeedbackRetrieveUpdateDeleteView,
     LessonPDFView,
+    LessonSearchView,
     LessonTitleSuggestionView,
     LessonViewSet,
     ModuleDraftViewSet,
@@ -36,6 +37,7 @@ router.register("learning-paths", LearningPathViewSet, basename="learning-path")
 urlpatterns = router.urls + [
     path("drafts/<int:pk>/restore/", DraftRestoreView.as_view(), name="draft-restore"),
     path("search/", SearchView.as_view(), name="search"),
+    path("lessons/search/", LessonSearchView.as_view(), name="lesson-search"),
     path(
         "search/suggestions/",
         LessonTitleSuggestionView.as_view(),

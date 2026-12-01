@@ -8,20 +8,18 @@ from functools import lru_cache
 from typing import Any, Dict, List, Optional
 
 import requests
-from graphql import parse
+from graphql import GraphQLError, parse
 from graphql.language.ast import FieldNode, OperationDefinitionNode
 
+from apps.graphql_gateway.limits import (
+    GraphQLLimitError,
+    check_document,
+    check_query_length,
+    check_response,
+    check_variables,
+)
+
 logger = logging.getLogger(__name__)
-
-
-def get_ast_depth(node, current_depth=1):
-    if not hasattr(node, "selection_set") or not node.selection_set:
-        return current_depth
-    max_depth = current_depth
-    for selection in node.selection_set.selections:
-        depth = get_ast_depth(selection, current_depth + 1)
-        max_depth = max(max_depth, depth)
-    return max_depth
 
 
 # ============================================================
@@ -161,13 +159,17 @@ class GraphQLRouter:
         Route a GraphQL query to the appropriate subgraph.
         """
         try:
+            check_query_length(query)
+            check_variables(variables)
             ast = parse(query)
-        except Exception as e:
-            return {"errors": [{"message": f"GraphQL Parsing Error: {str(e)}"}]}
-
-        for definition in ast.definitions:
-            if get_ast_depth(definition) > 10:
-                return {"errors": [{"message": "Query depth exceeds limit of 10"}]}
+            check_document(ast, variables)
+        except GraphQLLimitError as e:
+            return e.as_response()
+        except GraphQLError as e:
+            # A syntax error only describes the caller's own query.
+            return {"errors": [{"message": f"GraphQL Parsing Error: {e.message}"}]}
+        except RecursionError:
+            return {"errors": [{"message": "GraphQL Parsing Error: query too nested"}]}
 
         services = self._determine_services(ast)
 
@@ -181,10 +183,15 @@ class GraphQLRouter:
                 result = self._execute_on_service(service, query, variables, headers)
                 results[service] = result
             except Exception as e:
-                logger.error(f"Service {service} error: {e}")
-                results[service] = {"errors": [{"message": str(e)}]}
+                logger.error(f"Service {service} error: {e}", exc_info=True)
+                results[service] = {"errors": [{"message": f"Service {service} error"}]}
 
-        return self._merge_results(results)
+        merged = self._merge_results(results)
+        try:
+            check_response(merged)
+        except GraphQLLimitError as e:
+            return e.as_response()
+        return merged
 
     def _determine_services(self, ast) -> List[str]:
         """
@@ -282,7 +289,8 @@ class GraphQLRouter:
             cb_state["failures"] += 1
             if cb_state["failures"] >= 5:
                 cb_state["open"] = True
-            return {"errors": [{"message": f"Service {service} error: {str(e)}"}]}
+            logger.error(f"Service {service} request failed: {e}")
+            return {"errors": [{"message": f"Service {service} error"}]}
 
     def _merge_results(self, results: Dict[str, Any]) -> Dict[str, Any]:
         """

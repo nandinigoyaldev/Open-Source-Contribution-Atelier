@@ -4,6 +4,7 @@ GraphQL gateway views for federation.
 
 import json
 import logging
+from collections.abc import Mapping
 
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
@@ -44,10 +45,15 @@ class GraphQLGatewayView(APIView):
             except json.JSONDecodeError:
                 variables = {}
         else:
+            if not isinstance(request.data, Mapping):
+                return Response(
+                    {"errors": [{"message": "Body must be a JSON object"}]},
+                    status=400,
+                )
             query = request.data.get("query", "")
             variables = request.data.get("variables", {})
 
-        if not query:
+        if not query or not isinstance(query, str):
             return Response({"errors": [{"message": "Query is required"}]}, status=400)
 
         # Pass Authorization header down to subgraphs
@@ -62,7 +68,9 @@ class GraphQLGatewayView(APIView):
             return Response(result, status=200)
         except Exception as e:
             logger.error(f"GraphQL gateway error: {e}", exc_info=True)
-            return Response({"errors": [{"message": str(e)}]}, status=500)
+            return Response(
+                {"errors": [{"message": "Internal gateway error"}]}, status=500
+            )
 
 
 @csrf_exempt
