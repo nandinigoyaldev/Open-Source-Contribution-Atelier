@@ -129,8 +129,21 @@ class UnifiedSearchView(generics.ListAPIView):
         version = get_search_cache_version()
         page = request.query_params.get("page", "1")
         page_size = request.query_params.get("page_size", "")
+
+        user = request.user if request.user.is_authenticated else None
+        org_scope = (
+            "admin"
+            if (
+                user
+                and (
+                    getattr(user, "is_staff", False)
+                    or getattr(user, "is_superuser", False)
+                )
+            )
+            else (str(getattr(user, "organization_id", "anon")) if user else "anon")
+        )
         cache_key = (
-            f"search_api:v{version}:q:{q}:type:{content_type_filter}"
+            f"search_api:v{version}:org:{org_scope}:q:{q}:type:{content_type_filter}"
             f":page:{page}:page_size:{page_size}"
         )
 
@@ -177,6 +190,28 @@ class UnifiedSearchView(generics.ListAPIView):
                         qry.get("sql", "<unknown>"),
                     )
 
+            if isinstance(result, dict) and "results" in result:
+                result["meta"] = {
+                    "query": q,
+                    "type_filter": content_type_filter or "all",
+                    "duration_ms": round(elapsed_ms, 2),
+                    "permission_scope": org_scope,
+                    "strategy": getattr(
+                        self, "_last_strategy", "postgres_fts_cover_density"
+                    ),
+                    "explainable_strategy": {
+                        "index_type": "Postgres GIN tsvector & Trigram",
+                        "weights": {
+                            "title": "A (1.0)",
+                            "description": "B (0.4)",
+                            "tags": "B (0.4)",
+                            "body": "C (0.2)",
+                        },
+                        "ranking_algorithm": "ts_rank_cd (Cover Density)",
+                        "tie_breaker": "Deterministic primary key order (-rank, -id)",
+                    },
+                }
+
             return result
 
         timeout = getattr(settings, "SEARCH_CACHE_TIMEOUT", 3600)
@@ -185,10 +220,29 @@ class UnifiedSearchView(generics.ListAPIView):
 
     # ------------------------------------------------------------------ queryset
 
+    @staticmethod
+    def _get_permission_filter(request) -> Q:
+        user = getattr(request, "user", None)
+        if user and (
+            getattr(user, "is_staff", False) or getattr(user, "is_superuser", False)
+        ):
+            return Q()
+        user_org_id = (
+            getattr(user, "organization_id", None)
+            if user and getattr(user, "is_authenticated", False)
+            else None
+        )
+        if user_org_id:
+            return Q(organization_id__isnull=True) | Q(organization_id=user_org_id)
+        return Q(organization_id__isnull=True)
+
     def _build_queryset(self, q: str, content_type_filter: str):
         """
         Build an annotated, ordered queryset or list of SearchDocument objects.
+        Ensures permission isolation, deterministic ranking, and stable pagination.
         """
+        perm_filter = self._get_permission_filter(getattr(self, "request", None))
+
         # 1. Try Meilisearch path
         index = get_meili_index()
         if index:
@@ -214,9 +268,9 @@ class UnifiedSearchView(generics.ListAPIView):
                     doc_ids = [int(hit["id"]) for hit in hits]
                     docs = {
                         doc.id: doc
-                        for doc in SearchDocument.objects.filter(
-                            id__in=doc_ids
-                        ).select_related("content_type")
+                        for doc in SearchDocument.objects.filter(id__in=doc_ids)
+                        .filter(perm_filter)
+                        .select_related("content_type")
                     }
 
                     ordered_docs = []
@@ -234,27 +288,36 @@ class UnifiedSearchView(generics.ListAPIView):
                             )
                             ordered_docs.append(doc)
 
+                    self._last_strategy = "meilisearch_rank"
                     return ordered_docs
             except Exception as exc:
                 logger.warning(
                     "Meilisearch search failed, falling back to Postgres: %s", exc
                 )
 
-        base_qs = SearchDocument.objects.all()
+        base_qs = SearchDocument.objects.filter(perm_filter)
 
         if content_type_filter:
             base_qs = base_qs.filter(content_type_name=content_type_filter)
 
         # 2. SQLite fallback (local dev)
         if connection.vendor == "sqlite":
-            return base_qs.filter(
-                Q(title__icontains=q)
-                | Q(description__icontains=q)
-                | Q(body_text__icontains=q)
-            ).distinct()
+            self._last_strategy = "sqlite_substring_fallback"
+            return (
+                base_qs.filter(
+                    Q(title__icontains=q)
+                    | Q(description__icontains=q)
+                    | Q(body_text__icontains=q)
+                )
+                .distinct()
+                .order_by("-id")
+            )
 
         # 3. Postgres FTS / Trigram fallback paths
-        search_query = SearchQuery(q, search_type="websearch")
+        try:
+            search_query = SearchQuery(q, search_type="websearch")
+        except Exception:
+            search_query = SearchQuery(q, search_type="raw")
 
         # --- FTS path -------------------------------------------------------
         fts_qs = (
@@ -263,7 +326,7 @@ class UnifiedSearchView(generics.ListAPIView):
                 rank=SearchRank(
                     "search_vector",
                     search_query,
-                    weights=[0.1, 0.4, 0.4, 1.0],  # D, C, B, A
+                    weights=[0.1, 0.2, 0.4, 1.0],  # D, C, B, A
                     cover_density=True,
                 ),
                 headline_title=SearchHeadline(
@@ -303,16 +366,18 @@ class UnifiedSearchView(generics.ListAPIView):
                 q,
             )
         if fts_has_results:
-            return fts_qs.order_by("-rank")
+            self._last_strategy = "postgres_fts_cover_density"
+            return fts_qs.order_by("-rank", "-id")
 
         # --- Trigram fallback (typo tolerance) ------------------------------
+        self._last_strategy = "postgres_trigram_similarity"
         return (
             base_qs.annotate(
                 similarity=Greatest(
                     TrigramSimilarity("title", q), TrigramSimilarity("description", q)
                 )
             )
-            .filter(similarity__gt=0.25)
+            .filter(similarity__gt=0.20)
             .distinct()
-            .order_by("-similarity")
+            .order_by("-similarity", "-id")
         )
