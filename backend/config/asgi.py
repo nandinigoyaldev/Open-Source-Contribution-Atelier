@@ -26,6 +26,12 @@ from apps.monitoring.routing import websocket_urlpatterns as monitoring_ws  # no
 from apps.notifications.middleware import JWTAuthMiddleware  # noqa: E402
 from apps.notifications.routing import websocket_urlpatterns as notifications_ws  # noqa
 from apps.sandbox.routing import websocket_urlpatterns as sandbox_ws  # noqa: E402
+from apps.study_groups.routing import (  # noqa: E402
+    websocket_urlpatterns as study_groups_ws,
+)
+from apps.study_groups.routing import (
+    websocket_urlpatterns as study_groups_ws,  # noqa: E402
+)
 
 combined_websocket_urlpatterns = (
     accounts_ws
@@ -36,6 +42,7 @@ combined_websocket_urlpatterns = (
     + feed_ws
     + monitoring_ws
     + content_ws
+    + study_groups_ws
 )
 
 from apps.chat.middleware import ProfanityFilterMiddleware
