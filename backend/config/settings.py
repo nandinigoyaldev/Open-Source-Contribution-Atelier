@@ -733,6 +733,12 @@ EMAIL_VERIFICATION_TIMEOUT_HOURS = int(
     os.getenv("EMAIL_VERIFICATION_TIMEOUT_HOURS", "24")
 )
 
+# ── Organization Invitations ──────────────────────────────────────────────────
+# How many days a signed organization invitation link remains valid.
+ORGANIZATION_INVITATION_EXPIRY_DAYS = int(
+    os.getenv("ORGANIZATION_INVITATION_EXPIRY_DAYS", "7")
+)
+
 # ── OTP Email Verification ───────────────────────────────────────────────────
 # How many minutes an OTP verification code remains valid.
 OTP_TIMEOUT_MINUTES = int(os.getenv("OTP_TIMEOUT_MINUTES", "10"))
