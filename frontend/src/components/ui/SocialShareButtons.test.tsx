@@ -64,4 +64,14 @@ describe("SocialShareButtons", () => {
 
     expect(twitterBtn).toHaveAttribute("href", expectedUrl);
   });
+
+  it("exposes both links by name, hides the icons and shows keyboard focus", () => {
+    render(<SocialShareButtons {...defaultProps} />);
+
+    for (const name of ["Share to Twitter/X", "Share to LinkedIn"]) {
+      const link = screen.getByRole("link", { name });
+      expect(link.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+      expect(link.className).toContain("focus-visible:outline-2");
+    }
+  });
 });
