@@ -225,6 +225,97 @@ class GroupActivityListViewTest(BaseStudyGroupTest):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(response.data["results"]), 1)
 
+    def _feed_url(self, group_id=None):
+        return reverse("study_groups:activity-list", args=[group_id or self.group.id])
+
+    def _private_group_with_activity(self):
+        group = StudyGroup.objects.create(
+            name="Invite Only",
+            slug="invite-only",
+            owner=self.user,
+            visibility="invite_only",
+        )
+        GroupMembership.objects.create(user=self.user, group=group, role="owner")
+        GroupActivity.objects.create(
+            group=group,
+            user=self.user,
+            activity_type="note",
+            title="Private note",
+        )
+        return group
+
+    def test_member_reads_only_their_group_feed(self):
+        private_group = self._private_group_with_activity()
+        GroupActivity.objects.create(
+            group=self.group,
+            user=self.user,
+            activity_type="join",
+            title="Joined",
+        )
+
+        response = self.client.get(self._feed_url(private_group.id))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        # The view only paginates when a page size is configured.
+        data = response.data
+        items = data["results"] if isinstance(data, dict) else data
+        self.assertEqual([item["title"] for item in items], ["Private note"])
+
+    def test_non_member_cannot_read_private_group_feed(self):
+        private_group = self._private_group_with_activity()
+        self.client.force_authenticate(user=self.other_user)
+
+        response = self.client.get(self._feed_url(private_group.id))
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertNotIn("Private note", str(response.data))
+
+    def test_non_member_cannot_read_public_group_feed(self):
+        GroupActivity.objects.create(
+            group=self.group,
+            user=self.user,
+            activity_type="join",
+            title="Joined",
+        )
+        self.client.force_authenticate(user=self.other_user)
+
+        response = self.client.get(self._feed_url())
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_non_member_gets_same_answer_as_missing_group(self):
+        private_group = self._private_group_with_activity()
+        self.client.force_authenticate(user=self.other_user)
+
+        hidden = self.client.get(self._feed_url(private_group.id))
+        missing = self.client.get(self._feed_url(private_group.id + 999))
+
+        self.assertEqual(hidden.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(missing.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(hidden.data["detail"], missing.data["detail"])
+
+    def test_pending_or_banned_member_cannot_read_feed(self):
+        membership = GroupMembership.objects.create(
+            user=self.other_user, group=self.group, status="pending"
+        )
+        self.client.force_authenticate(user=self.other_user)
+
+        for membership_status in ("pending", "banned"):
+            membership.status = membership_status
+            membership.save(update_fields=["status"])
+            response = self.client.get(self._feed_url())
+            self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+        membership.status = "active"
+        membership.save(update_fields=["status"])
+        response = self.client.get(self._feed_url())
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_anonymous_cannot_read_feed(self):
+        response = APIClient().get(self._feed_url())
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
 
 class GroupInviteCreateViewTest(BaseStudyGroupTest):
     """Tests for GroupInviteCreateView."""

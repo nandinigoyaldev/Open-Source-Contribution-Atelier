@@ -8,6 +8,7 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 from rest_framework import generics, permissions, status, views
+from rest_framework.exceptions import NotFound
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 
@@ -266,15 +267,29 @@ class ResourceUpvoteView(views.APIView):
 
 
 class GroupActivityListView(generics.ListAPIView):
-    """List recent activities in a group."""
+    """List recent activities in a group. Only active members can read it."""
 
     serializer_class = GroupActivitySerializer
     permission_classes = [permissions.IsAuthenticated]
     pagination_class = PageNumberPagination
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return GroupActivity.objects.none()
+
+        group_id = self.kwargs["group_id"]
+        is_member = GroupMembership.objects.filter(
+            group_id=group_id,
+            user=self.request.user,
+            status=GroupMembership.Status.ACTIVE,
+        ).exists()
+        if not is_member:
+            # Same answer as for a group that does not exist, so the feed
+            # does not confirm that a private group is there.
+            raise NotFound("Group not found.")
+
         return GroupActivity.objects.filter(
-            group_id=self.kwargs["group_id"],
+            group_id=group_id,
         ).select_related("user")
 
 

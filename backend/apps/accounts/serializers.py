@@ -179,7 +179,31 @@ class UserUpdateSerializer(serializers.ModelSerializer):
             if hasattr(instance, "user_profile"):
                 instance.user_profile.last_password_change = timezone.now()
                 instance.user_profile.save(update_fields=["last_password_change"])
-        instance.save()
+            instance.save()
+            from apps.accounts.services import (
+                notify_sessions_revoked,
+                revoke_user_sessions,
+            )
+
+            request = getattr(self, "context", {}).get("request") if hasattr(self, "context") else None
+            keep_session_id = None
+            keep_session_key = None
+            if request:
+                auth = getattr(request, "auth", None)
+                if auth and hasattr(auth, "get"):
+                    keep_session_id = auth.get("session_id")
+                session = getattr(request, "session", None)
+                if session and hasattr(session, "session_key"):
+                    keep_session_key = session.session_key
+            revoke_user_sessions(
+                instance,
+                keep_session_id=keep_session_id,
+                keep_session_key=keep_session_key,
+                notify=False,
+            )
+            notify_sessions_revoked(instance)
+        else:
+            instance.save()
 
         if (
             avatar is not None
@@ -520,6 +544,8 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
 
     token = serializers.UUIDField()
     new_password = serializers.CharField(write_only=True, min_length=8, max_length=128)
+    auto_login = serializers.BooleanField(required=False, default=False)
+    establish_session = serializers.BooleanField(required=False, default=False)
 
     def validate_new_password(self, value):
         return validate_strong_password(value)

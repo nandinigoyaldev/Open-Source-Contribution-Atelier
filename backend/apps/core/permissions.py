@@ -456,3 +456,22 @@ class IsMembershipOrgAdminOrOwner(BasePermission):
             OrganizationMembership.ROLE_OWNER,
             OrganizationMembership.ROLE_ADMIN,
         )
+
+
+class HasValidRelaySignature(BasePermission):
+    """
+    Grants access only if request carries a valid internal webhook relay signature
+    verified via HMAC-SHA256, ±30s timestamp drift, and Redis-cached UUIDv4 nonce.
+    """
+
+    message = "Invalid or expired internal relay signature."
+
+    def has_permission(self, request, view):
+        from apps.webhooks.security import verify_relay_signature
+
+        result = verify_relay_signature(request)
+        if not result.ok:
+            self.message = f"Relay signature verification failed: {result.reason}"
+            return False
+        request.is_valid_relay = True
+        return True
