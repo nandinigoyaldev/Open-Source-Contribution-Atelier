@@ -8,8 +8,6 @@ const allVariants: ButtonVariant[] = [
   "secondary",
   "tinted",
   "provider",
-  "workspace",
-  "workspaceOutline",
 ];
 
 const sharedStates = [

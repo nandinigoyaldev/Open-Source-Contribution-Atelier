@@ -512,7 +512,6 @@ export function LoginPage() {
                 </>
               )}
               <Button
-                variant="workspace"
                 type="submit"
                 disabled={isLoading}
                 onClick={() => {
@@ -539,7 +538,7 @@ export function LoginPage() {
                   <span className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
                 </div>
                 <Button
-                  variant="workspaceOutline"
+                  variant="provider"
                   onClick={handleGoogleLogin}
                   disabled={isGoogleLoading}
                 >
