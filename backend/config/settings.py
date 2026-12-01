@@ -123,6 +123,23 @@ CONTENT_SECURITY_POLICY = (
     "form-action 'self'; "
 )
 
+# ── Content Security Policy (CSP) & Reporting ────────────────────────────────
+# When True, CSP is emitted as Content-Security-Policy-Report-Only instead of blocking.
+CSP_REPORT_ONLY = os.getenv("CSP_REPORT_ONLY", "false").lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
+# Reporting endpoint URI for CSP violation reports
+CSP_REPORT_URI = os.getenv("CSP_REPORT_URI", "/api/security/csp-report/")
+# Reporting-Endpoints group name for modern Reporting API v3
+CSP_REPORT_TO_GROUP = os.getenv("CSP_REPORT_TO_GROUP", "csp-endpoint")
+# Dedicated report-only policy override (defaults to CONTENT_SECURITY_POLICY if empty)
+CONTENT_SECURITY_POLICY_REPORT_ONLY = os.getenv(
+    "CONTENT_SECURITY_POLICY_REPORT_ONLY", ""
+)
+
 # Session & CSRF Cookie Security
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_HTTPONLY = True
@@ -384,6 +401,15 @@ RATE_LIMIT_BACKEND = os.getenv(
     "RATE_LIMIT_BACKEND", _default_rate_limit_backend
 ).lower()
 RATE_LIMIT_REDIS_URL = ENV_REDIS_URL or CHECK_REDIS_URL
+
+# ── Distributed WebSocket / Redis Streams Pub/Sub Backplane ────────────────
+STUDY_GROUP_STREAM_MAXLEN = int(os.getenv("STUDY_GROUP_STREAM_MAXLEN", "1000"))
+REDIS_STREAMS_ENABLED = os.getenv("REDIS_STREAMS_ENABLED", "true").lower() in (
+    "1",
+    "true",
+    "yes",
+    "on",
+)
 
 PERF_TRACK_SAMPLE_RATE = 0.1  # 10% sampling
 
@@ -741,6 +767,12 @@ PASSWORD_RESET_MAX_PER_HOUR = int(os.getenv("PASSWORD_RESET_MAX_PER_HOUR", "5"))
 # How many hours the link sent after signup stays valid.
 EMAIL_VERIFICATION_TIMEOUT_HOURS = int(
     os.getenv("EMAIL_VERIFICATION_TIMEOUT_HOURS", "24")
+)
+
+# ── Organization Invitations ──────────────────────────────────────────────────
+# How many days a signed organization invitation link remains valid.
+ORGANIZATION_INVITATION_EXPIRY_DAYS = int(
+    os.getenv("ORGANIZATION_INVITATION_EXPIRY_DAYS", "7")
 )
 
 # ── OTP Email Verification ───────────────────────────────────────────────────

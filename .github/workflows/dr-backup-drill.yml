@@ -1,0 +1,86 @@
+name: Database Disaster Recovery Drill
+
+on:
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sqlite-drill:
+    name: SQLite restore drill
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install backend dependencies
+        run: python -m pip install -r backend/requirements.txt
+      - name: Initialize isolated SQLite source
+        env:
+          DATABASE_URL: sqlite:////tmp/dr-drill.sqlite3
+          SECRET_KEY: ci-drill-secret-key-that-is-long-enough-for-validation-and-testing-123456
+          FIELD_ENCRYPTION_KEY: 6lsX7camrNKsPueBKfs6zuZiwKKp9rVTo3mkJM3jHQI=
+        run: python backend/manage.py migrate --noinput
+      - name: Run SQLite disaster recovery drill
+        env:
+          DATABASE_URL: sqlite:////tmp/dr-drill.sqlite3
+          SECRET_KEY: ci-drill-secret-key-that-is-long-enough-for-validation-and-testing-123456
+          FIELD_ENCRYPTION_KEY: 6lsX7camrNKsPueBKfs6zuZiwKKp9rVTo3mkJM3jHQI=
+        run: |
+          set -o pipefail
+          python scripts/ci/dr_restore_drill.py | tee /tmp/sqlite-drill.log
+          echo "### SQLite DR drill" >> "$GITHUB_STEP_SUMMARY"
+          sed 's/^/    /' /tmp/sqlite-drill.log >> "$GITHUB_STEP_SUMMARY"
+
+  postgres-drill:
+    name: PostgreSQL restore drill
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres-source:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_DB: drill_source
+          POSTGRES_USER: drill_source
+          POSTGRES_PASSWORD: drill_source_only
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U drill_source -d drill_source"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install PostgreSQL client tools
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client-15
+      - name: Install backend dependencies
+        run: python -m pip install -r backend/requirements.txt
+      - name: Initialize isolated PostgreSQL source
+        env:
+          DATABASE_URL: postgres://drill_source:drill_source_only@127.0.0.1:55432/drill_source
+          SECRET_KEY: ci-drill-secret-key-that-is-long-enough-for-validation-and-testing-123456
+          FIELD_ENCRYPTION_KEY: 6lsX7camrNKsPueBKfs6zuZiwKKp9rVTo3mkJM3jHQI=
+        run: python backend/manage.py migrate --noinput
+      - name: Run PostgreSQL disaster recovery drill
+        env:
+          DATABASE_URL: postgres://drill_source:drill_source_only@127.0.0.1:55432/drill_source
+          SECRET_KEY: ci-drill-secret-key-that-is-long-enough-for-validation-and-testing-123456
+          FIELD_ENCRYPTION_KEY: 6lsX7camrNKsPueBKfs6zuZiwKKp9rVTo3mkJM3jHQI=
+        run: |
+          set -o pipefail
+          python scripts/ci/dr_restore_drill.py | tee /tmp/postgres-drill.log
+          echo "### PostgreSQL DR drill" >> "$GITHUB_STEP_SUMMARY"
+          sed 's/^/    /' /tmp/postgres-drill.log >> "$GITHUB_STEP_SUMMARY"
