@@ -1,19 +1,41 @@
 import { useContext } from "react";
 import { I18nContext } from "./I18nProvider";
-import { interpolateString } from "./icu-formatter";
+import { formatIcuMessage } from "./icu-formatter";
+import { i18nTelemetry } from "./telemetry";
 
 export function useTranslate() {
-  const { locale, translations, setLocale, isLoading } =
+  const { locale, translations, fallbackChain, keyLocaleMap, setLocale, isLoading } =
     useContext(I18nContext);
 
   const t = (key: string, values?: Record<string, any>): string => {
     const template = translations[key];
+    const sourceLocale = keyLocaleMap?.[key];
+
     if (template === undefined) {
-      console.warn(`Translation key missing: ${key}`);
-      return key; // Fallback to key if not found in any locale chain
+      i18nTelemetry.recordMissingKey({
+        key,
+        locale,
+        fallbackChain,
+      });
+      return key; // Fallback to raw key if not found in any locale in chain
     }
-    return interpolateString(template, values);
+
+    if (sourceLocale && sourceLocale !== locale) {
+      i18nTelemetry.recordFallbackHit({
+        key,
+        requestedLocale: locale,
+        resolvedLocale: sourceLocale,
+        fallbackChain,
+      });
+    }
+
+    return formatIcuMessage(template, values, {
+      locale: sourceLocale || locale,
+      onError: (err) => {
+        i18nTelemetry.recordIcuError({ key, locale, error: err });
+      },
+    });
   };
 
-  return { t, locale, setLocale, isLoading };
+  return { t, locale, setLocale, isLoading, fallbackChain, keyLocaleMap };
 }

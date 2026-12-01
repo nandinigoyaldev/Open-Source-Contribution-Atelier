@@ -28,16 +28,28 @@ class SearchDocumentSerializer(serializers.ModelSerializer):
     highlighted_description = serializers.SerializerMethodField()
     highlighted_body = serializers.SerializerMethodField()
 
+    # Explainable ranking metadata
+    rank = serializers.SerializerMethodField()
+    matched_fields = serializers.SerializerMethodField()
+    explain = serializers.SerializerMethodField()
+    organization_id = serializers.IntegerField(read_only=True, allow_null=True)
+    object_id = serializers.IntegerField(read_only=True)
+
     class Meta:
         model = SearchDocument
         fields = [
             "id",
+            "object_id",
             "title",
             "description",
             "tags",
             "body_text",
             "type",
             "url",
+            "organization_id",
+            "rank",
+            "matched_fields",
+            "explain",
             "highlighted_title",
             "highlighted_description",
             "highlighted_body",
@@ -77,3 +89,32 @@ class SearchDocumentSerializer(serializers.ModelSerializer):
 
     def get_highlighted_body(self, obj):
         return self._get_annotation(obj, "headline_body", "body_text")
+
+    def get_rank(self, obj):
+        val = getattr(obj, "rank", None) or getattr(obj, "similarity", None)
+        return round(float(val), 4) if val is not None else 0.0
+
+    def get_matched_fields(self, obj):
+        matched = []
+        hl_title = getattr(obj, "headline_title", "") or ""
+        hl_desc = getattr(obj, "headline_description", "") or ""
+        hl_body = getattr(obj, "headline_body", "") or ""
+        if "<mark>" in str(hl_title):
+            matched.append("title")
+        if "<mark>" in str(hl_desc):
+            matched.append("description")
+        if "<mark>" in str(hl_body):
+            matched.append("body_text")
+        return matched or ["title"]
+
+    def get_explain(self, obj):
+        rank = getattr(obj, "rank", None)
+        if rank is not None:
+            return (
+                f"Postgres FTS ts_rank_cd score: {round(float(rank), 4)} "
+                "(weights: title=1.0 [A], description=0.4 [B], tags=0.4 [B], body=0.2 [C])"
+            )
+        sim = getattr(obj, "similarity", None)
+        if sim is not None:
+            return f"Postgres Trigram similarity score: {round(float(sim), 4)} (threshold: >0.25)"
+        return "Matched via indexed query"

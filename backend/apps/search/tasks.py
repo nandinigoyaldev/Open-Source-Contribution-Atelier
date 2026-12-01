@@ -19,6 +19,8 @@ def index_model_for_search(
     body_text,
     description="",
     tags="",
+    organization_id=None,
+    **kwargs,
 ):
     """
     Background task to update the centralized search index asynchronously.
@@ -50,6 +52,7 @@ def index_model_for_search(
             "body_text": sanitized_body,
             # Denormalize the content type name for fast API-level filtering
             "content_type_name": model_name,
+            "organization_id": organization_id,
         },
     )
 
