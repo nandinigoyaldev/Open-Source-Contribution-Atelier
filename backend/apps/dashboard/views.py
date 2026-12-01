@@ -27,6 +27,9 @@ from apps.progress.models import (
     XPEvent,
 )
 
+LEADERBOARD_CACHE_TAG = "leaderboard:dashboard"
+LEADERBOARD_TIMEFRAMES = ("daily", "weekly", "monthly")
+
 
 class LeaderboardPagination(PageNumberPagination):
     page_size = 20
@@ -53,15 +56,27 @@ class LeaderboardView(ListAPIView):
     pagination_class = LeaderboardPagination
 
     def list(self, request, *args, **kwargs):
+        from apps.core.cache.invalidation import add_key_to_tag
         from apps.core.cache.stampede import stampede_protected_get_or_set
 
         page = request.query_params.get("page", "1")
-        cache_key = f"leaderboard_page_{page}"
+        timeframe = request.query_params.get("timeframe", "all")
+        if timeframe not in LEADERBOARD_TIMEFRAMES:
+            # get_queryset treats anything else as the all-time board.
+            timeframe = "all"
+        page_size = self.paginator.get_page_size(request)
+        cache_key = f"leaderboard_page_{timeframe}_{page_size}_{page}"
+        generated = False
 
         def generate():
+            nonlocal generated
+            generated = True
             return super(LeaderboardView, self).list(request, *args, **kwargs).data
 
         data = stampede_protected_get_or_set(cache_key, generate, timeout=300)
+        if generated:
+            # Registered so the User signal (leaderboard:*) can drop this page.
+            add_key_to_tag(LEADERBOARD_CACHE_TAG, cache_key)
         return Response(data)
 
     def get_queryset(self):
