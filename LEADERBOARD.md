@@ -36,6 +36,8 @@ Welcome to the permanent **Hall of Fame & Contributor Legacy** for **Open-Source
 
 | 1 | @harshvardhan60792 | 🥇 Gold Contributor ⚡ | 5 | 125 | 2026-11-29 |
 
+| 1 | @sumittiwari1302 | 🥉 Bronze Contributor  | 2 | 50 | 2026-12-01 |
+
 ---
 
 ## 🌟 Historic Milestones & Seasonal Legacy
