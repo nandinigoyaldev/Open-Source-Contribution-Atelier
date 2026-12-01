@@ -59,6 +59,13 @@ describe("LessonTopBar mobile layout", () => {
     );
   });
 
+  it("adds five minutes per coding challenge to the estimate", () => {
+    renderBar({ wordCount: 453, challengeCount: 2 });
+    expect(
+      screen.getByText("13 min: 3 min read + 2 challenges", { exact: false }),
+    ).toBeInTheDocument();
+  });
+
   it("shows no reading badge while the lesson is empty", () => {
     renderBar({});
     expect(screen.queryByText(/min read/)).not.toBeInTheDocument();
