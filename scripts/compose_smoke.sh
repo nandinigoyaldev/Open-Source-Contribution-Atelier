@@ -20,6 +20,14 @@ TIMEOUT="${SMOKE_TIMEOUT:-180}"
 LOG_LINES="${SMOKE_LOG_LINES:-100}"
 export COMPOSE_PROJECT_NAME="atelier-smoke"
 
+# Build the app user with the caller's ids so the bind mount is writable.
+# A root caller keeps the compose default, because the image refuses uid 0.
+if [ "$(id -u)" -ne 0 ]; then
+  APP_UID="${APP_UID:-$(id -u)}"
+  APP_GID="${APP_GID:-$(id -g)}"
+  export APP_UID APP_GID
+fi
+
 TMP_DIR="$(mktemp -d)"
 OVERRIDE="$TMP_DIR/override.yml"
 FAILED_SERVICES=()
@@ -97,6 +105,24 @@ fi
 wait_for_url meilisearch "http://localhost:7700/health"
 wait_for_url backend "http://localhost:8000/health/live/"
 wait_for_url frontend "http://localhost:5173/"
+
+# The app containers must run unprivileged and still write where they need to.
+check_unprivileged() {
+  local service="$1"
+  if compose exec -T "$service" sh -c '
+    test "$(id -u)" -ne 0 || exit 1
+    test -w . || exit 1
+    for dir in media staticfiles; do
+      mkdir -p "$dir" && test -w "$dir" || exit 1
+    done'; then
+    echo "ok   [$service] runs as non-root with writable app directories"
+  else
+    report_failure "$service" "runs as root or cannot write its app directories"
+  fi
+}
+
+check_unprivileged backend
+check_unprivileged worker
 
 if [ "${#FAILED_SERVICES[@]}" -gt 0 ]; then
   echo "Smoke test failed for: ${FAILED_SERVICES[*]}" >&2

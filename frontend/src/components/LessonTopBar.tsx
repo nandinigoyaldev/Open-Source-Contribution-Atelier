@@ -1,13 +1,15 @@
 import { ArrowLeft, Menu, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { HeaderSyncIndicator } from "./ui/HeaderSyncIndicator";
-import { calculateReadingTime, formatReadingTime } from "../lib/readingTime";
+import { estimateLessonTime, formatLessonEstimate } from "../lib/readingTime";
 
 interface LessonTopBarProps {
   points: number;
   isSidebarOpen: boolean;
   isZenMode: boolean;
   wordCount?: number;
+  /** Coding challenges in the lesson. Each one adds five minutes to the estimate. */
+  challengeCount?: number;
   onToggleSidebar: () => void;
 }
 
@@ -16,6 +18,7 @@ export function LessonTopBar({
   isSidebarOpen,
   isZenMode,
   wordCount = 0,
+  challengeCount = 0,
   onToggleSidebar,
 }: LessonTopBarProps) {
   const approxWords =
@@ -61,7 +64,9 @@ export function LessonTopBar({
           <span className="font-mono text-[10px] sm:text-xs font-bold text-muted dark:text-[#9b8f80] whitespace-nowrap">
             <span aria-hidden="true">📖 </span>
             <span className="hidden sm:inline">~{approxWords} words · </span>
-            {formatReadingTime(calculateReadingTime(wordCount))}
+            {formatLessonEstimate(
+              estimateLessonTime({ wordCount, challengeCount }),
+            )}
           </span>
         )}
         <span

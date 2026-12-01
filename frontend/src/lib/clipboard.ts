@@ -153,3 +153,187 @@ export async function copyText(text: string): Promise<ClipboardResult> {
 
   return copyWithExecCommand(text);
 }
+
+const SHELL_LANGUAGES = new Set([
+  "bash",
+  "sh",
+  "shell",
+  "zsh",
+  "console",
+  "terminal",
+  "shell-session",
+  "shellsession",
+]);
+
+/** True for code fence languages whose content is typed into a terminal. */
+export function isShellLanguage(language: string | null | undefined): boolean {
+  return SHELL_LANGUAGES.has((language ?? "").trim().toLowerCase());
+}
+
+const DOLLAR_PROMPT = /^(\s*)\$ +(?=\S)/;
+const ANGLE_PROMPT = /^(\s*)> ?/;
+const HEREDOC_START = /(?:^|[^<])<<-?\s*(["']?)([A-Za-z_][A-Za-z0-9_]*)\1/;
+
+/**
+ * Tells whether a command is still waiting for more input, which is when a
+ * terminal shows the `> ` continuation prompt on the next line.
+ */
+function isCommandOpen(command: string): boolean {
+  let quote: "'" | '"' | null = null;
+  let stripped = "";
+
+  for (let index = 0; index < command.length; index += 1) {
+    const char = command[index];
+
+    if (quote === "'") {
+      if (char === "'") quote = null;
+      continue;
+    }
+    if (char === "\\" && index + 1 < command.length) {
+      index += 1;
+      continue;
+    }
+    if (quote === '"') {
+      if (char === '"') quote = null;
+      continue;
+    }
+    if (char === "'" || char === '"') {
+      quote = char;
+      continue;
+    }
+    if (char === "#" && (index === 0 || /\s/.test(command[index - 1]))) {
+      break;
+    }
+    stripped += char;
+  }
+
+  if (quote !== null) return true;
+  return /(\\|\||&&)\s*$/.test(stripped);
+}
+
+function looksLikePath(token: string): boolean {
+  return token.includes("/") || token.includes(".");
+}
+
+/**
+ * Removes terminal prompt markers from a shell snippet so it can be pasted
+ * straight into a terminal.
+ *
+ * - A leading `$ ` is removed from every command line.
+ * - A leading `> ` is removed only where it is a prompt: on the continuation
+ *   lines of a `$ ` command (after a trailing backslash, pipe, `&&`, open quote
+ *   or inside its heredoc), or when every line of the snippet starts with it.
+ * - Redirections (`echo hi > out.txt`, a lone `> out.txt`), heredoc bodies and
+ *   output lines keep their `>`.
+ *
+ * The number of lines never changes, so line numbers stay valid afterwards.
+ */
+export function stripShellPrompts(text: string): string {
+  const lines = text.split("\n");
+
+  if (!lines.some((line) => DOLLAR_PROMPT.test(line))) {
+    const filled = lines.filter((line) => line.trim().length > 0);
+    const rests = filled.map((line) =>
+      /^\s*> +\S/.test(line) ? line.replace(/^\s*> +/, "").trim() : null,
+    );
+    const allPrompted =
+      rests.length > 0 && rests.every((rest) => rest !== null);
+    const hasCommand = rests.some(
+      (rest) => rest !== null && (/\s/.test(rest) || !looksLikePath(rest)),
+    );
+    if (!allPrompted || !hasCommand) return text;
+    return lines.map((line) => line.replace(/^(\s*)> +/, "$1")).join("\n");
+  }
+
+  const result = [...lines];
+  let command: string | null = null;
+  let index = 0;
+
+  const openHeredoc = (source: string, prompted: boolean): boolean => {
+    const match = source.match(HEREDOC_START);
+    if (!match) return false;
+
+    const delimiter = match[2];
+    const bodyStart = index + 1;
+    let end = bodyStart;
+    while (
+      end < lines.length &&
+      lines[end].trim() !== delimiter &&
+      lines[end].replace(ANGLE_PROMPT, "").trim() !== delimiter
+    ) {
+      end += 1;
+    }
+    const last = Math.min(end, lines.length - 1);
+    const body = lines.slice(bodyStart, last + 1);
+
+    if (
+      prompted &&
+      body.length > 0 &&
+      body.every((l) => /^\s*>( |$)/.test(l))
+    ) {
+      for (let line = bodyStart; line <= last; line += 1) {
+        result[line] = lines[line].replace(ANGLE_PROMPT, "$1");
+      }
+    }
+    index = last + 1;
+    return true;
+  };
+
+  while (index < lines.length) {
+    const line = lines[index];
+
+    if (command !== null && /^\s*> /.test(line)) {
+      const rest = line.replace(/^(\s*)> /, "$1");
+      result[index] = rest;
+      command = `${command}\n${rest}`;
+    } else if (DOLLAR_PROMPT.test(line)) {
+      const rest = line.replace(DOLLAR_PROMPT, "$1");
+      result[index] = rest;
+      command = rest;
+    } else if (command !== null) {
+      command = `${command}\n${line}`;
+    } else {
+      if (!openHeredoc(line, false)) index += 1;
+      continue;
+    }
+
+    const prompted = command;
+    const lastLine = prompted.slice(prompted.lastIndexOf("\n") + 1);
+    if (openHeredoc(lastLine, true)) {
+      command = null;
+      continue;
+    }
+    if (!isCommandOpen(prompted)) command = null;
+    index += 1;
+  }
+
+  return result.join("\n");
+}
+
+/** A 1-based, inclusive range of lines in a code snippet. */
+export interface LineRange {
+  start: number;
+  end: number;
+}
+
+export interface CopyableCodeOptions {
+  language?: string | null;
+  range?: LineRange | null;
+}
+
+/**
+ * Returns what the copy button of a code snippet should put on the clipboard:
+ * the selected lines (or everything), without prompt markers for shell code.
+ */
+export function getCopyableCode(
+  code: string,
+  { language, range }: CopyableCodeOptions = {},
+): string {
+  const cleaned = isShellLanguage(language) ? stripShellPrompts(code) : code;
+  if (!range) return cleaned;
+
+  const lines = cleaned.split("\n");
+  const start = Math.max(1, Math.min(range.start, range.end));
+  const end = Math.min(lines.length, Math.max(range.start, range.end));
+  return lines.slice(start - 1, end).join("\n");
+}
