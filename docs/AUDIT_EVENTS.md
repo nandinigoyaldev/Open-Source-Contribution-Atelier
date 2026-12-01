@@ -159,7 +159,11 @@ inputs are checked in the browser first, and typing waits for a short pause befo
   stop application and worker startup so a misconfigured worker cannot archive
   events using the wrong retention window.
 - A daily scheduled job (`audit-events-archive-daily`, running `apps.audit.tasks.archive_audit_events`) writes events older than that to a JSON file in `AUDIT_ARCHIVE_DIR` (default `backend/archives/audit/`) and then deletes them from the table.
-- Archive files are plain, unencrypted JSON on the server's disk. They hold already redacted payloads, but they still name actors and targets. Limit the directory to the application user, and apply your own retention to the files if you need to delete data after a fixed period. Nothing in the app removes archive files.
+- Events are archived oldest first in batches of `AUDIT_ARCHIVE_BATCH_SIZE` (default `5000`). Each batch gets an archive and a `.manifest` file holding its SHA-256, size, event count and sequence range. Both are read back and compared before the batch is deleted. If an upload or a check fails the run stops, the unverified rows stay in the table, and the next run retries them. A failed run can leave an unused archive behind.
+- `archive_audit_events(dry_run=True)` writes and deletes nothing and returns how many events are old enough.
+- Set `AUDIT_ARCHIVE_BUCKET` to keep archives in an S3-compatible bucket (under `audit/`, private, with server-side encryption), which survives container replacement. It uses the `AWS_*` credential and endpoint settings. Use a bucket that is not public and is separate from the media bucket. Any other backend can be configured as `STORAGES["audit_archive"]`.
+- Without a bucket, archive files are plain, unencrypted JSON in `AUDIT_ARCHIVE_DIR`. Put it on a persistent volume, because container storage is lost when the container is replaced.
+- Archives hold already redacted payloads, but they still name actors and targets. Limit access to them, and apply your own retention if you need to delete data after a fixed period. Nothing in the app removes archive files.
 - Events whose actor account is deleted keep their row with `actor` set to `null`. The target id stays, since it is only a number.
 - If you need a different period for compliance, change `AUDIT_RETENTION_DAYS` and decide separately how long archive files live.
 

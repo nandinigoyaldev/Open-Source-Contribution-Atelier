@@ -1711,6 +1711,9 @@ class DailyLessonStatsView(APIView):
         return Response(serializer.data)
 
 
+HALL_OF_FAME_CACHE_TAG = "leaderboard:hall_of_fame"
+
+
 class LeaderboardView(APIView):
     permission_classes = [permissions.IsAuthenticatedOrReadOnly]
 
@@ -1743,6 +1746,7 @@ class LeaderboardView(APIView):
 
         from apps.challenges.models import ChallengeCompletion
         from apps.core.cache.coalescing import CoalescingCache
+        from apps.core.cache.invalidation import add_key_to_tag
         from apps.dashboard.models import Issue, PullRequest
         from apps.progress.models import LessonProgress, Season, StreakProfile
 
@@ -1879,9 +1883,19 @@ class LeaderboardView(APIView):
             f"leaderboard_hof_{time_period}_p{page}_l{limit}_u"
             f"{search_username or 'none'}"
         )
+        computed = False
+
+        def compute_and_flag():
+            nonlocal computed
+            computed = True
+            return compute_leaderboard()
+
         total_users, leaderboard = CoalescingCache().get_or_set_coalesced(
-            cache_key, 300, compute_leaderboard
+            cache_key, 300, compute_and_flag
         )
+        if computed:
+            # Registered so the User signal (leaderboard:*) can drop this page.
+            add_key_to_tag(HALL_OF_FAME_CACHE_TAG, cache_key)
 
         # Personal rank from the same computation so it matches the dashboard.
         personal_rank = None

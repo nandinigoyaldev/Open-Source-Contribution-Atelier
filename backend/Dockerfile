@@ -35,19 +35,32 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=builder /wheels /wheels
 RUN pip install --no-cache-dir /wheels/* && rm -rf /wheels
 
+# Unprivileged user for the dev and production stages. docker-compose.yml passes
+# APP_UID / APP_GID so a bind-mounted source tree stays writable on Linux.
+ARG APP_UID=1001
+ARG APP_GID=1001
+
+# --non-unique: a host group id (20 on macOS) can already exist in the image.
+RUN test "$APP_UID" -ne 0 && test "$APP_GID" -ne 0 \
+    && groupadd --non-unique --gid "$APP_GID" appgroup \
+    && useradd --non-unique --uid "$APP_UID" --gid appgroup --shell /bin/bash --create-home appuser \
+    && mkdir -p media staticfiles quarantine backups archives export_files \
+    && chown -R appuser:appgroup /app
+
 # ├─────────────────────────────────────────────────────┤
 # │  Stage 3 — Development                              │
 # ├─────────────────────────────────────────────────────┤
 FROM base AS dev
 
-COPY manage.py ./
-COPY config/ ./config/
-COPY apps/ ./apps/
-COPY schemas/ ./schemas/
-COPY plugins/ ./plugins/
-COPY data/ ./data/
+COPY --chown=appuser:appgroup manage.py ./
+COPY --chown=appuser:appgroup config/ ./config/
+COPY --chown=appuser:appgroup apps/ ./apps/
+COPY --chown=appuser:appgroup schemas/ ./schemas/
+COPY --chown=appuser:appgroup plugins/ ./plugins/
+COPY --chown=appuser:appgroup data/ ./data/
 
 EXPOSE 8000
+USER appuser
 
 CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
 
@@ -55,9 +68,6 @@ CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
 # │  Stage 4 — Production                               │
 # ├─────────────────────────────────────────────────────┤
 FROM base AS production
-
-RUN groupadd --gid 1001 appgroup \
-    && useradd --uid 1001 --gid appgroup --shell /bin/bash --create-home appuser
 
 COPY --chown=appuser:appgroup manage.py ./
 COPY --chown=appuser:appgroup config/ ./config/

@@ -60,9 +60,20 @@ if LessonProgress:
 
 
 # 3. User signals
+# User columns that the cached leaderboard pages depend on.
+LEADERBOARD_USER_FIELDS = frozenset({"username", "is_staff"})
+
+
 @receiver([post_save, post_delete], sender=User)
 def on_user_changed(sender, instance, **kwargs):
     _safe_delay(f"user:{instance.id}")
+    update_fields = kwargs.get("update_fields")
+    if update_fields is not None and not LEADERBOARD_USER_FIELDS.intersection(
+        update_fields
+    ):
+        # Partial saves such as the last_login write on sign-in do not change
+        # anything the leaderboards show, so keep their cached pages.
+        return
     _safe_delay("leaderboard:*")
 
 
