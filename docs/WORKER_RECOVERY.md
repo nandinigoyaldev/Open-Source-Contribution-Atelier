@@ -267,6 +267,139 @@ Do not attach secrets, full environment files, notification content, or unnecess
 
 
 
+## Database Backup and Restore Drill
+
+Database recovery is only considered usable after a backup has been restored and
+validated. The automated drill is implemented in
+`scripts/ci/dr_restore_drill.py`; it never targets the configured database for
+restore operations.
+
+### Supported engines and isolation
+
+- **SQLite:** the source database is opened read-only and copied consistently
+  with `sqlite3.Connection.backup()`. The backup is restored into a temporary
+  file. Native integrity, foreign-key, table, index, and row-count checks run
+  against the temporary restored database.
+- **PostgreSQL:** `pg_dump -F c` creates a custom-format backup. A separate
+  PostgreSQL 15 Docker container is started with a randomly assigned host port
+  and temporary credentials. `pg_restore --exit-on-error --single-transaction`
+  restores only into that container. The existing Compose database and named
+  volumes are never used or modified.
+
+The drill verifies application table lists, explicit indexes, and row counts
+instead of assuming a fixed application schema. Django migration consistency
+and a `SELECT 1` health query are checked against the isolated restored
+database, not the source database.
+
+Configured replica aliases are availability-checked without attempting promotion.
+No repository code currently provides a safe, authoritative primary/replica
+promotion mechanism for an ephemeral CI environment. The drill therefore does
+not claim to test real replica promotion.
+
+### Encryption configuration
+
+The drill checks:
+
+- `SECRET_KEY` is present and at least 50 characters.
+- `FIELD_ENCRYPTION_KEY` is valid base64 and decodes to exactly 32 bytes. Comma
+  separated rotation keys are supported.
+- `TENANT_ENCRYPTION_KEYS` and `TENANT_ENCRYPTION_PRIMARY_KEY` are validated
+  through the existing `apps.core.tenant_crypto.load_master_keys()` helper.
+  Tenant encryption is optional: when both settings are unset, the report marks
+  it as not configured rather than failing.
+
+Secret values are never printed or included in reports.
+
+### Run locally
+
+SQLite example:
+
+```bash
+SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(50))')" \
+FIELD_ENCRYPTION_KEY="$(python -c 'import base64,secrets; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())')" \
+DATABASE_URL="sqlite:///$(pwd)/backend/db.sqlite3" \
+python scripts/ci/dr_restore_drill.py
+```
+
+PostgreSQL example, against an isolated source database only:
+
+```bash
+DATABASE_URL='postgres://drill_source:temporary_password@127.0.0.1:55432/drill_source' \
+SECRET_KEY='replace-with-a-test-only-key-of-at-least-50-characters' \
+FIELD_ENCRYPTION_KEY='replace-with-a-test-only-urlsafe-32-byte-key' \
+python scripts/ci/dr_restore_drill.py
+```
+
+Do not run the PostgreSQL drill against production or shared development
+credentials. Docker must be available for the PostgreSQL path.
+
+### Weekly automation
+
+`.github/workflows/dr-backup-drill.yml` runs at 03:00 UTC every Monday and
+supports manual `workflow_dispatch` execution. It uses:
+
+- a temporary SQLite database;
+- a separate PostgreSQL 15 service for the source dump;
+- another temporary PostgreSQL 15 container for restoration;
+- temporary CI-only credentials and encryption values.
+
+The workflow fails when the drill reports a validation failure.
+
+### Failure response
+
+When a drill fails:
+
+1. Read the `PASS`/`FAIL` summary; identify dump, restore, schema, counts,
+   migration, or key validation failures.
+2. Treat a failed restore as a backup defect and do not assume an existing
+   backup is usable.
+3. Check Docker availability, PostgreSQL tool availability, source connectivity,
+   disk capacity, and migration state.
+4. Fix the backup or configuration problem and rerun the drill.
+5. Share sanitized errors only; never share database passwords or key material.
+
+Temporary backup files and containers are removed in `finally` cleanup paths.
+Docker cleanup removes only the unique drill container.
+
+### Recovering a database
+
+For an operational incident, use an already verified backup and the deployment
+platform's approved restore procedure. Restore into a new database or isolated
+instance first, run migrations with `--check`, verify application health and
+sample row counts, then switch the application to the restored database only
+after the team verifies it. Never use this drill to restore back into a running
+source database.
+
+Existing database backups and their encryption-key retention must be protected
+from accidental deletion and access. Keep backups at least as secure as the
+source data and maintain controlled access to the encryption keys required to
+read restored data.
+
+### RTO and RPO targets
+
+These targets are proposed operational objectives, not guaranteed performance
+or evidence that every backup is recoverable:
+
+- **Existing backup behavior:** Django-Q has a scheduled daily database backup
+  task and a weekly retention pruning task. Backup format and restorable state
+  depend on the configured engine. The existing task is not, by itself, proof
+  that a backup can be restored.
+- **Recovery Time Objective (RTO): 4 hours** for restoring database service
+  after a confirmed incident, assuming backup availability, infrastructure
+  access, and an on-call maintainer.
+- **Recovery Point Objective (RPO): 24 hours** if the existing scheduled backup
+  behavior is once daily. An actual RPO is never better than the measured
+  backup frequency and the timestamp of the last usable backup.
+
+The existing backup implementation and this weekly drill should not be assumed
+to provide continuous or immediate recovery. The repository does not currently
+guarantee a measured production restore duration or a promotion of a live
+replica. Record the measured drill duration for each run and revise targets only
+after enough successful drills and approved restore exercises establish that
+the target is achievable.
+
+
+
 ## Related documentation
 
 - [Worker shutdown behavior](WORKER_SHUTDOWN.md)

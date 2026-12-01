@@ -1119,18 +1119,89 @@ class PasswordResetConfirmView(APIView):
         serializer = PasswordResetConfirmSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
+        token = serializer.validated_data["token"]
+        new_password = serializer.validated_data["new_password"]
+        auto_login = (
+            serializer.validated_data.get("auto_login", False)
+            or serializer.validated_data.get("establish_session", False)
+            or request.data.get("auto_login") is True
+            or request.data.get("establish_session") is True
+        )
+
+        keep_session_id = None
+        keep_session_key = (
+            request.session.session_key
+            if hasattr(request, "session") and hasattr(request.session, "session_key")
+            else None
+        )
+        established_session = None
+        user = None
+
+        if auto_login:
+            is_valid, reset_token, error = validate_password_reset_token(token)
+            if not is_valid or not reset_token:
+                record_password_reset_failure(
+                    "confirm", reset_token, error, password_reset_client(request)
+                )
+                return Response(
+                    {
+                        "error": error,
+                        "message": PASSWORD_RESET_ERROR_MESSAGES.get(
+                            str(error), "Invalid or expired token."
+                        ),
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            user = reset_token.user
+            established_session = UserSession.objects.create(
+                user=user,
+                ip_address=request.META.get("REMOTE_ADDR"),
+                user_agent=request.META.get("HTTP_USER_AGENT", "")[:512],
+            )
+            keep_session_id = established_session.session_id
+
         success, error = redeem_password_reset_token(
-            serializer.validated_data["token"],  # type: ignore
-            serializer.validated_data["new_password"],  # type: ignore
+            token,
+            new_password,
             client=password_reset_client(request),
+            keep_session_id=keep_session_id,
+            keep_session_key=keep_session_key if auto_login else None,
         )
         if not success:
+            if established_session:
+                established_session.delete()
             return Response(
                 {
                     "error": error,
-                    "message": PASSWORD_RESET_ERROR_MESSAGES[str(error)],
+                    "message": PASSWORD_RESET_ERROR_MESSAGES.get(
+                        str(error), "Invalid or expired token."
+                    ),
                 },
                 status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if auto_login and established_session and user:
+            from django.contrib.auth import update_session_auth_hash
+
+            if (
+                hasattr(request, "session")
+                and hasattr(request, "user")
+                and request.user.is_authenticated
+            ):
+                update_session_auth_hash(request, user)
+
+            refresh = DynamicSaltRefreshToken.for_user(user)
+            refresh["session_id"] = str(established_session.session_id)
+            access = refresh.access_token
+            access["session_id"] = str(established_session.session_id)
+
+            return Response(
+                {
+                    "message": "Your password has been successfully reset.",
+                    "access": str(access),
+                    "refresh": str(refresh),
+                },
+                status=status.HTTP_200_OK,
             )
 
         return Response(
@@ -1806,9 +1877,22 @@ class ChangePasswordView(APIView):
             # The device the user is changing the password on stays signed in: keep its
             # session, revoke everything else, then issue it a fresh token pair.
             current_session = self._current_session(request, user)
-            revoke_user_sessions(
-                user, keep_session_id=current_session.session_id, notify=False
+            current_session_key = (
+                request.session.session_key
+                if hasattr(request, "session") and hasattr(request.session, "session_key")
+                else None
             )
+            revoke_user_sessions(
+                user,
+                keep_session_id=current_session.session_id,
+                keep_session_key=current_session_key,
+                notify=False,
+            )
+            if hasattr(request, "session") and user.is_authenticated:
+                from django.contrib.auth import update_session_auth_hash
+
+                update_session_auth_hash(request, user)
+
             refresh = DynamicSaltRefreshToken.for_user(user)
             refresh["session_id"] = str(current_session.session_id)
             access = refresh.access_token

@@ -51,14 +51,20 @@ PASSWORD_RESET_RATE_LIMITED = "password_reset.rate_limited"
 PASSWORD_RESET_RATE_LIMIT_AUDIT_SECONDS = 900
 
 
-def revoke_user_sessions(user, keep_session_id=None, notify: bool = True) -> dict:
+def revoke_user_sessions(
+    user,
+    keep_session_id=None,
+    keep_session_key=None,
+    notify: bool = True,
+) -> dict:
     """Revoke every way the user is currently signed in, optionally keeping one device.
 
     What is revoked:
 
     * all access tokens, by bumping the profile's token version (they carry the old one);
     * all refresh tokens, by blacklisting every outstanding token on the server;
-    * the device list (``UserSession``), except ``keep_session_id`` when given.
+    * the device list (``UserSession``), except ``keep_session_id`` when given;
+    * all active Django web sessions (``django.contrib.sessions.models.Session``), except ``keep_session_key`` when given.
 
     The caller issues a fresh token pair for the device it keeps *after* this runs, so the new
     tokens carry the new version and are not caught by the blacklist.
@@ -92,9 +98,33 @@ def revoke_user_sessions(user, keep_session_id=None, notify: bool = True) -> dic
             sessions = sessions.exclude(session_id=keep_session_id)
         removed, _ = sessions.delete()
 
+        # Revoke Django database-backed sessions (e.g. Django admin, web sessions)
+        django_sessions_removed = 0
+        try:
+            from django.contrib.sessions.models import Session
+
+            now = timezone.now()
+            user_id_str = str(user.pk)
+            for s in Session.objects.filter(expire_date__gt=now):
+                if keep_session_key and s.session_key == keep_session_key:
+                    continue
+                try:
+                    data = s.get_decoded()
+                    if str(data.get("_auth_user_id")) == user_id_str:
+                        s.delete()
+                        django_sessions_removed += 1
+                except Exception:
+                    pass
+        except Exception:
+            pass
+
     if notify:
         notify_sessions_revoked(user)
-    return {"refresh_tokens_blacklisted": len(pending), "sessions_removed": removed}
+    return {
+        "refresh_tokens_blacklisted": len(pending),
+        "sessions_removed": removed,
+        "django_sessions_removed": django_sessions_removed,
+    }
 
 
 def notify_sessions_revoked(user) -> None:
@@ -300,11 +330,16 @@ def redeem_password_reset_token(
     new_password: str,
     timeout_seconds: int = PASSWORD_RESET_TIMEOUT_SECONDS,
     client: Optional[dict] = None,
+    keep_session_id: Optional[Any] = None,
+    keep_session_key: Optional[str] = None,
 ) -> Tuple[bool, Optional[str]]:
     """
     Redeem a password reset token and update the user's password. This is the only
     place a reset token gets spent.
     Rejects tokens that have expired past 15 minutes (900 seconds).
+
+    Revokes active sessions for the user, optionally preserving a newly established
+    device session (keep_session_id) or web session (keep_session_key).
 
     Returns:
         (success, error_code). The error code is "invalid_token" or "expired_token".
@@ -337,9 +372,14 @@ def redeem_password_reset_token(
             is_used=True
         )
 
-        # A reset happens signed out, so every session is revoked (this also records the
-        # time of the password change on the profile).
-        revoke_user_sessions(user, notify=False)
+        # Revoke user sessions while preserving any explicitly kept session
+        # (this also records the time of the password change on the profile).
+        revoke_user_sessions(
+            user,
+            keep_session_id=keep_session_id,
+            keep_session_key=keep_session_key,
+            notify=False,
+        )
     notify_sessions_revoked(user)
     _record_password_reset_event(
         PASSWORD_RESET_COMPLETED,
