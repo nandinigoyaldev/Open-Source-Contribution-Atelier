@@ -70,7 +70,7 @@ describe("CommunityPage statistics", () => {
 
     const { container } = renderPage();
     const skeletonGrid =
-      container.querySelector(".animate-pulse")?.parentElement;
+      container.querySelector(".skeleton-shimmer")?.parentElement;
 
     expect(skeletonGrid).toHaveClass(
       "grid",
@@ -78,6 +78,7 @@ describe("CommunityPage statistics", () => {
       "sm:grid-cols-2",
       "lg:grid-cols-4",
     );
+    expect(container.querySelectorAll(".skeleton-shimmer")).toHaveLength(4);
   });
 
   it("shows an unavailable state instead of fake statistics on error", () => {
@@ -126,7 +127,7 @@ describe("CommunityPage statistics", () => {
 
     const slaCard = screen.getByText("Mentor response SLA").parentElement;
     expect(slaCard).not.toBeNull();
-    expect(within(slaCard!).getByText(/^0 /)).toBeInTheDocument();
+    expect(within(slaCard!).getByText("0")).toBeInTheDocument();
   });
 
   it("keeps valid zero statistics visible", () => {
@@ -155,6 +156,6 @@ describe("CommunityPage statistics", () => {
 
     const slaCard = screen.getByText("Mentor response SLA").parentElement;
     expect(slaCard).not.toBeNull();
-    expect(within(slaCard!).getByText(/^0 /)).toBeInTheDocument();
+    expect(within(slaCard!).getByText("0")).toBeInTheDocument();
   });
 });

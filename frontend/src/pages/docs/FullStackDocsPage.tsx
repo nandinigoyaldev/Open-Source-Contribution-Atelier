@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import {
-  BookOpen,
   Cpu,
   Layers,
   Search,
@@ -128,20 +127,6 @@ const REPO_FEATURES: TechComponent[] = [
       "Conflict resolution sandbox",
     ],
     endpointOrPath: "/git-rebase-simulator",
-  },
-  {
-    name: "Skill Tree, XP Shop & Contributor Rankings",
-    category: "realtime",
-    description:
-      "Gamified learning progression tree with unlockable nodes, XP store rewards, and real-time contributor rankings.",
-    technologies: ["Cytoscape.js", "Recharts", "WebSockets"],
-    features: [
-      "Interactive node tree",
-      "XP purchase system",
-      "Global rankings",
-      "Streak multiplier calculation",
-    ],
-    endpointOrPath: "/skill-tree",
   },
   {
     name: "Live Notes, Community Chat & Peer Review",

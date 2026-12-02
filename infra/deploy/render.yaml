@@ -9,6 +9,9 @@ services:
     dockerContext: ./backend
     healthCheckPath: /health/live/
     envVars:
+      # Render routes traffic to this port; the Dockerfile binds to it.
+      - key: PORT
+        value: "10000"
       - key: DJANGO_SETTINGS_MODULE
         value: config.settings
       - key: ALLOWED_HOSTS

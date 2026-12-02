@@ -7,7 +7,6 @@ export function hitEndpoints() {
   const readEndpoints = [
     "/api/content/published-lessons/",
     "/api/content/published-lessons/git-basics/",
-    "/api/leaderboard/",
     "/api/dashboard/stats/",
     "/api/accounts/profile/",
     "/api/progress/badges/",

@@ -18,6 +18,7 @@ from django.db.models import (
     Count,
     F,
     Max,
+    Q,
     Sum,
 )
 from django.utils import timezone
@@ -67,6 +68,8 @@ def get_group_stats(group) -> dict[str, Any]:
     active_challenges = GroupChallenge.objects.filter(
         group=group, status="active"
     ).count()
+
+    group.refresh_from_db(fields=["total_xp", "streak_days"])
 
     return {
         "member_count": members.count(),
@@ -283,7 +286,7 @@ def discover_groups(user, category=None, search=None) -> list[dict]:
         visibility="public",
         is_archived=False,
     ).exclude(
-        members__user=user,
+        memberships__user=user,
     )
 
     if category:

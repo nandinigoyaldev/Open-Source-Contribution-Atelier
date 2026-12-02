@@ -199,7 +199,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description API endpoint to list and search recent Celery TaskRuns. */
+        /** @description API endpoint for operators to list, search, retry and cancel recent Celery TaskRuns. */
         get: operations["api_admin_celery_task_runs_list"];
         put?: never;
         post?: never;
@@ -216,10 +216,51 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description API endpoint to list and search recent Celery TaskRuns. */
+        /** @description API endpoint for operators to list, search, retry and cancel recent Celery TaskRuns. */
         get: operations["api_admin_celery_task_runs_retrieve"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/celery-task-runs/{id}/cancel/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Cancel a queued, retrying or stuck run. Idempotent: cancelling a cancelled run
+         *     answers ``already_cancelled``. A running run is refused until its lease expires.
+         *     Audited.
+         */
+        post: operations["api_admin_celery_task_runs_cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/celery-task-runs/{id}/retry/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Re-dispatch a failed, stuck or cancelled run. Idempotent: repeating it while the
+         *     retry is in flight answers ``already_queued`` and dispatches nothing. Audited.
+         */
+        post: operations["api_admin_celery_task_runs_retry_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -268,6 +309,46 @@ export interface paths {
             cookie?: never;
         };
         get: operations["api_admin_core_i18n_detect_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/core/i18n/telemetry/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Receives runtime telemetry beacons from frontend clients for missing
+         *     translation keys, locale fallback resolutions, and ICU formatting errors.
+         */
+        post: operations["api_admin_core_i18n_telemetry_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/core/i18n/telemetry/summary/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Exposes aggregated translation key telemetry for maintainers & dashboard.
+         *     GET /api/i18n/telemetry/summary/
+         */
+        get: operations["api_admin_core_i18n_telemetry_summary_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -340,6 +421,46 @@ export interface paths {
             cookie?: never;
         };
         get: operations["api_admin_db_i18n_detect_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/db/i18n/telemetry/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Receives runtime telemetry beacons from frontend clients for missing
+         *     translation keys, locale fallback resolutions, and ICU formatting errors.
+         */
+        post: operations["api_admin_db_i18n_telemetry_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/db/i18n/telemetry/summary/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Exposes aggregated translation key telemetry for maintainers & dashboard.
+         *     GET /api/i18n/telemetry/summary/
+         */
+        get: operations["api_admin_db_i18n_telemetry_summary_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -883,14 +1004,94 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
-        post?: never;
         /**
-         * @description DELETE /api/users/me/delete/
-         *     Securely deletes the user's PII while anonymizing public contributions.
+         * @description GET /api/users/me/delete/ or /api/auth/me/delete/preview/
+         *       Previews blocking dependencies, retention exceptions, and erasable data.
+         *     POST /api/users/me/delete/
+         *       Requests account deletion with a grace period (or immediate execution if immediate=True).
+         *     DELETE /api/users/me/delete/
+         *       Immediate account deletion with dependency validation and contribution anonymization.
+         */
+        get: operations["api_auth_me_delete_retrieve"];
+        put?: never;
+        /**
+         * @description GET /api/users/me/delete/ or /api/auth/me/delete/preview/
+         *       Previews blocking dependencies, retention exceptions, and erasable data.
+         *     POST /api/users/me/delete/
+         *       Requests account deletion with a grace period (or immediate execution if immediate=True).
+         *     DELETE /api/users/me/delete/
+         *       Immediate account deletion with dependency validation and contribution anonymization.
+         */
+        post: operations["api_auth_me_delete_create"];
+        /**
+         * @description GET /api/users/me/delete/ or /api/auth/me/delete/preview/
+         *       Previews blocking dependencies, retention exceptions, and erasable data.
+         *     POST /api/users/me/delete/
+         *       Requests account deletion with a grace period (or immediate execution if immediate=True).
+         *     DELETE /api/users/me/delete/
+         *       Immediate account deletion with dependency validation and contribution anonymization.
          */
         delete: operations["api_auth_me_delete_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/me/delete/cancel/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description POST /api/auth/me/delete/cancel/
+         *     Cancels an active account deletion request during its grace period.
+         */
+        post: operations["api_auth_me_delete_cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/me/delete/preview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description GET /api/users/me/delete/ or /api/auth/me/delete/preview/
+         *       Previews blocking dependencies, retention exceptions, and erasable data.
+         *     POST /api/users/me/delete/
+         *       Requests account deletion with a grace period (or immediate execution if immediate=True).
+         *     DELETE /api/users/me/delete/
+         *       Immediate account deletion with dependency validation and contribution anonymization.
+         */
+        get: operations["api_auth_me_delete_preview_retrieve"];
+        put?: never;
+        /**
+         * @description GET /api/users/me/delete/ or /api/auth/me/delete/preview/
+         *       Previews blocking dependencies, retention exceptions, and erasable data.
+         *     POST /api/users/me/delete/
+         *       Requests account deletion with a grace period (or immediate execution if immediate=True).
+         *     DELETE /api/users/me/delete/
+         *       Immediate account deletion with dependency validation and contribution anonymization.
+         */
+        post: operations["api_auth_me_delete_preview_create"];
+        /**
+         * @description GET /api/users/me/delete/ or /api/auth/me/delete/preview/
+         *       Previews blocking dependencies, retention exceptions, and erasable data.
+         *     POST /api/users/me/delete/
+         *       Requests account deletion with a grace period (or immediate execution if immediate=True).
+         *     DELETE /api/users/me/delete/
+         *       Immediate account deletion with dependency validation and contribution anonymization.
+         */
+        delete: operations["api_auth_me_delete_preview_destroy"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1199,6 +1400,72 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["api_auth_signup_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/sso/discover/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Domain routing: does this email belong to an organization with SSO? */
+        post: operations["api_auth_sso_discover_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/sso/exchange/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Swap the one-time code from the callback redirect for JWT tokens. */
+        post: operations["api_auth_sso_exchange_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/sso/oidc/callback/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_auth_sso_oidc_callback_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/sso/oidc/start/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_auth_sso_oidc_start_retrieve"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1987,6 +2254,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chat/rooms/{room_id}/messages/sync/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Reconnect-safe message history synchronization endpoint.
+         *     Returns messages created after `since_id` in chronological order with retention status.
+         */
+        get: operations["api_chat_rooms_messages_sync_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/content/curriculum-imports/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description ``POST``   upload an archive (multipart field ``archive``) and start validation.
+         *     ``GET``    list imports, or fetch one to read its status and report (preview).
+         *     ``POST {id}/publish/``  publish a previewed import in one transaction.
+         */
+        get: operations["api_content_curriculum_imports_list"];
+        put?: never;
+        /**
+         * @description ``POST``   upload an archive (multipart field ``archive``) and start validation.
+         *     ``GET``    list imports, or fetch one to read its status and report (preview).
+         *     ``POST {id}/publish/``  publish a previewed import in one transaction.
+         */
+        post: operations["api_content_curriculum_imports_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/content/curriculum-imports/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description ``POST``   upload an archive (multipart field ``archive``) and start validation.
+         *     ``GET``    list imports, or fetch one to read its status and report (preview).
+         *     ``POST {id}/publish/``  publish a previewed import in one transaction.
+         */
+        get: operations["api_content_curriculum_imports_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/content/curriculum-imports/{id}/publish/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description ``POST``   upload an archive (multipart field ``archive``) and start validation.
+         *     ``GET``    list imports, or fetch one to read its status and report (preview).
+         *     ``POST {id}/publish/``  publish a previewed import in one transaction.
+         */
+        post: operations["api_content_curriculum_imports_publish_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/content/drafts/{id}/restore/": {
         parameters: {
             query?: never;
@@ -2171,6 +2526,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/content/lessons/search/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Dedicated full-text lesson search endpoint.
+         *     Accepts:
+         *       q          - Search query term
+         *       category   - Filter by lesson category/tag
+         *       difficulty - Filter by difficulty level
+         *       page       - Page number (default 1)
+         *       page_size  - Results per page (default 20, max 100)
+         *       explain    - Include explainable ranking details (default true)
+         */
+        get: operations["api_content_lessons_search_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/content/modules/": {
         parameters: {
             query?: never;
@@ -2283,6 +2664,23 @@ export interface paths {
         patch: operations["api_content_published_lessons_partial_update"];
         trace?: never;
     };
+    "/api/content/published-lessons/{id}/rollback/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Publish a copy of an earlier published revision (``{"version": 3}``). */
+        post: operations["api_content_published_lessons_rollback_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/content/published-lessons/{id}/versions/": {
         parameters: {
             query?: never;
@@ -2290,9 +2688,67 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * @description GET: revisions, newest first. People without edit_content only see
+         *     revisions that were published, never drafts or reviews.
+         *     POST: save a new draft revision (edit_content).
+         */
         get: operations["api_content_published_lessons_versions_retrieve"];
         put?: never;
-        post?: never;
+        /**
+         * @description GET: revisions, newest first. People without edit_content only see
+         *     revisions that were published, never drafts or reviews.
+         *     POST: save a new draft revision (edit_content).
+         */
+        post: operations["api_content_published_lessons_versions_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/content/published-lessons/{id}/versions/{number}/archive/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["api_content_published_lessons_versions_archive_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/content/published-lessons/{id}/versions/{number}/publish/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["api_content_published_lessons_versions_publish_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/content/published-lessons/{id}/versions/{number}/submit/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["api_content_published_lessons_versions_submit_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2881,6 +3337,230 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["api_experiments_experiment_partial_update"];
+        trace?: never;
+    };
+    "/api/exports/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_exports_retrieve"];
+        put?: never;
+        post: operations["api_exports_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exports/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_exports_retrieve_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exports/{id}/cancel/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["api_exports_cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exports/{id}/download/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Download a finished export. Supports ``Range`` so an interrupted download can resume. */
+        get: operations["api_exports_download_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exports/documentation/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Provides privacy, retention, and documented exclusions metadata for account data export. */
+        get: operations["api_exports_documentation_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/feature-flags/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Admin-guarded API viewset for database-backed feature flags with audit logging,
+         *     environment scoping, an emergency kill switch, dry-run evaluation, and
+         *     one-action rollback.
+         */
+        get: operations["api_feature_flags_list"];
+        put?: never;
+        /**
+         * @description Admin-guarded API viewset for database-backed feature flags with audit logging,
+         *     environment scoping, an emergency kill switch, dry-run evaluation, and
+         *     one-action rollback.
+         */
+        post: operations["api_feature_flags_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/feature-flags/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Admin-guarded API viewset for database-backed feature flags with audit logging,
+         *     environment scoping, an emergency kill switch, dry-run evaluation, and
+         *     one-action rollback.
+         */
+        get: operations["api_feature_flags_retrieve"];
+        /**
+         * @description Admin-guarded API viewset for database-backed feature flags with audit logging,
+         *     environment scoping, an emergency kill switch, dry-run evaluation, and
+         *     one-action rollback.
+         */
+        put: operations["api_feature_flags_update"];
+        post?: never;
+        /**
+         * @description Admin-guarded API viewset for database-backed feature flags with audit logging,
+         *     environment scoping, an emergency kill switch, dry-run evaluation, and
+         *     one-action rollback.
+         */
+        delete: operations["api_feature_flags_destroy"];
+        options?: never;
+        head?: never;
+        /**
+         * @description Admin-guarded API viewset for database-backed feature flags with audit logging,
+         *     environment scoping, an emergency kill switch, dry-run evaluation, and
+         *     one-action rollback.
+         */
+        patch: operations["api_feature_flags_partial_update"];
+        trace?: never;
+    };
+    "/api/feature-flags/{id}/audit-logs/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Admin-guarded API viewset for database-backed feature flags with audit logging,
+         *     environment scoping, an emergency kill switch, dry-run evaluation, and
+         *     one-action rollback.
+         */
+        get: operations["api_feature_flags_audit_logs_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/feature-flags/{id}/kill-switch/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Emergency disable (``{"engaged": true}``) or release it again. */
+        post: operations["api_feature_flags_kill_switch_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/feature-flags/{id}/rollback/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Admin-guarded API viewset for database-backed feature flags with audit logging,
+         *     environment scoping, an emergency kill switch, dry-run evaluation, and
+         *     one-action rollback.
+         */
+        post: operations["api_feature_flags_rollback_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/feature-flags/dry-run/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Admin-guarded API viewset for database-backed feature flags with audit logging,
+         *     environment scoping, an emergency kill switch, dry-run evaluation, and
+         *     one-action rollback.
+         */
+        post: operations["api_feature_flags_dry_run_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/feature-requests/comment/": {
@@ -4219,23 +4899,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/leaderboard/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Paginated contributor leaderboard ordered by total XP. */
-        get: operations["api_leaderboard_list"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/learning-analytics/daily-metrics/": {
         parameters: {
             query?: never;
@@ -4652,7 +5315,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Force a refresh of all skill levels for the authenticated user. */
+        /** @description Force a refresh of all skill levels for the authenticated user using bulk operations. */
         post: operations["api_learning_analytics_skills_refresh_create"];
         delete?: never;
         options?: never;
@@ -5583,7 +6246,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description API endpoint to list and search recent Celery TaskRuns. */
+        /** @description API endpoint for operators to list, search, retry and cancel recent Celery TaskRuns. */
         get: operations["api_monitoring_celery_task_runs_list"];
         put?: never;
         post?: never;
@@ -5600,10 +6263,51 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description API endpoint to list and search recent Celery TaskRuns. */
+        /** @description API endpoint for operators to list, search, retry and cancel recent Celery TaskRuns. */
         get: operations["api_monitoring_celery_task_runs_retrieve"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/monitoring/celery-task-runs/{id}/cancel/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Cancel a queued, retrying or stuck run. Idempotent: cancelling a cancelled run
+         *     answers ``already_cancelled``. A running run is refused until its lease expires.
+         *     Audited.
+         */
+        post: operations["api_monitoring_celery_task_runs_cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/monitoring/celery-task-runs/{id}/retry/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Re-dispatch a failed, stuck or cancelled run. Idempotent: repeating it while the
+         *     retry is in flight answers ``already_queued`` and dispatches nothing. Audited.
+         */
+        post: operations["api_monitoring_celery_task_runs_retry_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6114,6 +6818,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/organizations/{organization_pk}/invitations/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Nested under /api/organizations/<organization_pk>/invitations/.
+         *     Allows organization owners and admins to list, issue, resend, and cancel invitations.
+         */
+        get: operations["api_organizations_invitations_list"];
+        put?: never;
+        /**
+         * @description Nested under /api/organizations/<organization_pk>/invitations/.
+         *     Allows organization owners and admins to list, issue, resend, and cancel invitations.
+         */
+        post: operations["api_organizations_invitations_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organizations/{organization_pk}/invitations/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Nested under /api/organizations/<organization_pk>/invitations/.
+         *     Allows organization owners and admins to list, issue, resend, and cancel invitations.
+         */
+        get: operations["api_organizations_invitations_retrieve"];
+        put?: never;
+        post?: never;
+        /**
+         * @description Nested under /api/organizations/<organization_pk>/invitations/.
+         *     Allows organization owners and admins to list, issue, resend, and cancel invitations.
+         */
+        delete: operations["api_organizations_invitations_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organizations/{organization_pk}/invitations/{id}/cancel/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Nested under /api/organizations/<organization_pk>/invitations/.
+         *     Allows organization owners and admins to list, issue, resend, and cancel invitations.
+         */
+        post: operations["api_organizations_invitations_cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organizations/{organization_pk}/invitations/{id}/resend/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Nested under /api/organizations/<organization_pk>/invitations/.
+         *     Allows organization owners and admins to list, issue, resend, and cancel invitations.
+         */
+        post: operations["api_organizations_invitations_resend_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/organizations/{organization_pk}/members/": {
         parameters: {
             query?: never;
@@ -6170,6 +6962,70 @@ export interface paths {
         patch: operations["api_organizations_members_partial_update"];
         trace?: never;
     };
+    "/api/organizations/{organization_pk}/sso/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Read and change the OIDC provider of one organization (owners and admins). */
+        get: operations["api_organizations_sso_retrieve"];
+        /** @description Read and change the OIDC provider of one organization (owners and admins). */
+        put: operations["api_organizations_sso_update"];
+        post?: never;
+        /** @description Read and change the OIDC provider of one organization (owners and admins). */
+        delete: operations["api_organizations_sso_destroy"];
+        options?: never;
+        head?: never;
+        /** @description Read and change the OIDC provider of one organization (owners and admins). */
+        patch: operations["api_organizations_sso_partial_update"];
+        trace?: never;
+    };
+    "/api/organizations/{organization_pk}/sso/link/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Start linking the signed-in account to the organization's provider. Returns a
+         *     one-time URL for the browser. The link is only made after the same signed-in
+         *     account confirms it (``OrganizationSSOLinkConfirmView``), so a leaked URL can
+         *     not attach somebody else's provider identity to this account.
+         */
+        post: operations["api_organizations_sso_link_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organizations/{organization_pk}/sso/link/confirm/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Second half of linking. The provider callback only stages the link and sends
+         *     the browser to the frontend with ``sso_link=<code>``. The signed-in account that
+         *     started the link posts that code here, so the link is made by the same account
+         *     and not by whoever happened to hold the start URL.
+         */
+        post: operations["api_organizations_sso_link_confirm_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/organizations/{id}/": {
         parameters: {
             query?: never;
@@ -6184,6 +7040,60 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["api_organizations_partial_update"];
+        trace?: never;
+    };
+    "/api/organizations/invitations/accept/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Accepts a signed, single-use invitation. Requires authentication.
+         *     Atomically creates OrganizationMembership and updates invitation status.
+         */
+        post: operations["api_organizations_invitations_accept_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organizations/invitations/decline/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Declines an invitation using the signed token. */
+        post: operations["api_organizations_invitations_decline_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organizations/invitations/verify/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Public endpoint to verify signed invitation token before acceptance. */
+        get: operations["api_organizations_invitations_verify_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/plugins/": {
@@ -6573,6 +7483,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/progress/activity/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description The signed-in learner's own activity, newest first, with keyset pagination.
+         *
+         *     See ``apps/progress/services/activity_timeline.py`` for the response shape.
+         */
+        get: operations["api_progress_activity_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/progress/adaptive-difficulty/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The learner's opt-in switch and current rating. */
+        get: operations["api_progress_adaptive_difficulty_retrieve"];
+        /** @description The learner's opt-in switch and current rating. */
+        put: operations["api_progress_adaptive_difficulty_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/progress/admin/progress-dlq/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_progress_admin_progress_dlq_retrieve"];
+        put?: never;
+        post: operations["api_progress_admin_progress_dlq_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/progress/admin/progress-dlq/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_progress_admin_progress_dlq_retrieve_2"];
+        put?: never;
+        post: operations["api_progress_admin_progress_dlq_create_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/progress/badges/": {
         parameters: {
             query?: never;
@@ -6581,6 +7562,54 @@ export interface paths {
             cookie?: never;
         };
         get: operations["api_progress_badges_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/progress/badges/{badge_uuid}/export/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_progress_badges_export_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/progress/badges/{badge_uuid}/preview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_progress_badges_preview_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/progress/badges/verify/{badge_uuid}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_progress_badges_verify_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6881,39 +7910,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/progress/leaderboard/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["api_progress_leaderboard_retrieve"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/progress/leaderboard/github/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Read-only ranking of real contributions to the configured GitHub repo. */
-        get: operations["api_progress_leaderboard_github_retrieve"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/progress/me/": {
         parameters: {
             query?: never;
@@ -7182,6 +8178,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/progress/xp-breakdown/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description XP earned by the current user, grouped by category.
+         *
+         *     Only positive XPEvent rows count as earned XP. Quizzes and streaks have no
+         *     XPEvent source type yet, so they report 0; any other earning source (badges,
+         *     milestones) is returned as "other" so the total still adds up.
+         */
+        get: operations["api_progress_xp_breakdown_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/project-health/analyze/": {
         parameters: {
             query?: never;
@@ -7307,24 +8326,6 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["api_rbac_revoke_create"];
-    "/api/progress/adaptive-difficulty/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description The learner's opt-in switch and current rating. */
-        get: operations["api_progress_adaptive_difficulty_retrieve"];
-        /** @description The learner's opt-in switch and current rating. */
-        put: operations["api_progress_adaptive_difficulty_update"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
         delete?: never;
         options?: never;
         head?: never;
@@ -7996,6 +8997,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sandbox/quotas/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Inspect or reset current sandbox session quotas and resource usage. */
+        get: operations["api_sandbox_quotas_retrieve"];
+        put?: never;
+        post?: never;
+        /** @description Inspect or reset current sandbox session quotas and resource usage. */
+        delete: operations["api_sandbox_quotas_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sandbox/rebase-simulator/": {
         parameters: {
             query?: never;
@@ -8368,6 +9387,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/search/lessons/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Dedicated full-text lesson search endpoint.
+         *     Accepts:
+         *       q          - Search query term
+         *       category   - Filter by lesson category/tag
+         *       difficulty - Filter by difficulty level
+         *       page       - Page number (default 1)
+         *       page_size  - Results per page (default 20, max 100)
+         *       explain    - Include explainable ranking details (default true)
+         */
+        get: operations["api_search_lessons_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search/track/": {
         parameters: {
             query?: never;
@@ -8414,6 +9459,47 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["api_security_autofix_prs_partial_update"];
+        trace?: never;
+    };
+    "/api/security/csp-report/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Receives and safely processes Content Security Policy (CSP) violation reports.
+         *     Sanitizes all URLs to strip query parameters, fragments, authentication tokens,
+         *     and PII before recording metrics and aggregate statistics.
+         */
+        post: operations["api_security_csp_report_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/security/csp-reports/summary/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Exposes aggregated, sanitized CSP violation metrics and configuration mode
+         *     for security administrators and monitoring dashboards.
+         */
+        get: operations["api_security_csp_reports_summary_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/security/project-dependencies/": {
@@ -8828,7 +9914,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description List recent activities in a group. */
+        /** @description List recent activities in a group. Only active members can read it. */
         get: operations["api_study_groups_activities_list"];
         put?: never;
         post?: never;
@@ -8867,23 +9953,6 @@ export interface paths {
         put?: never;
         /** @description Join a group challenge. */
         post: operations["api_study_groups_challenges_join_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/study-groups/{group_id}/challenges/{challenge_id}/leaderboard/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Get the leaderboard for a group challenge. */
-        get: operations["api_study_groups_challenges_leaderboard_retrieve"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -8936,23 +10005,6 @@ export interface paths {
         put?: never;
         /** @description Join a public study group. */
         post: operations["api_study_groups_join_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/study-groups/{group_id}/leaderboard/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Get the group leaderboard. */
-        get: operations["api_study_groups_leaderboard_retrieve"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -9184,6 +10236,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/uploads/{session_id}/download/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_uploads_download_retrieve_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/uploads/{session_id}/retry/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["api_uploads_retry_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/uploads/chunk/{session_id}/": {
         parameters: {
             query?: never;
@@ -9210,6 +10294,42 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["api_uploads_complete_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/uploads/download/{session_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_uploads_download_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/uploads/presigned-url/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Generates a pre-authenticated S3 PUT upload URL for direct client-to-storage uploads.
+         *     Reduces application server memory usage by having clients PUT payloads directly to S3/CDN.
+         */
+        post: operations["api_uploads_presigned_url_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9495,7 +10615,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description API endpoint to list and search recent Celery TaskRuns. */
+        /** @description API endpoint for operators to list, search, retry and cancel recent Celery TaskRuns. */
         get: operations["api_v1_api_admin_celery_task_runs_list"];
         put?: never;
         post?: never;
@@ -9512,10 +10632,51 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description API endpoint to list and search recent Celery TaskRuns. */
+        /** @description API endpoint for operators to list, search, retry and cancel recent Celery TaskRuns. */
         get: operations["api_v1_api_admin_celery_task_runs_retrieve"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/admin/celery-task-runs/{id}/cancel/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Cancel a queued, retrying or stuck run. Idempotent: cancelling a cancelled run
+         *     answers ``already_cancelled``. A running run is refused until its lease expires.
+         *     Audited.
+         */
+        post: operations["api_v1_api_admin_celery_task_runs_cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/admin/celery-task-runs/{id}/retry/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Re-dispatch a failed, stuck or cancelled run. Idempotent: repeating it while the
+         *     retry is in flight answers ``already_queued`` and dispatches nothing. Audited.
+         */
+        post: operations["api_v1_api_admin_celery_task_runs_retry_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9564,6 +10725,46 @@ export interface paths {
             cookie?: never;
         };
         get: operations["api_v1_api_admin_core_i18n_detect_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/admin/core/i18n/telemetry/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Receives runtime telemetry beacons from frontend clients for missing
+         *     translation keys, locale fallback resolutions, and ICU formatting errors.
+         */
+        post: operations["api_v1_api_admin_core_i18n_telemetry_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/admin/core/i18n/telemetry/summary/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Exposes aggregated translation key telemetry for maintainers & dashboard.
+         *     GET /api/i18n/telemetry/summary/
+         */
+        get: operations["api_v1_api_admin_core_i18n_telemetry_summary_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9636,6 +10837,46 @@ export interface paths {
             cookie?: never;
         };
         get: operations["api_v1_api_admin_db_i18n_detect_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/admin/db/i18n/telemetry/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Receives runtime telemetry beacons from frontend clients for missing
+         *     translation keys, locale fallback resolutions, and ICU formatting errors.
+         */
+        post: operations["api_v1_api_admin_db_i18n_telemetry_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/admin/db/i18n/telemetry/summary/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Exposes aggregated translation key telemetry for maintainers & dashboard.
+         *     GET /api/i18n/telemetry/summary/
+         */
+        get: operations["api_v1_api_admin_db_i18n_telemetry_summary_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10179,14 +11420,94 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
-        post?: never;
         /**
-         * @description DELETE /api/users/me/delete/
-         *     Securely deletes the user's PII while anonymizing public contributions.
+         * @description GET /api/users/me/delete/ or /api/auth/me/delete/preview/
+         *       Previews blocking dependencies, retention exceptions, and erasable data.
+         *     POST /api/users/me/delete/
+         *       Requests account deletion with a grace period (or immediate execution if immediate=True).
+         *     DELETE /api/users/me/delete/
+         *       Immediate account deletion with dependency validation and contribution anonymization.
+         */
+        get: operations["api_v1_api_auth_me_delete_retrieve"];
+        put?: never;
+        /**
+         * @description GET /api/users/me/delete/ or /api/auth/me/delete/preview/
+         *       Previews blocking dependencies, retention exceptions, and erasable data.
+         *     POST /api/users/me/delete/
+         *       Requests account deletion with a grace period (or immediate execution if immediate=True).
+         *     DELETE /api/users/me/delete/
+         *       Immediate account deletion with dependency validation and contribution anonymization.
+         */
+        post: operations["api_v1_api_auth_me_delete_create"];
+        /**
+         * @description GET /api/users/me/delete/ or /api/auth/me/delete/preview/
+         *       Previews blocking dependencies, retention exceptions, and erasable data.
+         *     POST /api/users/me/delete/
+         *       Requests account deletion with a grace period (or immediate execution if immediate=True).
+         *     DELETE /api/users/me/delete/
+         *       Immediate account deletion with dependency validation and contribution anonymization.
          */
         delete: operations["api_v1_api_auth_me_delete_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/auth/me/delete/cancel/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description POST /api/auth/me/delete/cancel/
+         *     Cancels an active account deletion request during its grace period.
+         */
+        post: operations["api_v1_api_auth_me_delete_cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/auth/me/delete/preview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description GET /api/users/me/delete/ or /api/auth/me/delete/preview/
+         *       Previews blocking dependencies, retention exceptions, and erasable data.
+         *     POST /api/users/me/delete/
+         *       Requests account deletion with a grace period (or immediate execution if immediate=True).
+         *     DELETE /api/users/me/delete/
+         *       Immediate account deletion with dependency validation and contribution anonymization.
+         */
+        get: operations["api_v1_api_auth_me_delete_preview_retrieve"];
+        put?: never;
+        /**
+         * @description GET /api/users/me/delete/ or /api/auth/me/delete/preview/
+         *       Previews blocking dependencies, retention exceptions, and erasable data.
+         *     POST /api/users/me/delete/
+         *       Requests account deletion with a grace period (or immediate execution if immediate=True).
+         *     DELETE /api/users/me/delete/
+         *       Immediate account deletion with dependency validation and contribution anonymization.
+         */
+        post: operations["api_v1_api_auth_me_delete_preview_create"];
+        /**
+         * @description GET /api/users/me/delete/ or /api/auth/me/delete/preview/
+         *       Previews blocking dependencies, retention exceptions, and erasable data.
+         *     POST /api/users/me/delete/
+         *       Requests account deletion with a grace period (or immediate execution if immediate=True).
+         *     DELETE /api/users/me/delete/
+         *       Immediate account deletion with dependency validation and contribution anonymization.
+         */
+        delete: operations["api_v1_api_auth_me_delete_preview_destroy"];
         options?: never;
         head?: never;
         patch?: never;
@@ -10495,6 +11816,72 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["api_v1_api_auth_signup_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/auth/sso/discover/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Domain routing: does this email belong to an organization with SSO? */
+        post: operations["api_v1_api_auth_sso_discover_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/auth/sso/exchange/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Swap the one-time code from the callback redirect for JWT tokens. */
+        post: operations["api_v1_api_auth_sso_exchange_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/auth/sso/oidc/callback/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_v1_api_auth_sso_oidc_callback_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/auth/sso/oidc/start/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_v1_api_auth_sso_oidc_start_retrieve"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -11283,6 +12670,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/api/chat/rooms/{room_id}/messages/sync/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Reconnect-safe message history synchronization endpoint.
+         *     Returns messages created after `since_id` in chronological order with retention status.
+         */
+        get: operations["api_v1_api_chat_rooms_messages_sync_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/content/curriculum-imports/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description ``POST``   upload an archive (multipart field ``archive``) and start validation.
+         *     ``GET``    list imports, or fetch one to read its status and report (preview).
+         *     ``POST {id}/publish/``  publish a previewed import in one transaction.
+         */
+        get: operations["api_v1_api_content_curriculum_imports_list"];
+        put?: never;
+        /**
+         * @description ``POST``   upload an archive (multipart field ``archive``) and start validation.
+         *     ``GET``    list imports, or fetch one to read its status and report (preview).
+         *     ``POST {id}/publish/``  publish a previewed import in one transaction.
+         */
+        post: operations["api_v1_api_content_curriculum_imports_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/content/curriculum-imports/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description ``POST``   upload an archive (multipart field ``archive``) and start validation.
+         *     ``GET``    list imports, or fetch one to read its status and report (preview).
+         *     ``POST {id}/publish/``  publish a previewed import in one transaction.
+         */
+        get: operations["api_v1_api_content_curriculum_imports_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/content/curriculum-imports/{id}/publish/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description ``POST``   upload an archive (multipart field ``archive``) and start validation.
+         *     ``GET``    list imports, or fetch one to read its status and report (preview).
+         *     ``POST {id}/publish/``  publish a previewed import in one transaction.
+         */
+        post: operations["api_v1_api_content_curriculum_imports_publish_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/api/content/drafts/{id}/restore/": {
         parameters: {
             query?: never;
@@ -11467,6 +12942,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/api/content/lessons/search/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Dedicated full-text lesson search endpoint.
+         *     Accepts:
+         *       q          - Search query term
+         *       category   - Filter by lesson category/tag
+         *       difficulty - Filter by difficulty level
+         *       page       - Page number (default 1)
+         *       page_size  - Results per page (default 20, max 100)
+         *       explain    - Include explainable ranking details (default true)
+         */
+        get: operations["api_v1_api_content_lessons_search_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/api/content/modules/": {
         parameters: {
             query?: never;
@@ -11579,6 +13080,23 @@ export interface paths {
         patch: operations["api_v1_api_content_published_lessons_partial_update"];
         trace?: never;
     };
+    "/api/v1/api/content/published-lessons/{id}/rollback/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Publish a copy of an earlier published revision (``{"version": 3}``). */
+        post: operations["api_v1_api_content_published_lessons_rollback_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/api/content/published-lessons/{id}/versions/": {
         parameters: {
             query?: never;
@@ -11586,9 +13104,67 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * @description GET: revisions, newest first. People without edit_content only see
+         *     revisions that were published, never drafts or reviews.
+         *     POST: save a new draft revision (edit_content).
+         */
         get: operations["api_v1_api_content_published_lessons_versions_retrieve"];
         put?: never;
-        post?: never;
+        /**
+         * @description GET: revisions, newest first. People without edit_content only see
+         *     revisions that were published, never drafts or reviews.
+         *     POST: save a new draft revision (edit_content).
+         */
+        post: operations["api_v1_api_content_published_lessons_versions_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/content/published-lessons/{id}/versions/{number}/archive/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["api_v1_api_content_published_lessons_versions_archive_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/content/published-lessons/{id}/versions/{number}/publish/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["api_v1_api_content_published_lessons_versions_publish_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/content/published-lessons/{id}/versions/{number}/submit/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["api_v1_api_content_published_lessons_versions_submit_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12177,6 +13753,88 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["api_v1_api_experiments_experiment_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/api/exports/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_v1_api_exports_retrieve"];
+        put?: never;
+        post: operations["api_v1_api_exports_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/exports/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_v1_api_exports_retrieve_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/exports/{id}/cancel/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["api_v1_api_exports_cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/exports/{id}/download/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Download a finished export. Supports ``Range`` so an interrupted download can resume. */
+        get: operations["api_v1_api_exports_download_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/exports/documentation/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Provides privacy, retention, and documented exclusions metadata for account data export. */
+        get: operations["api_v1_api_exports_documentation_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/api/feature-requests/comment/": {
@@ -13515,23 +15173,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/api/leaderboard/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Paginated contributor leaderboard ordered by total XP. */
-        get: operations["api_v1_api_leaderboard_list"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/api/learning-analytics/daily-metrics/": {
         parameters: {
             query?: never;
@@ -13948,7 +15589,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Force a refresh of all skill levels for the authenticated user. */
+        /** @description Force a refresh of all skill levels for the authenticated user using bulk operations. */
         post: operations["api_v1_api_learning_analytics_skills_refresh_create"];
         delete?: never;
         options?: never;
@@ -14879,7 +16520,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description API endpoint to list and search recent Celery TaskRuns. */
+        /** @description API endpoint for operators to list, search, retry and cancel recent Celery TaskRuns. */
         get: operations["api_v1_api_monitoring_celery_task_runs_list"];
         put?: never;
         post?: never;
@@ -14896,10 +16537,51 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description API endpoint to list and search recent Celery TaskRuns. */
+        /** @description API endpoint for operators to list, search, retry and cancel recent Celery TaskRuns. */
         get: operations["api_v1_api_monitoring_celery_task_runs_retrieve"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/monitoring/celery-task-runs/{id}/cancel/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Cancel a queued, retrying or stuck run. Idempotent: cancelling a cancelled run
+         *     answers ``already_cancelled``. A running run is refused until its lease expires.
+         *     Audited.
+         */
+        post: operations["api_v1_api_monitoring_celery_task_runs_cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/monitoring/celery-task-runs/{id}/retry/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Re-dispatch a failed, stuck or cancelled run. Idempotent: repeating it while the
+         *     retry is in flight answers ``already_queued`` and dispatches nothing. Audited.
+         */
+        post: operations["api_v1_api_monitoring_celery_task_runs_retry_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15410,6 +17092,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/api/organizations/{organization_pk}/invitations/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Nested under /api/organizations/<organization_pk>/invitations/.
+         *     Allows organization owners and admins to list, issue, resend, and cancel invitations.
+         */
+        get: operations["api_v1_api_organizations_invitations_list"];
+        put?: never;
+        /**
+         * @description Nested under /api/organizations/<organization_pk>/invitations/.
+         *     Allows organization owners and admins to list, issue, resend, and cancel invitations.
+         */
+        post: operations["api_v1_api_organizations_invitations_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/organizations/{organization_pk}/invitations/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Nested under /api/organizations/<organization_pk>/invitations/.
+         *     Allows organization owners and admins to list, issue, resend, and cancel invitations.
+         */
+        get: operations["api_v1_api_organizations_invitations_retrieve"];
+        put?: never;
+        post?: never;
+        /**
+         * @description Nested under /api/organizations/<organization_pk>/invitations/.
+         *     Allows organization owners and admins to list, issue, resend, and cancel invitations.
+         */
+        delete: operations["api_v1_api_organizations_invitations_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/organizations/{organization_pk}/invitations/{id}/cancel/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Nested under /api/organizations/<organization_pk>/invitations/.
+         *     Allows organization owners and admins to list, issue, resend, and cancel invitations.
+         */
+        post: operations["api_v1_api_organizations_invitations_cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/organizations/{organization_pk}/invitations/{id}/resend/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Nested under /api/organizations/<organization_pk>/invitations/.
+         *     Allows organization owners and admins to list, issue, resend, and cancel invitations.
+         */
+        post: operations["api_v1_api_organizations_invitations_resend_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/api/organizations/{organization_pk}/members/": {
         parameters: {
             query?: never;
@@ -15466,6 +17236,70 @@ export interface paths {
         patch: operations["api_v1_api_organizations_members_partial_update"];
         trace?: never;
     };
+    "/api/v1/api/organizations/{organization_pk}/sso/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Read and change the OIDC provider of one organization (owners and admins). */
+        get: operations["api_v1_api_organizations_sso_retrieve"];
+        /** @description Read and change the OIDC provider of one organization (owners and admins). */
+        put: operations["api_v1_api_organizations_sso_update"];
+        post?: never;
+        /** @description Read and change the OIDC provider of one organization (owners and admins). */
+        delete: operations["api_v1_api_organizations_sso_destroy"];
+        options?: never;
+        head?: never;
+        /** @description Read and change the OIDC provider of one organization (owners and admins). */
+        patch: operations["api_v1_api_organizations_sso_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/api/organizations/{organization_pk}/sso/link/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Start linking the signed-in account to the organization's provider. Returns a
+         *     one-time URL for the browser. The link is only made after the same signed-in
+         *     account confirms it (``OrganizationSSOLinkConfirmView``), so a leaked URL can
+         *     not attach somebody else's provider identity to this account.
+         */
+        post: operations["api_v1_api_organizations_sso_link_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/organizations/{organization_pk}/sso/link/confirm/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Second half of linking. The provider callback only stages the link and sends
+         *     the browser to the frontend with ``sso_link=<code>``. The signed-in account that
+         *     started the link posts that code here, so the link is made by the same account
+         *     and not by whoever happened to hold the start URL.
+         */
+        post: operations["api_v1_api_organizations_sso_link_confirm_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/api/organizations/{id}/": {
         parameters: {
             query?: never;
@@ -15480,6 +17314,60 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["api_v1_api_organizations_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/api/organizations/invitations/accept/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Accepts a signed, single-use invitation. Requires authentication.
+         *     Atomically creates OrganizationMembership and updates invitation status.
+         */
+        post: operations["api_v1_api_organizations_invitations_accept_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/organizations/invitations/decline/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Declines an invitation using the signed token. */
+        post: operations["api_v1_api_organizations_invitations_decline_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/organizations/invitations/verify/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Public endpoint to verify signed invitation token before acceptance. */
+        get: operations["api_v1_api_organizations_invitations_verify_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/api/plugins/": {
@@ -15869,6 +17757,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/api/progress/activity/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description The signed-in learner's own activity, newest first, with keyset pagination.
+         *
+         *     See ``apps/progress/services/activity_timeline.py`` for the response shape.
+         */
+        get: operations["api_v1_api_progress_activity_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/progress/adaptive-difficulty/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The learner's opt-in switch and current rating. */
+        get: operations["api_v1_api_progress_adaptive_difficulty_retrieve"];
+        /** @description The learner's opt-in switch and current rating. */
+        put: operations["api_v1_api_progress_adaptive_difficulty_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/progress/admin/progress-dlq/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_v1_api_progress_admin_progress_dlq_retrieve"];
+        put?: never;
+        post: operations["api_v1_api_progress_admin_progress_dlq_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/progress/admin/progress-dlq/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_v1_api_progress_admin_progress_dlq_retrieve_2"];
+        put?: never;
+        post: operations["api_v1_api_progress_admin_progress_dlq_create_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/api/progress/badges/": {
         parameters: {
             query?: never;
@@ -15877,6 +17836,54 @@ export interface paths {
             cookie?: never;
         };
         get: operations["api_v1_api_progress_badges_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/progress/badges/{badge_uuid}/export/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_v1_api_progress_badges_export_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/progress/badges/{badge_uuid}/preview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_v1_api_progress_badges_preview_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/progress/badges/verify/{badge_uuid}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_v1_api_progress_badges_verify_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -16177,39 +18184,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/api/progress/leaderboard/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["api_v1_api_progress_leaderboard_retrieve"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/api/progress/leaderboard/github/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Read-only ranking of real contributions to the configured GitHub repo. */
-        get: operations["api_v1_api_progress_leaderboard_github_retrieve"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/api/progress/me/": {
         parameters: {
             query?: never;
@@ -16478,6 +18452,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/api/progress/xp-breakdown/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description XP earned by the current user, grouped by category.
+         *
+         *     Only positive XPEvent rows count as earned XP. Quizzes and streaks have no
+         *     XPEvent source type yet, so they report 0; any other earning source (badges,
+         *     milestones) is returned as "other" so the total still adds up.
+         */
+        get: operations["api_v1_api_progress_xp_breakdown_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/api/project-health/analyze/": {
         parameters: {
             query?: never;
@@ -16527,24 +18524,6 @@ export interface paths {
     };
     "/api/v1/api/project-health/history/": {
         parameters: {
-    "/api/v1/api/progress/adaptive-difficulty/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description The learner's opt-in switch and current rating. */
-        get: operations["api_v1_api_progress_adaptive_difficulty_retrieve"];
-        /** @description The learner's opt-in switch and current rating. */
-        put: operations["api_v1_api_progress_adaptive_difficulty_update"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
             query?: never;
             header?: never;
             path?: never;
@@ -17292,6 +19271,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/api/sandbox/quotas/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Inspect or reset current sandbox session quotas and resource usage. */
+        get: operations["api_v1_api_sandbox_quotas_retrieve"];
+        put?: never;
+        post?: never;
+        /** @description Inspect or reset current sandbox session quotas and resource usage. */
+        delete: operations["api_v1_api_sandbox_quotas_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/api/sandbox/rebase-simulator/": {
         parameters: {
             query?: never;
@@ -17664,6 +19661,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/api/search/lessons/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Dedicated full-text lesson search endpoint.
+         *     Accepts:
+         *       q          - Search query term
+         *       category   - Filter by lesson category/tag
+         *       difficulty - Filter by difficulty level
+         *       page       - Page number (default 1)
+         *       page_size  - Results per page (default 20, max 100)
+         *       explain    - Include explainable ranking details (default true)
+         */
+        get: operations["api_v1_api_search_lessons_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/api/search/track/": {
         parameters: {
             query?: never;
@@ -17710,6 +19733,47 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["api_v1_api_security_autofix_prs_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/api/security/csp-report/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Receives and safely processes Content Security Policy (CSP) violation reports.
+         *     Sanitizes all URLs to strip query parameters, fragments, authentication tokens,
+         *     and PII before recording metrics and aggregate statistics.
+         */
+        post: operations["api_v1_api_security_csp_report_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/security/csp-reports/summary/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Exposes aggregated, sanitized CSP violation metrics and configuration mode
+         *     for security administrators and monitoring dashboards.
+         */
+        get: operations["api_v1_api_security_csp_reports_summary_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/api/security/project-dependencies/": {
@@ -18124,7 +20188,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description List recent activities in a group. */
+        /** @description List recent activities in a group. Only active members can read it. */
         get: operations["api_v1_api_study_groups_activities_list"];
         put?: never;
         post?: never;
@@ -18163,23 +20227,6 @@ export interface paths {
         put?: never;
         /** @description Join a group challenge. */
         post: operations["api_v1_api_study_groups_challenges_join_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/api/study-groups/{group_id}/challenges/{challenge_id}/leaderboard/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Get the leaderboard for a group challenge. */
-        get: operations["api_v1_api_study_groups_challenges_leaderboard_retrieve"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -18232,23 +20279,6 @@ export interface paths {
         put?: never;
         /** @description Join a public study group. */
         post: operations["api_v1_api_study_groups_join_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/api/study-groups/{group_id}/leaderboard/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Get the group leaderboard. */
-        get: operations["api_v1_api_study_groups_leaderboard_retrieve"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -18480,6 +20510,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/api/uploads/{session_id}/download/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_v1_api_uploads_download_retrieve_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/uploads/{session_id}/retry/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["api_v1_api_uploads_retry_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/api/uploads/chunk/{session_id}/": {
         parameters: {
             query?: never;
@@ -18506,6 +20568,42 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["api_v1_api_uploads_complete_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/uploads/download/{session_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_v1_api_uploads_download_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/uploads/presigned-url/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Generates a pre-authenticated S3 PUT upload URL for direct client-to-storage uploads.
+         *     Reduces application server memory usage by having clients PUT payloads directly to S3/CDN.
+         */
+        post: operations["api_v1_api_uploads_presigned_url_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -18637,7 +20735,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Manually replays a failed or completed webhook delivery payload. */
+        /**
+         * @description Retry a failed delivery.
+         *
+         *     Only the owner of the endpoint can do this (other users get a 404, same
+         *     as for the rest of this viewset). Only a delivery that is ``failed`` or
+         *     ``dead`` can be retried; anything else, including one that is already
+         *     being retried, is a 409.
+         */
         post: operations["api_v1_api_webhooks_deliveries_replay_create"];
         delete?: never;
         options?: never;
@@ -18694,6 +20799,23 @@ export interface paths {
         patch: operations["api_v1_api_webhooks_endpoints_partial_update"];
         trace?: never;
     };
+    "/api/v1/api/webhooks/endpoints/{id}/reset-circuit/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Manually resets the endpoint circuit breaker back to healthy state. */
+        post: operations["api_v1_api_webhooks_endpoints_reset_circuit_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/api/webhooks/endpoints/{id}/rotate/": {
         parameters: {
             query?: never;
@@ -18739,7 +20861,9 @@ export interface paths {
         /**
          * @description POST /api/webhooks/github/ or /api/webhooks/github
          *     GitHub Webhook Ingestion Endpoint.
-         *     Validates X-Hub-Signature-256 HMAC header and optional timestamp replay protection.
+         *     Validates the X-Hub-Signature-256 HMAC header. GitHub itself sends no timestamp,
+         *     so payload-only signatures are accepted here. If the sender does add an
+         *     X-Webhook-Timestamp it must be inside the tolerance window.
          */
         post: operations["api_v1_api_webhooks_github_create"];
         delete?: never;
@@ -18760,7 +20884,9 @@ export interface paths {
         /**
          * @description POST /api/webhooks/github/ or /api/webhooks/github
          *     GitHub Webhook Ingestion Endpoint.
-         *     Validates X-Hub-Signature-256 HMAC header and optional timestamp replay protection.
+         *     Validates the X-Hub-Signature-256 HMAC header. GitHub itself sends no timestamp,
+         *     so payload-only signatures are accepted here. If the sender does add an
+         *     X-Webhook-Timestamp it must be inside the tolerance window.
          */
         post: operations["api_v1_api_webhooks_github_create_2"];
         delete?: never;
@@ -18819,6 +20945,148 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["api_v1_create_checkout_session_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feature-flags/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Admin-guarded API viewset for database-backed feature flags with audit logging,
+         *     environment scoping, an emergency kill switch, dry-run evaluation, and
+         *     one-action rollback.
+         */
+        get: operations["api_v1_feature_flags_list"];
+        put?: never;
+        /**
+         * @description Admin-guarded API viewset for database-backed feature flags with audit logging,
+         *     environment scoping, an emergency kill switch, dry-run evaluation, and
+         *     one-action rollback.
+         */
+        post: operations["api_v1_feature_flags_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feature-flags/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Admin-guarded API viewset for database-backed feature flags with audit logging,
+         *     environment scoping, an emergency kill switch, dry-run evaluation, and
+         *     one-action rollback.
+         */
+        get: operations["api_v1_feature_flags_retrieve"];
+        /**
+         * @description Admin-guarded API viewset for database-backed feature flags with audit logging,
+         *     environment scoping, an emergency kill switch, dry-run evaluation, and
+         *     one-action rollback.
+         */
+        put: operations["api_v1_feature_flags_update"];
+        post?: never;
+        /**
+         * @description Admin-guarded API viewset for database-backed feature flags with audit logging,
+         *     environment scoping, an emergency kill switch, dry-run evaluation, and
+         *     one-action rollback.
+         */
+        delete: operations["api_v1_feature_flags_destroy"];
+        options?: never;
+        head?: never;
+        /**
+         * @description Admin-guarded API viewset for database-backed feature flags with audit logging,
+         *     environment scoping, an emergency kill switch, dry-run evaluation, and
+         *     one-action rollback.
+         */
+        patch: operations["api_v1_feature_flags_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/feature-flags/{id}/audit-logs/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Admin-guarded API viewset for database-backed feature flags with audit logging,
+         *     environment scoping, an emergency kill switch, dry-run evaluation, and
+         *     one-action rollback.
+         */
+        get: operations["api_v1_feature_flags_audit_logs_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feature-flags/{id}/kill-switch/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Emergency disable (``{"engaged": true}``) or release it again. */
+        post: operations["api_v1_feature_flags_kill_switch_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feature-flags/{id}/rollback/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Admin-guarded API viewset for database-backed feature flags with audit logging,
+         *     environment scoping, an emergency kill switch, dry-run evaluation, and
+         *     one-action rollback.
+         */
+        post: operations["api_v1_feature_flags_rollback_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feature-flags/dry-run/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Admin-guarded API viewset for database-backed feature flags with audit logging,
+         *     environment scoping, an emergency kill switch, dry-run evaluation, and
+         *     one-action rollback.
+         */
+        post: operations["api_v1_feature_flags_dry_run_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -19090,7 +21358,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Manually replays a failed or completed webhook delivery payload. */
+        /**
+         * @description Retry a failed delivery.
+         *
+         *     Only the owner of the endpoint can do this (other users get a 404, same
+         *     as for the rest of this viewset). Only a delivery that is ``failed`` or
+         *     ``dead`` can be retried; anything else, including one that is already
+         *     being retried, is a 409.
+         */
         post: operations["api_webhooks_deliveries_replay_create"];
         delete?: never;
         options?: never;
@@ -19147,6 +21422,23 @@ export interface paths {
         patch: operations["api_webhooks_endpoints_partial_update"];
         trace?: never;
     };
+    "/api/webhooks/endpoints/{id}/reset-circuit/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Manually resets the endpoint circuit breaker back to healthy state. */
+        post: operations["api_webhooks_endpoints_reset_circuit_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/webhooks/endpoints/{id}/rotate/": {
         parameters: {
             query?: never;
@@ -19192,7 +21484,9 @@ export interface paths {
         /**
          * @description POST /api/webhooks/github/ or /api/webhooks/github
          *     GitHub Webhook Ingestion Endpoint.
-         *     Validates X-Hub-Signature-256 HMAC header and optional timestamp replay protection.
+         *     Validates the X-Hub-Signature-256 HMAC header. GitHub itself sends no timestamp,
+         *     so payload-only signatures are accepted here. If the sender does add an
+         *     X-Webhook-Timestamp it must be inside the tolerance window.
          */
         post: operations["api_webhooks_github_create"];
         delete?: never;
@@ -19213,7 +21507,9 @@ export interface paths {
         /**
          * @description POST /api/webhooks/github/ or /api/webhooks/github
          *     GitHub Webhook Ingestion Endpoint.
-         *     Validates X-Hub-Signature-256 HMAC header and optional timestamp replay protection.
+         *     Validates the X-Hub-Signature-256 HMAC header. GitHub itself sends no timestamp,
+         *     so payload-only signatures are accepted here. If the sender does add an
+         *     X-Webhook-Timestamp it must be inside the tolerance window.
          */
         post: operations["api_webhooks_github_create_2"];
         delete?: never;
@@ -19701,7 +21997,7 @@ export interface components {
             /** Format: date-time */
             readonly created_at: string;
             bounty: number;
-            user: number;
+            readonly user: number;
         };
         BulkLessonProgress: {
             lesson_slug: string;
@@ -20177,6 +22473,31 @@ export interface components {
          * @enum {string}
          */
         CurrentStageEnum: "discovery" | "setup" | "first_issue" | "pr_submitted" | "merged" | "completed";
+        CurriculumImport: {
+            readonly id: number;
+            readonly original_name: string;
+            readonly sha256: string;
+            readonly status: components["schemas"]["CurriculumImportStatusEnum"];
+            /** @description Index of the next lesson to validate */
+            readonly cursor: number;
+            readonly total_lessons: number;
+            readonly report: unknown;
+            readonly error: string;
+            readonly created_by: number | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /**
+         * @description * `validating` - Validating
+         *     * `previewed` - Previewed
+         *     * `publishing` - Publishing
+         *     * `published` - Published
+         *     * `failed` - Failed
+         * @enum {string}
+         */
+        CurriculumImportStatusEnum: "validating" | "previewed" | "publishing" | "published" | "failed";
         DXTestRun: {
             /** Format: uuid */
             readonly id: string;
@@ -20356,6 +22677,14 @@ export interface components {
          * @enum {string}
          */
         DomainEventStatusEnum: "pending" | "processing" | "completed" | "failed" | "retry";
+        /**
+         * @description Refresh with the dynamic-salt class so a refresh token issued before a password change
+         *     or revocation is rejected, instead of being accepted because it is merely not blacklisted.
+         */
+        DynamicSaltTokenRefresh: {
+            refresh: string;
+            readonly access: string;
+        };
         /** @description Allow login with either username or email in the username field, plus optional remember me lifetime and 2FA TOTP code validation. */
         EmailOrUsernameTokenObtainPair: {
             /** @default false */
@@ -20481,6 +22810,32 @@ export interface components {
             readonly updated_at: string;
             parent?: number | null;
         };
+        FeatureFlag: {
+            readonly id: number;
+            name: string;
+            description?: string;
+            flag_type?: components["schemas"]["FlagTypeEnum"];
+            is_active?: boolean;
+            /** @description Emergency off: the flag evaluates to False everywhere while set. */
+            readonly kill_switch: boolean;
+            default_value?: boolean;
+            /** @description Percentage of users or entities targeted (0 to 100). */
+            rollout_percentage?: number;
+            /** @description Environments the flag may turn on in (e.g. 'staging'). Empty means every environment. */
+            environments?: unknown;
+            /** @description List of organization slugs or IDs allowed for this flag. */
+            target_organizations?: unknown;
+            /** @description List of user IDs or usernames allowed for this flag. */
+            target_users?: unknown;
+            requires_approval?: boolean;
+            approved_by?: number | null;
+            /** @default  */
+            change_reason: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
         FeatureRequest: {
             /** Format: uuid */
             readonly id: string;
@@ -20573,6 +22928,14 @@ export interface components {
          * @enum {string}
          */
         FeedbackTypeEnum: "mentor_on_mentee" | "mentee_on_mentor";
+        /**
+         * @description * `boolean` - Boolean
+         *     * `percentage` - Percentage Rollout
+         *     * `organization` - Organization Targeting
+         *     * `user` - User Targeting
+         * @enum {string}
+         */
+        FlagTypeEnum: "boolean" | "percentage" | "organization" | "user";
         Flashcard: {
             readonly id: number;
             /** @description Question or prompt on the front of the card. */
@@ -20794,6 +23157,13 @@ export interface components {
             /** Format: date-time */
             readonly created_at: string;
         };
+        /**
+         * @description * `healthy` - Healthy
+         *     * `degraded` - Degraded
+         *     * `suspended` - Suspended
+         * @enum {string}
+         */
+        HealthStatusEnum: "healthy" | "degraded" | "suspended";
         HelpRequest: {
             readonly id: number;
             readonly user: number;
@@ -21136,6 +23506,9 @@ export interface components {
             linked_flashcard_decks?: unknown;
             readonly xp_earned: number;
             readonly word_count: number;
+            /** Format: int64 */
+            version?: number;
+            client_id?: string;
             is_bookmarked?: boolean;
             readonly reactions_count: string;
             readonly comments_count: string;
@@ -21174,14 +23547,6 @@ export interface components {
             readonly created_at: string;
             /** Format: uuid */
             journey: string;
-        };
-        Leaderboard: {
-            readonly id: number;
-            /** @description Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only. */
-            username: string;
-            readonly prs_merged: number;
-            readonly issues_solved: number;
-            readonly xp: number;
         };
         LearningGoal: {
             readonly id: number;
@@ -21456,13 +23821,6 @@ export interface components {
             /** @description Client-generated idempotency key per completion attempt */
             idempotency_key?: string;
         };
-        /**
-         * @description * `guided` - guided
-         *     * `standard` - standard
-         *     * `expert` - expert
-         * @enum {string}
-         */
-        LevelEnum: "guided" | "standard" | "expert";
         LessonTitleSuggestion: {
             slug: string;
             title: string;
@@ -21471,6 +23829,13 @@ export interface components {
         LessonTitleSuggestionList: {
             suggestions: components["schemas"]["LessonTitleSuggestion"][];
         };
+        /**
+         * @description * `guided` - guided
+         *     * `standard` - standard
+         *     * `expert` - expert
+         * @enum {string}
+         */
+        LevelEnum: "guided" | "standard" | "expert";
         LicenseScenario: {
             readonly id: number;
             /** @description Title of the scenario. */
@@ -21680,7 +24045,7 @@ export interface components {
             /** @description Specific skill slug the mentee wants help with. */
             skill_wanted?: string;
             preferred_frequency?: components["schemas"]["PreferredFrequencyEnum"];
-            readonly status: components["schemas"]["MentorshipRequestStatusEnum"];
+            readonly status: components["schemas"]["Status58bEnum"];
             /** @description Mentor's response message. */
             readonly response_message: string;
             /** Format: date-time */
@@ -21693,15 +24058,6 @@ export interface components {
              */
             readonly expires_at: string;
         };
-        /**
-         * @description * `pending` - Pending
-         *     * `accepted` - Accepted
-         *     * `declined` - Declined
-         *     * `cancelled` - Cancelled
-         *     * `expired` - Expired
-         * @enum {string}
-         */
-        MentorshipRequestStatusEnum: "pending" | "accepted" | "declined" | "cancelled" | "expired";
         MentorshipSession: {
             readonly id: number;
             match: number;
@@ -21852,6 +24208,9 @@ export interface components {
             title?: string;
             encrypted_content: string;
             iv: string;
+            /** Format: int64 */
+            version?: number;
+            client_id?: string;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -22047,21 +24406,38 @@ export interface components {
              */
             popularity_score?: number;
         };
+        OrganizationInvitation: {
+            readonly id: number;
+            readonly organization: number;
+            readonly organization_name: string;
+            /** Format: email */
+            email: string;
+            role?: components["schemas"]["Role978Enum"];
+            readonly invited_by: number | null;
+            readonly invited_by_username: string;
+            readonly status: components["schemas"]["Status58bEnum"];
+            /** Format: date-time */
+            readonly expires_at: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly accepted_at: string | null;
+            readonly signed_token: string;
+        };
+        OrganizationInvitationCreate: {
+            /** Format: email */
+            email: string;
+            /** @default member */
+            role: components["schemas"]["Role978Enum"];
+        };
         OrganizationMembership: {
             readonly id: number;
             user: number;
             readonly username: string;
-            role?: components["schemas"]["OrganizationMembershipRoleEnum"];
+            role?: components["schemas"]["Role978Enum"];
             /** Format: date-time */
             readonly joined_at: string;
         };
-        /**
-         * @description * `owner` - Owner
-         *     * `admin` - Admin
-         *     * `member` - Member
-         * @enum {string}
-         */
-        OrganizationMembershipRoleEnum: "owner" | "admin" | "member";
         OrganizationSponsor: {
             readonly id: number;
             name: string;
@@ -22211,21 +24587,6 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["GroupActivity"][];
         };
-        PaginatedLeaderboardList: {
-            /** @example 123 */
-            count: number;
-            /**
-             * Format: uri
-             * @example http://api.example.org/accounts/?page=4
-             */
-            next?: string | null;
-            /**
-             * Format: uri
-             * @example http://api.example.org/accounts/?page=2
-             */
-            previous?: string | null;
-            results: components["schemas"]["Leaderboard"][];
-        };
         PaginatedLearningSessionList: {
             /** @example 123 */
             count: number;
@@ -22367,6 +24728,10 @@ export interface components {
             /** Format: uuid */
             token: string;
             new_password: string;
+            /** @default false */
+            auto_login: boolean;
+            /** @default false */
+            establish_session: boolean;
         };
         /** @description Accept an email address to trigger a password reset email. */
         PasswordResetRequest: {
@@ -22409,7 +24774,7 @@ export interface components {
             /** Format: date-time */
             readonly created_at?: string;
             bounty?: number;
-            user?: number;
+            readonly user?: number;
         };
         PatchedBurnoutMetric: {
             readonly id?: number;
@@ -22786,6 +25151,32 @@ export interface components {
             readonly updated_at?: string;
             parent?: number | null;
         };
+        PatchedFeatureFlag: {
+            readonly id?: number;
+            name?: string;
+            description?: string;
+            flag_type?: components["schemas"]["FlagTypeEnum"];
+            is_active?: boolean;
+            /** @description Emergency off: the flag evaluates to False everywhere while set. */
+            readonly kill_switch?: boolean;
+            default_value?: boolean;
+            /** @description Percentage of users or entities targeted (0 to 100). */
+            rollout_percentage?: number;
+            /** @description Environments the flag may turn on in (e.g. 'staging'). Empty means every environment. */
+            environments?: unknown;
+            /** @description List of organization slugs or IDs allowed for this flag. */
+            target_organizations?: unknown;
+            /** @description List of user IDs or usernames allowed for this flag. */
+            target_users?: unknown;
+            requires_approval?: boolean;
+            approved_by?: number | null;
+            /** @default  */
+            change_reason: string;
+            /** Format: date-time */
+            readonly created_at?: string;
+            /** Format: date-time */
+            readonly updated_at?: string;
+        };
         PatchedFeatureRequest: {
             /** Format: uuid */
             readonly id?: string;
@@ -23083,6 +25474,9 @@ export interface components {
             linked_flashcard_decks?: unknown;
             readonly xp_earned?: number;
             readonly word_count?: number;
+            /** Format: int64 */
+            version?: number;
+            client_id?: string;
             is_bookmarked?: boolean;
             readonly reactions_count?: string;
             readonly comments_count?: string;
@@ -23401,6 +25795,9 @@ export interface components {
             title?: string;
             encrypted_content?: string;
             iv?: string;
+            /** Format: int64 */
+            version?: number;
+            client_id?: string;
             /** Format: date-time */
             readonly created_at?: string;
             /** Format: date-time */
@@ -23530,7 +25927,10 @@ export interface components {
         PatchedOrganization: {
             readonly id?: number;
             name?: string;
+            slug?: (string) | null;
             description?: string;
+            is_enterprise?: boolean;
+            readonly schema_name?: string | null;
             readonly my_role?: string;
             readonly member_count?: string;
         };
@@ -23538,7 +25938,7 @@ export interface components {
             readonly id?: number;
             user?: number;
             readonly username?: string;
-            role?: components["schemas"]["OrganizationMembershipRoleEnum"];
+            role?: components["schemas"]["Role978Enum"];
             /** Format: date-time */
             readonly joined_at?: string;
         };
@@ -24028,6 +26428,35 @@ export interface components {
             /** @description A list of event types this webhook is subscribed to (e.g. ['lesson.completed', 'user.signup']). */
             events?: unknown;
             secret?: string;
+            /**
+             * @description Health status: healthy, degraded, or suspended.
+             *
+             *     * `healthy` - Healthy
+             *     * `degraded` - Degraded
+             *     * `suspended` - Suspended
+             */
+            readonly health_status?: components["schemas"]["HealthStatusEnum"];
+            /** @description Consecutive delivery failures across all events. */
+            readonly consecutive_failure_count?: number;
+            /**
+             * Format: date-time
+             * @description Timestamp until which the circuit breaker is tripped.
+             */
+            readonly circuit_broken_until?: string | null;
+            /** @description Reason for the most recent delivery failure. */
+            readonly last_failure_reason?: string;
+            /**
+             * Format: int64
+             * @description Consecutive delivery failures before tripping the circuit breaker.
+             */
+            failure_threshold?: number;
+            /**
+             * Format: int64
+             * @description Duration in seconds before allowing probe delivery in half-open state.
+             */
+            cooldown_seconds?: number;
+            readonly is_circuit_open?: string;
+            readonly circuit_state?: string;
             /** Format: date-time */
             readonly created_at?: string;
             /** Format: date-time */
@@ -24376,6 +26805,13 @@ export interface components {
             name: string;
             description?: string;
         };
+        /**
+         * @description * `owner` - Owner
+         *     * `admin` - Admin
+         *     * `member` - Member
+         * @enum {string}
+         */
+        Role978Enum: "owner" | "admin" | "member";
         RoutingMetric: {
             readonly id: number;
             /** Format: date */
@@ -24440,12 +26876,17 @@ export interface components {
          */
         SearchDocument: {
             readonly id: number;
+            readonly object_id: number;
             title: string;
             description?: string;
             tags?: string;
             body_text: string;
             readonly type: string;
             readonly url: string;
+            readonly organization_id: number | null;
+            readonly rank: string;
+            readonly matched_fields: string;
+            readonly explain: string;
             readonly highlighted_title: string;
             readonly highlighted_description: string;
             readonly highlighted_body: string;
@@ -24519,6 +26960,15 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        /**
+         * @description * `pending` - Pending
+         *     * `accepted` - Accepted
+         *     * `declined` - Declined
+         *     * `cancelled` - Cancelled
+         *     * `expired` - Expired
+         * @enum {string}
+         */
+        Status58bEnum: "pending" | "accepted" | "declined" | "cancelled" | "expired";
         /**
          * @description * `pending` - Pending
          *     * `processing` - Processing
@@ -24642,10 +27092,16 @@ export interface components {
          * @enum {string}
          */
         TargetTypeEnum: "lessons" | "xp" | "minutes" | "quiz_score" | "streak_days";
+        /**
+         * @description ``args_summary`` is redacted when it is stored, and it and ``error_message`` go
+         *     through ``redact_string`` again on the way out, so rows written before that
+         *     redaction existed, or by another code path, cannot leak a credential.
+         */
         TaskRun: {
             readonly id: number;
             task_id: string;
             task_name: string;
+            correlation_id?: string;
             status?: components["schemas"]["TaskRunStatusEnum"];
             /** Format: date-time */
             started_at?: string;
@@ -24660,6 +27116,22 @@ export interface components {
             args_summary?: string;
             /** Format: int64 */
             retry_count?: number;
+            /**
+             * Format: date-time
+             * @description When the message was published to the broker. Basis for queue age.
+             */
+            queued_at?: string | null;
+            /**
+             * Format: date-time
+             * @description Last sign of life from the worker that is running the task.
+             */
+            heartbeat_at?: string | null;
+            /**
+             * Format: date-time
+             * @description A STARTED run still unfinished after this is marked STUCK by the reaper.
+             */
+            lease_expires_at?: string | null;
+            readonly queue_age_seconds: string;
         };
         /**
          * @description * `PENDING` - Pending
@@ -24667,13 +27139,11 @@ export interface components {
          *     * `SUCCESS` - Success
          *     * `FAILURE` - Failure
          *     * `RETRY` - Retry
+         *     * `STUCK` - Stuck
+         *     * `CANCELLED` - Cancelled
          * @enum {string}
          */
-        TaskRunStatusEnum: "PENDING" | "STARTED" | "SUCCESS" | "FAILURE" | "RETRY";
-        TokenRefresh: {
-            readonly access: string;
-            refresh: string;
-        };
+        TaskRunStatusEnum: "PENDING" | "STARTED" | "SUCCESS" | "FAILURE" | "RETRY" | "STUCK" | "CANCELLED";
         /**
          * @description * `rising` - Rising
          *     * `stable` - Stable
@@ -24723,6 +27193,7 @@ export interface components {
             readonly id: number;
             /** @description Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only. */
             username: string;
+            first_name?: string;
             /** Email address */
             email?: string;
             /**
@@ -24738,8 +27209,6 @@ export interface components {
             readonly github_url: string;
             readonly active_track_status: string;
             readonly next_milestone: string;
-            readonly global_rank: string;
-            readonly percentile_standing: string;
             readonly streak_days: string;
             readonly longest_streak: string;
         };
@@ -24801,6 +27270,7 @@ export interface components {
         UserUpdate: {
             /** Email address */
             email?: string;
+            first_name?: string;
             password?: string;
             /** Format: uri */
             avatar?: string | null;
@@ -24949,6 +27419,35 @@ export interface components {
             /** @description A list of event types this webhook is subscribed to (e.g. ['lesson.completed', 'user.signup']). */
             events?: unknown;
             secret?: string;
+            /**
+             * @description Health status: healthy, degraded, or suspended.
+             *
+             *     * `healthy` - Healthy
+             *     * `degraded` - Degraded
+             *     * `suspended` - Suspended
+             */
+            readonly health_status: components["schemas"]["HealthStatusEnum"];
+            /** @description Consecutive delivery failures across all events. */
+            readonly consecutive_failure_count: number;
+            /**
+             * Format: date-time
+             * @description Timestamp until which the circuit breaker is tripped.
+             */
+            readonly circuit_broken_until: string | null;
+            /** @description Reason for the most recent delivery failure. */
+            readonly last_failure_reason: string;
+            /**
+             * Format: int64
+             * @description Consecutive delivery failures before tripping the circuit breaker.
+             */
+            failure_threshold?: number;
+            /**
+             * Format: int64
+             * @description Duration in seconds before allowing probe delivery in half-open state.
+             */
+            cooldown_seconds?: number;
+            readonly is_circuit_open: string;
+            readonly circuit_state: string;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -25262,6 +27761,62 @@ export interface operations {
             };
         };
     };
+    api_admin_celery_task_runs_cancel_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this Task Run. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskRun"];
+                "application/x-www-form-urlencoded": components["schemas"]["TaskRun"];
+                "multipart/form-data": components["schemas"]["TaskRun"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskRun"];
+                };
+            };
+        };
+    };
+    api_admin_celery_task_runs_retry_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this Task Run. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskRun"];
+                "application/x-www-form-urlencoded": components["schemas"]["TaskRun"];
+                "multipart/form-data": components["schemas"]["TaskRun"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskRun"];
+                };
+            };
+        };
+    };
     api_admin_celery_task_stats_retrieve: {
         parameters: {
             query?: never;
@@ -25299,6 +27854,42 @@ export interface operations {
         };
     };
     api_admin_core_i18n_detect_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_admin_core_i18n_telemetry_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_admin_core_i18n_telemetry_summary_retrieve: {
         parameters: {
             query?: never;
             header?: never;
@@ -25371,6 +27962,42 @@ export interface operations {
         };
     };
     api_admin_db_i18n_detect_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_admin_db_i18n_telemetry_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_admin_db_i18n_telemetry_summary_retrieve: {
         parameters: {
             query?: never;
             header?: never;
@@ -26273,6 +28900,56 @@ export interface operations {
             };
         };
     };
+    api_auth_me_delete_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Preview account deletion dependencies and retention policies */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_auth_me_delete_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Account deletion scheduled with grace period */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Account immediately deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Deletion blocked by unresolved dependencies */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     api_auth_me_delete_destroy: {
         parameters: {
             query?: never;
@@ -26284,6 +28961,113 @@ export interface operations {
         responses: {
             /** @description Account securely deleted */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Deletion blocked by unresolved dependencies */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_auth_me_delete_cancel_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Account deletion successfully cancelled */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No active pending deletion request found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_auth_me_delete_preview_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Preview account deletion dependencies and retention policies */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_auth_me_delete_preview_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Account deletion scheduled with grace period */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Account immediately deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Deletion blocked by unresolved dependencies */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_auth_me_delete_preview_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Account securely deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Deletion blocked by unresolved dependencies */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -26524,9 +29308,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TokenRefresh"];
-                "application/x-www-form-urlencoded": components["schemas"]["TokenRefresh"];
-                "multipart/form-data": components["schemas"]["TokenRefresh"];
+                "application/json": components["schemas"]["DynamicSaltTokenRefresh"];
+                "application/x-www-form-urlencoded": components["schemas"]["DynamicSaltTokenRefresh"];
+                "multipart/form-data": components["schemas"]["DynamicSaltTokenRefresh"];
             };
         };
         responses: {
@@ -26535,7 +29319,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TokenRefresh"];
+                    "application/json": components["schemas"]["DynamicSaltTokenRefresh"];
                 };
             };
         };
@@ -26650,6 +29434,78 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Signup"];
                 };
+            };
+        };
+    };
+    api_auth_sso_discover_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_auth_sso_exchange_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_auth_sso_oidc_callback_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_auth_sso_oidc_start_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -28383,6 +31239,116 @@ export interface operations {
             };
         };
     };
+    api_chat_rooms_messages_sync_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_content_curriculum_imports_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurriculumImport"][];
+                };
+            };
+        };
+    };
+    api_content_curriculum_imports_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": components["schemas"]["CurriculumImport"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurriculumImport"];
+                };
+            };
+        };
+    };
+    api_content_curriculum_imports_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this curriculum import. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurriculumImport"];
+                };
+            };
+        };
+    };
+    api_content_curriculum_imports_publish_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this curriculum import. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": components["schemas"]["CurriculumImport"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurriculumImport"];
+                };
+            };
+        };
+    };
     api_content_drafts_restore_create: {
         parameters: {
             query?: never;
@@ -28920,6 +31886,24 @@ export interface operations {
             };
         };
     };
+    api_content_lessons_search_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     api_content_modules_list: {
         parameters: {
             query?: never;
@@ -29281,6 +32265,34 @@ export interface operations {
             };
         };
     };
+    api_content_published_lessons_rollback_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this lesson. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Lesson"];
+                "application/x-www-form-urlencoded": components["schemas"]["Lesson"];
+                "multipart/form-data": components["schemas"]["Lesson"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lesson"];
+                };
+            };
+        };
+    };
     api_content_published_lessons_versions_retrieve: {
         parameters: {
             query?: never;
@@ -29292,6 +32304,121 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lesson"];
+                };
+            };
+        };
+    };
+    api_content_published_lessons_versions_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this lesson. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Lesson"];
+                "application/x-www-form-urlencoded": components["schemas"]["Lesson"];
+                "multipart/form-data": components["schemas"]["Lesson"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lesson"];
+                };
+            };
+        };
+    };
+    api_content_published_lessons_versions_archive_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this lesson. */
+                id: number;
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Lesson"];
+                "application/x-www-form-urlencoded": components["schemas"]["Lesson"];
+                "multipart/form-data": components["schemas"]["Lesson"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lesson"];
+                };
+            };
+        };
+    };
+    api_content_published_lessons_versions_publish_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this lesson. */
+                id: number;
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Lesson"];
+                "application/x-www-form-urlencoded": components["schemas"]["Lesson"];
+                "multipart/form-data": components["schemas"]["Lesson"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lesson"];
+                };
+            };
+        };
+    };
+    api_content_published_lessons_versions_submit_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this lesson. */
+                id: number;
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Lesson"];
+                "application/x-www-form-urlencoded": components["schemas"]["Lesson"];
+                "multipart/form-data": components["schemas"]["Lesson"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -30457,6 +33584,366 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Experiment"];
+                };
+            };
+        };
+    };
+    api_exports_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_exports_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_exports_retrieve_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_exports_cancel_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_exports_download_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_exports_documentation_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_feature_flags_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureFlag"][];
+                };
+            };
+        };
+    };
+    api_feature_flags_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeatureFlag"];
+                "application/x-www-form-urlencoded": components["schemas"]["FeatureFlag"];
+                "multipart/form-data": components["schemas"]["FeatureFlag"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureFlag"];
+                };
+            };
+        };
+    };
+    api_feature_flags_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this Feature Flag. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureFlag"];
+                };
+            };
+        };
+    };
+    api_feature_flags_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this Feature Flag. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeatureFlag"];
+                "application/x-www-form-urlencoded": components["schemas"]["FeatureFlag"];
+                "multipart/form-data": components["schemas"]["FeatureFlag"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureFlag"];
+                };
+            };
+        };
+    };
+    api_feature_flags_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this Feature Flag. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_feature_flags_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this Feature Flag. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedFeatureFlag"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedFeatureFlag"];
+                "multipart/form-data": components["schemas"]["PatchedFeatureFlag"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureFlag"];
+                };
+            };
+        };
+    };
+    api_feature_flags_audit_logs_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this Feature Flag. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureFlag"];
+                };
+            };
+        };
+    };
+    api_feature_flags_kill_switch_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this Feature Flag. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeatureFlag"];
+                "application/x-www-form-urlencoded": components["schemas"]["FeatureFlag"];
+                "multipart/form-data": components["schemas"]["FeatureFlag"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureFlag"];
+                };
+            };
+        };
+    };
+    api_feature_flags_rollback_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this Feature Flag. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeatureFlag"];
+                "application/x-www-form-urlencoded": components["schemas"]["FeatureFlag"];
+                "multipart/form-data": components["schemas"]["FeatureFlag"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureFlag"];
+                };
+            };
+        };
+    };
+    api_feature_flags_dry_run_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeatureFlag"];
+                "application/x-www-form-urlencoded": components["schemas"]["FeatureFlag"];
+                "multipart/form-data": components["schemas"]["FeatureFlag"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureFlag"];
                 };
             };
         };
@@ -34485,30 +37972,6 @@ export interface operations {
             };
         };
     };
-    api_leaderboard_list: {
-        parameters: {
-            query?: {
-                /** @description A page number within the paginated result set. */
-                page?: number;
-                /** @description Number of results to return per page. */
-                page_size?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedLeaderboardList"];
-                };
-            };
-        };
-    };
     api_learning_analytics_daily_metrics_list: {
         parameters: {
             query?: never;
@@ -36678,6 +40141,62 @@ export interface operations {
             };
         };
     };
+    api_monitoring_celery_task_runs_cancel_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this Task Run. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskRun"];
+                "application/x-www-form-urlencoded": components["schemas"]["TaskRun"];
+                "multipart/form-data": components["schemas"]["TaskRun"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskRun"];
+                };
+            };
+        };
+    };
+    api_monitoring_celery_task_runs_retry_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this Task Run. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskRun"];
+                "application/x-www-form-urlencoded": components["schemas"]["TaskRun"];
+                "multipart/form-data": components["schemas"]["TaskRun"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskRun"];
+                };
+            };
+        };
+    };
     api_monitoring_celery_task_stats_retrieve: {
         parameters: {
             query?: never;
@@ -38017,6 +41536,153 @@ export interface operations {
             };
         };
     };
+    api_organizations_invitations_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationInvitation"][];
+                };
+            };
+        };
+    };
+    api_organizations_invitations_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationInvitationCreate"];
+                "application/x-www-form-urlencoded": components["schemas"]["OrganizationInvitationCreate"];
+                "multipart/form-data": components["schemas"]["OrganizationInvitationCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationInvitationCreate"];
+                };
+            };
+        };
+    };
+    api_organizations_invitations_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                organization_pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationInvitation"];
+                };
+            };
+        };
+    };
+    api_organizations_invitations_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                organization_pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_organizations_invitations_cancel_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                organization_pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationInvitation"];
+                "application/x-www-form-urlencoded": components["schemas"]["OrganizationInvitation"];
+                "multipart/form-data": components["schemas"]["OrganizationInvitation"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationInvitation"];
+                };
+            };
+        };
+    };
+    api_organizations_invitations_resend_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                organization_pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationInvitation"];
+                "application/x-www-form-urlencoded": components["schemas"]["OrganizationInvitation"];
+                "multipart/form-data": components["schemas"]["OrganizationInvitation"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationInvitation"];
+                };
+            };
+        };
+    };
     api_organizations_members_list: {
         parameters: {
             query?: never;
@@ -38164,6 +41830,126 @@ export interface operations {
             };
         };
     };
+    api_organizations_sso_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_organizations_sso_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_organizations_sso_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_organizations_sso_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_organizations_sso_link_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_organizations_sso_link_confirm_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     api_organizations_retrieve: {
         parameters: {
             query?: never;
@@ -38256,6 +42042,60 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Organization"];
                 };
+            };
+        };
+    };
+    api_organizations_invitations_accept_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_organizations_invitations_decline_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_organizations_invitations_verify_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -39283,6 +43123,151 @@ export interface operations {
             };
         };
     };
+    api_progress_activity_retrieve: {
+        parameters: {
+            query?: {
+                /** @description `next_cursor` from the previous page. */
+                cursor?: string;
+                /** @description Page size, 1 to 100 (default 20). */
+                limit?: number;
+                /** @description Only these activity types: lesson_completed, quiz_attempt, certificate_issued, badge_earned. Repeat the parameter or separate values with commas. Omit for every type. */
+                type?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of the user's activity. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_progress_adaptive_difficulty_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdaptiveDifficultySettings"];
+                };
+            };
+        };
+    };
+    api_progress_adaptive_difficulty_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdaptiveDifficultySettings"];
+                "application/x-www-form-urlencoded": components["schemas"]["AdaptiveDifficultySettings"];
+                "multipart/form-data": components["schemas"]["AdaptiveDifficultySettings"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdaptiveDifficultySettings"];
+                };
+            };
+        };
+    };
+    api_progress_admin_progress_dlq_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_progress_admin_progress_dlq_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_progress_admin_progress_dlq_retrieve_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_progress_admin_progress_dlq_create_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     api_progress_badges_list: {
         parameters: {
             query?: {
@@ -39304,6 +43289,66 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PaginatedBadgeList"];
                 };
+            };
+        };
+    };
+    api_progress_badges_export_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                badge_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_progress_badges_preview_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                badge_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_progress_badges_verify_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                badge_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -39778,42 +43823,6 @@ export interface operations {
             };
         };
     };
-    api_progress_leaderboard_retrieve: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No response body */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    api_progress_leaderboard_github_retrieve: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No response body */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     api_progress_me_list: {
         parameters: {
             query?: never;
@@ -40206,6 +44215,24 @@ export interface operations {
             };
         };
     };
+    api_progress_xp_breakdown_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     api_project_health_analyze_create: {
         parameters: {
             query?: never;
@@ -40538,50 +44565,6 @@ export interface operations {
                 };
             };
         };
-    api_progress_adaptive_difficulty_retrieve: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdaptiveDifficultySettings"];
-                };
-            };
-        };
-    };
-    api_progress_adaptive_difficulty_update: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AdaptiveDifficultySettings"];
-                "application/x-www-form-urlencoded": components["schemas"]["AdaptiveDifficultySettings"];
-                "multipart/form-data": components["schemas"]["AdaptiveDifficultySettings"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdaptiveDifficultySettings"];
-                };
-            };
-        };
-    };
     };
     api_sandbox_clear_execution_create: {
         parameters: {
@@ -41767,6 +45750,42 @@ export interface operations {
             };
         };
     };
+    api_sandbox_quotas_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_sandbox_quotas_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     api_sandbox_rebase_simulator_retrieve: {
         parameters: {
             query?: never;
@@ -42584,6 +46603,24 @@ export interface operations {
             };
         };
     };
+    api_search_lessons_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     api_search_track_create: {
         parameters: {
             query?: never;
@@ -42749,6 +46786,42 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AutoFixPR"];
                 };
+            };
+        };
+    };
+    api_security_csp_report_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_security_csp_reports_summary_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -44296,27 +48369,6 @@ export interface operations {
             };
         };
     };
-    api_study_groups_challenges_leaderboard_retrieve: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                challenge_id: number;
-                group_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No response body */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     api_study_groups_goals_list: {
         parameters: {
             query?: never;
@@ -44386,26 +48438,6 @@ export interface operations {
         };
     };
     api_study_groups_join_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                group_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No response body */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    api_study_groups_leaderboard_retrieve: {
         parameters: {
             query?: never;
             header?: never;
@@ -44810,6 +48842,46 @@ export interface operations {
             };
         };
     };
+    api_uploads_download_retrieve_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_uploads_retry_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     api_uploads_chunk_create: {
         parameters: {
             query?: never;
@@ -44837,6 +48909,44 @@ export interface operations {
             path: {
                 session_id: string;
             };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_uploads_download_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_uploads_presigned_url_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -45222,6 +49332,62 @@ export interface operations {
             };
         };
     };
+    api_v1_api_admin_celery_task_runs_cancel_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this Task Run. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskRun"];
+                "application/x-www-form-urlencoded": components["schemas"]["TaskRun"];
+                "multipart/form-data": components["schemas"]["TaskRun"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskRun"];
+                };
+            };
+        };
+    };
+    api_v1_api_admin_celery_task_runs_retry_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this Task Run. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskRun"];
+                "application/x-www-form-urlencoded": components["schemas"]["TaskRun"];
+                "multipart/form-data": components["schemas"]["TaskRun"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskRun"];
+                };
+            };
+        };
+    };
     api_v1_api_admin_celery_task_stats_retrieve: {
         parameters: {
             query?: never;
@@ -45259,6 +49425,42 @@ export interface operations {
         };
     };
     api_v1_api_admin_core_i18n_detect_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_admin_core_i18n_telemetry_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_admin_core_i18n_telemetry_summary_retrieve: {
         parameters: {
             query?: never;
             header?: never;
@@ -45331,6 +49533,42 @@ export interface operations {
         };
     };
     api_v1_api_admin_db_i18n_detect_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_admin_db_i18n_telemetry_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_admin_db_i18n_telemetry_summary_retrieve: {
         parameters: {
             query?: never;
             header?: never;
@@ -46233,6 +50471,56 @@ export interface operations {
             };
         };
     };
+    api_v1_api_auth_me_delete_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Preview account deletion dependencies and retention policies */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_auth_me_delete_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Account deletion scheduled with grace period */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Account immediately deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Deletion blocked by unresolved dependencies */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     api_v1_api_auth_me_delete_destroy: {
         parameters: {
             query?: never;
@@ -46244,6 +50532,113 @@ export interface operations {
         responses: {
             /** @description Account securely deleted */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Deletion blocked by unresolved dependencies */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_auth_me_delete_cancel_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Account deletion successfully cancelled */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No active pending deletion request found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_auth_me_delete_preview_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Preview account deletion dependencies and retention policies */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_auth_me_delete_preview_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Account deletion scheduled with grace period */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Account immediately deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Deletion blocked by unresolved dependencies */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_auth_me_delete_preview_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Account securely deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Deletion blocked by unresolved dependencies */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -46484,9 +50879,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TokenRefresh"];
-                "application/x-www-form-urlencoded": components["schemas"]["TokenRefresh"];
-                "multipart/form-data": components["schemas"]["TokenRefresh"];
+                "application/json": components["schemas"]["DynamicSaltTokenRefresh"];
+                "application/x-www-form-urlencoded": components["schemas"]["DynamicSaltTokenRefresh"];
+                "multipart/form-data": components["schemas"]["DynamicSaltTokenRefresh"];
             };
         };
         responses: {
@@ -46495,7 +50890,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TokenRefresh"];
+                    "application/json": components["schemas"]["DynamicSaltTokenRefresh"];
                 };
             };
         };
@@ -46610,6 +51005,78 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Signup"];
                 };
+            };
+        };
+    };
+    api_v1_api_auth_sso_discover_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_auth_sso_exchange_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_auth_sso_oidc_callback_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_auth_sso_oidc_start_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -48343,6 +52810,116 @@ export interface operations {
             };
         };
     };
+    api_v1_api_chat_rooms_messages_sync_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_content_curriculum_imports_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurriculumImport"][];
+                };
+            };
+        };
+    };
+    api_v1_api_content_curriculum_imports_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": components["schemas"]["CurriculumImport"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurriculumImport"];
+                };
+            };
+        };
+    };
+    api_v1_api_content_curriculum_imports_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this curriculum import. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurriculumImport"];
+                };
+            };
+        };
+    };
+    api_v1_api_content_curriculum_imports_publish_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this curriculum import. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": components["schemas"]["CurriculumImport"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurriculumImport"];
+                };
+            };
+        };
+    };
     api_v1_api_content_drafts_restore_create: {
         parameters: {
             query?: never;
@@ -48880,6 +53457,24 @@ export interface operations {
             };
         };
     };
+    api_v1_api_content_lessons_search_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     api_v1_api_content_modules_list: {
         parameters: {
             query?: never;
@@ -49241,6 +53836,34 @@ export interface operations {
             };
         };
     };
+    api_v1_api_content_published_lessons_rollback_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this lesson. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Lesson"];
+                "application/x-www-form-urlencoded": components["schemas"]["Lesson"];
+                "multipart/form-data": components["schemas"]["Lesson"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lesson"];
+                };
+            };
+        };
+    };
     api_v1_api_content_published_lessons_versions_retrieve: {
         parameters: {
             query?: never;
@@ -49252,6 +53875,121 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lesson"];
+                };
+            };
+        };
+    };
+    api_v1_api_content_published_lessons_versions_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this lesson. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Lesson"];
+                "application/x-www-form-urlencoded": components["schemas"]["Lesson"];
+                "multipart/form-data": components["schemas"]["Lesson"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lesson"];
+                };
+            };
+        };
+    };
+    api_v1_api_content_published_lessons_versions_archive_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this lesson. */
+                id: number;
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Lesson"];
+                "application/x-www-form-urlencoded": components["schemas"]["Lesson"];
+                "multipart/form-data": components["schemas"]["Lesson"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lesson"];
+                };
+            };
+        };
+    };
+    api_v1_api_content_published_lessons_versions_publish_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this lesson. */
+                id: number;
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Lesson"];
+                "application/x-www-form-urlencoded": components["schemas"]["Lesson"];
+                "multipart/form-data": components["schemas"]["Lesson"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lesson"];
+                };
+            };
+        };
+    };
+    api_v1_api_content_published_lessons_versions_submit_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this lesson. */
+                id: number;
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Lesson"];
+                "application/x-www-form-urlencoded": components["schemas"]["Lesson"];
+                "multipart/form-data": components["schemas"]["Lesson"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -50418,6 +55156,120 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Experiment"];
                 };
+            };
+        };
+    };
+    api_v1_api_exports_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_exports_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_exports_retrieve_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_exports_cancel_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_exports_download_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_exports_documentation_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -54445,30 +59297,6 @@ export interface operations {
             };
         };
     };
-    api_v1_api_leaderboard_list: {
-        parameters: {
-            query?: {
-                /** @description A page number within the paginated result set. */
-                page?: number;
-                /** @description Number of results to return per page. */
-                page_size?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedLeaderboardList"];
-                };
-            };
-        };
-    };
     api_v1_api_learning_analytics_daily_metrics_list: {
         parameters: {
             query?: never;
@@ -56638,6 +61466,62 @@ export interface operations {
             };
         };
     };
+    api_v1_api_monitoring_celery_task_runs_cancel_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this Task Run. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskRun"];
+                "application/x-www-form-urlencoded": components["schemas"]["TaskRun"];
+                "multipart/form-data": components["schemas"]["TaskRun"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskRun"];
+                };
+            };
+        };
+    };
+    api_v1_api_monitoring_celery_task_runs_retry_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this Task Run. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskRun"];
+                "application/x-www-form-urlencoded": components["schemas"]["TaskRun"];
+                "multipart/form-data": components["schemas"]["TaskRun"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskRun"];
+                };
+            };
+        };
+    };
     api_v1_api_monitoring_celery_task_stats_retrieve: {
         parameters: {
             query?: never;
@@ -57977,6 +62861,153 @@ export interface operations {
             };
         };
     };
+    api_v1_api_organizations_invitations_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationInvitation"][];
+                };
+            };
+        };
+    };
+    api_v1_api_organizations_invitations_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationInvitationCreate"];
+                "application/x-www-form-urlencoded": components["schemas"]["OrganizationInvitationCreate"];
+                "multipart/form-data": components["schemas"]["OrganizationInvitationCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationInvitationCreate"];
+                };
+            };
+        };
+    };
+    api_v1_api_organizations_invitations_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                organization_pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationInvitation"];
+                };
+            };
+        };
+    };
+    api_v1_api_organizations_invitations_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                organization_pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_organizations_invitations_cancel_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                organization_pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationInvitation"];
+                "application/x-www-form-urlencoded": components["schemas"]["OrganizationInvitation"];
+                "multipart/form-data": components["schemas"]["OrganizationInvitation"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationInvitation"];
+                };
+            };
+        };
+    };
+    api_v1_api_organizations_invitations_resend_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                organization_pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationInvitation"];
+                "application/x-www-form-urlencoded": components["schemas"]["OrganizationInvitation"];
+                "multipart/form-data": components["schemas"]["OrganizationInvitation"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationInvitation"];
+                };
+            };
+        };
+    };
     api_v1_api_organizations_members_list: {
         parameters: {
             query?: never;
@@ -58124,6 +63155,126 @@ export interface operations {
             };
         };
     };
+    api_v1_api_organizations_sso_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_organizations_sso_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_organizations_sso_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_organizations_sso_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_organizations_sso_link_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_organizations_sso_link_confirm_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     api_v1_api_organizations_retrieve: {
         parameters: {
             query?: never;
@@ -58216,6 +63367,60 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Organization"];
                 };
+            };
+        };
+    };
+    api_v1_api_organizations_invitations_accept_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_organizations_invitations_decline_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_organizations_invitations_verify_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -59243,6 +64448,151 @@ export interface operations {
             };
         };
     };
+    api_v1_api_progress_activity_retrieve: {
+        parameters: {
+            query?: {
+                /** @description `next_cursor` from the previous page. */
+                cursor?: string;
+                /** @description Page size, 1 to 100 (default 20). */
+                limit?: number;
+                /** @description Only these activity types: lesson_completed, quiz_attempt, certificate_issued, badge_earned. Repeat the parameter or separate values with commas. Omit for every type. */
+                type?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of the user's activity. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_progress_adaptive_difficulty_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdaptiveDifficultySettings"];
+                };
+            };
+        };
+    };
+    api_v1_api_progress_adaptive_difficulty_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdaptiveDifficultySettings"];
+                "application/x-www-form-urlencoded": components["schemas"]["AdaptiveDifficultySettings"];
+                "multipart/form-data": components["schemas"]["AdaptiveDifficultySettings"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdaptiveDifficultySettings"];
+                };
+            };
+        };
+    };
+    api_v1_api_progress_admin_progress_dlq_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_progress_admin_progress_dlq_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_progress_admin_progress_dlq_retrieve_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_progress_admin_progress_dlq_create_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     api_v1_api_progress_badges_list: {
         parameters: {
             query?: {
@@ -59264,6 +64614,66 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PaginatedBadgeList"];
                 };
+            };
+        };
+    };
+    api_v1_api_progress_badges_export_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                badge_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_progress_badges_preview_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                badge_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_progress_badges_verify_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                badge_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -59738,42 +65148,6 @@ export interface operations {
             };
         };
     };
-    api_v1_api_progress_leaderboard_retrieve: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No response body */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    api_v1_api_progress_leaderboard_github_retrieve: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No response body */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     api_v1_api_progress_me_list: {
         parameters: {
             query?: never;
@@ -60166,6 +65540,24 @@ export interface operations {
             };
         };
     };
+    api_v1_api_progress_xp_breakdown_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     api_v1_api_project_health_analyze_create: {
         parameters: {
             query?: never;
@@ -60230,50 +65622,6 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description No response body */
-    api_v1_api_progress_adaptive_difficulty_retrieve: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdaptiveDifficultySettings"];
-                };
-            };
-        };
-    };
-    api_v1_api_progress_adaptive_difficulty_update: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AdaptiveDifficultySettings"];
-                "application/x-www-form-urlencoded": components["schemas"]["AdaptiveDifficultySettings"];
-                "multipart/form-data": components["schemas"]["AdaptiveDifficultySettings"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdaptiveDifficultySettings"];
-                };
-            };
-        };
-    };
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -61727,6 +67075,42 @@ export interface operations {
             };
         };
     };
+    api_v1_api_sandbox_quotas_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_sandbox_quotas_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     api_v1_api_sandbox_rebase_simulator_retrieve: {
         parameters: {
             query?: never;
@@ -62544,6 +67928,24 @@ export interface operations {
             };
         };
     };
+    api_v1_api_search_lessons_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     api_v1_api_search_track_create: {
         parameters: {
             query?: never;
@@ -62709,6 +68111,42 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AutoFixPR"];
                 };
+            };
+        };
+    };
+    api_v1_api_security_csp_report_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_security_csp_reports_summary_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -64256,27 +69694,6 @@ export interface operations {
             };
         };
     };
-    api_v1_api_study_groups_challenges_leaderboard_retrieve: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                challenge_id: number;
-                group_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No response body */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     api_v1_api_study_groups_goals_list: {
         parameters: {
             query?: never;
@@ -64346,26 +69763,6 @@ export interface operations {
         };
     };
     api_v1_api_study_groups_join_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                group_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No response body */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    api_v1_api_study_groups_leaderboard_retrieve: {
         parameters: {
             query?: never;
             header?: never;
@@ -64770,6 +70167,46 @@ export interface operations {
             };
         };
     };
+    api_v1_api_uploads_download_retrieve_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_uploads_retry_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     api_v1_api_uploads_chunk_create: {
         parameters: {
             query?: never;
@@ -64797,6 +70234,44 @@ export interface operations {
             path: {
                 session_id: string;
             };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_uploads_download_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_uploads_presigned_url_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -65136,6 +70611,33 @@ export interface operations {
             };
         };
     };
+    api_v1_api_webhooks_endpoints_reset_circuit_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookEndpoint"];
+                "application/x-www-form-urlencoded": components["schemas"]["WebhookEndpoint"];
+                "multipart/form-data": components["schemas"]["WebhookEndpoint"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookEndpoint"];
+                };
+            };
+        };
+    };
     api_v1_api_webhooks_endpoints_rotate_create: {
         parameters: {
             query?: never;
@@ -65277,6 +70779,252 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    api_v1_feature_flags_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureFlag"][];
+                };
+            };
+        };
+    };
+    api_v1_feature_flags_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeatureFlag"];
+                "application/x-www-form-urlencoded": components["schemas"]["FeatureFlag"];
+                "multipart/form-data": components["schemas"]["FeatureFlag"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureFlag"];
+                };
+            };
+        };
+    };
+    api_v1_feature_flags_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this Feature Flag. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureFlag"];
+                };
+            };
+        };
+    };
+    api_v1_feature_flags_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this Feature Flag. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeatureFlag"];
+                "application/x-www-form-urlencoded": components["schemas"]["FeatureFlag"];
+                "multipart/form-data": components["schemas"]["FeatureFlag"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureFlag"];
+                };
+            };
+        };
+    };
+    api_v1_feature_flags_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this Feature Flag. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_feature_flags_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this Feature Flag. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedFeatureFlag"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedFeatureFlag"];
+                "multipart/form-data": components["schemas"]["PatchedFeatureFlag"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureFlag"];
+                };
+            };
+        };
+    };
+    api_v1_feature_flags_audit_logs_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this Feature Flag. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureFlag"];
+                };
+            };
+        };
+    };
+    api_v1_feature_flags_kill_switch_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this Feature Flag. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeatureFlag"];
+                "application/x-www-form-urlencoded": components["schemas"]["FeatureFlag"];
+                "multipart/form-data": components["schemas"]["FeatureFlag"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureFlag"];
+                };
+            };
+        };
+    };
+    api_v1_feature_flags_rollback_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this Feature Flag. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeatureFlag"];
+                "application/x-www-form-urlencoded": components["schemas"]["FeatureFlag"];
+                "multipart/form-data": components["schemas"]["FeatureFlag"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureFlag"];
+                };
+            };
+        };
+    };
+    api_v1_feature_flags_dry_run_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeatureFlag"];
+                "application/x-www-form-urlencoded": components["schemas"]["FeatureFlag"];
+                "multipart/form-data": components["schemas"]["FeatureFlag"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureFlag"];
+                };
             };
         };
     };
@@ -65889,6 +71637,33 @@ export interface operations {
                 "application/json": components["schemas"]["PatchedWebhookEndpoint"];
                 "application/x-www-form-urlencoded": components["schemas"]["PatchedWebhookEndpoint"];
                 "multipart/form-data": components["schemas"]["PatchedWebhookEndpoint"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookEndpoint"];
+                };
+            };
+        };
+    };
+    api_webhooks_endpoints_reset_circuit_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookEndpoint"];
+                "application/x-www-form-urlencoded": components["schemas"]["WebhookEndpoint"];
+                "multipart/form-data": components["schemas"]["WebhookEndpoint"];
             };
         };
         responses: {

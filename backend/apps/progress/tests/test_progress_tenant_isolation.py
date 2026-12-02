@@ -1,9 +1,9 @@
 """
 Cross-tenant regression tests for progress endpoints (issue #3144).
 
-A signed-in member of Org A must not be able to read progress, help
-requests, bookmarks, submissions or private leaderboard data belonging to
-a member of Org B. Uses the shared tenant fixtures from ``backend/conftest.py``.
+A signed-in member of Org A must not be able to read progress, help requests,
+bookmarks, or submissions belonging to a member of Org B. Uses the shared
+tenant fixtures from ``backend/conftest.py``.
 """
 
 from types import SimpleNamespace
@@ -182,5 +182,3 @@ class TestProgressObjectEndpointsRejectOtherTenant:
         )
         assert response.status_code in (403, 404)
         assert not PeerReview.objects.filter(submission=submission).exists()
-
-

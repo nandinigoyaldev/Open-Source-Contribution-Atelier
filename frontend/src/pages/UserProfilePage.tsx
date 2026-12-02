@@ -5,7 +5,6 @@ import { StreakFlameBadge } from "../components/ui/StreakFlameBadge";
 import { ShareProfileModal } from "../components/ui/ShareProfileModal";
 import { ProfileSettingsForm } from "../features/auth/ProfileSettingsForm";
 import { TwoFactorSetupSection } from "../features/auth/TwoFactorSetupSection";
-import { NotificationPrefsToggle } from "../components/ui/NotificationPrefsToggle";
 import { useAuth } from "../features/auth/AuthContext";
 import {
   Github,
@@ -17,18 +16,11 @@ import {
   MapPin,
   Copy,
   Check,
-  TrendingUp,
   Share2,
   Settings,
-  Sparkles,
   UserCheck,
-  Shield,
-  Layers,
   Activity,
   Flame,
-  ExternalLink,
-  Edit3,
-  Image as ImageIcon,
 } from "lucide-react";
 
 interface UserProfileData {
@@ -105,16 +97,17 @@ export function UserProfilePage() {
   const activeUsername = paramUsername || currentUser?.username || "";
   const isOwner =
     Boolean(currentUser?.username) &&
-    (!paramUsername || paramUsername.toLowerCase() === currentUser?.username.toLowerCase());
+    (!paramUsername ||
+      paramUsername.toLowerCase() === currentUser?.username.toLowerCase());
 
   const [profile, setProfile] = useState<UserProfileData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [shareModalOpen, setShareModalOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<"overview" | "badges" | "activity" | "settings">(
-    "overview",
-  );
+  const [activeTab, setActiveTab] = useState<
+    "overview" | "badges" | "activity" | "settings"
+  >("overview");
 
   const handleCopyLink = (e?: React.MouseEvent) => {
     e?.stopPropagation();
@@ -170,7 +163,9 @@ export function UserProfilePage() {
       <div className="flex min-h-[70vh] items-center justify-center bg-slate-50 dark:bg-[#0a0a0f]">
         <div className="flex flex-col items-center gap-3">
           <div className="h-10 w-10 animate-spin rounded-full border-4 border-indigo-600 border-t-transparent"></div>
-          <p className="text-xs font-bold text-slate-500 dark:text-slate-400">Loading Profile...</p>
+          <p className="text-xs font-bold text-slate-500 dark:text-slate-400">
+            Loading Profile...
+          </p>
         </div>
       </div>
     );
@@ -185,7 +180,8 @@ export function UserProfilePage() {
             Profile Not Found
           </h2>
           <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-6">
-            {error || "The user profile you are looking for does not exist or has been moved."}
+            {error ||
+              "The user profile you are looking for does not exist or has been moved."}
           </p>
           <Link
             to="/"
@@ -302,7 +298,9 @@ export function UserProfilePage() {
                       Joined{" "}
                       {new Date(
                         user.timezone
-                          ? new Date().toLocaleString("en-US", { timeZone: user.timezone })
+                          ? new Date().toLocaleString("en-US", {
+                              timeZone: user.timezone,
+                            })
                           : new Date(),
                       ).toLocaleDateString(undefined, {
                         month: "short",
@@ -341,7 +339,11 @@ export function UserProfilePage() {
                 className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-extrabold rounded-xl border border-slate-200 bg-slate-100 hover:bg-slate-200 text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 transition-all active:scale-95"
                 title="Copy direct profile link"
               >
-                {copied ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
+                {copied ? (
+                  <Check size={14} className="text-emerald-500" />
+                ) : (
+                  <Copy size={14} />
+                )}
                 <span>{copied ? "Copied!" : "Copy Direct Link"}</span>
               </button>
             </div>
@@ -394,7 +396,7 @@ export function UserProfilePage() {
         </div>
 
         {/* 3. KEY METRICS STATS CARDS */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
           {/* STREAK CARD */}
           <div className="rounded-2xl border border-orange-200/80 bg-gradient-to-br from-orange-50/80 to-amber-50/50 p-4 dark:border-orange-900/30 dark:from-orange-950/20 dark:to-amber-950/10">
             <div className="flex items-center gap-3">
@@ -442,29 +444,12 @@ export function UserProfilePage() {
                   {total_score}
                 </div>
                 <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                  XP Points
+                  XP earned
                 </div>
               </div>
             </div>
           </div>
-
-          {/* GLOBAL RANK STANDING CARD */}
-          <div className="rounded-2xl border border-amber-200/80 bg-gradient-to-br from-amber-50/80 to-yellow-50/40 p-4 dark:border-amber-900/30 dark:from-amber-950/20 dark:to-yellow-950/10">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400">
-                <TrendingUp size={20} />
-              </div>
-              <div>
-                <div className="text-xl font-black text-amber-700 dark:text-amber-400 leading-tight">
-                  Top {rankBadge.standing}%
-                </div>
-                <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                  Global Rank Standing
-                </div>
-              </div>
-          </div>
         </div>
-      </div>
 
         {/* 4. NAVIGATION TABS */}
         <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 mb-8 overflow-x-auto">
@@ -572,41 +557,37 @@ export function UserProfilePage() {
                   <div className="py-8 text-center bg-slate-50 dark:bg-[#181824] rounded-2xl border border-dashed border-slate-200 dark:border-slate-800">
                     <span className="text-3xl">🌟</span>
                     <p className="text-xs font-bold text-slate-500 dark:text-slate-400 mt-2">
-                      No badges earned yet. Keep solving challenges to unlock badges!
+                      No badges earned yet. Keep solving challenges to unlock
+                      badges!
                     </p>
                   </div>
                 )}
               </div>
             </div>
 
-            {/* RIGHT WIDGET: GLOBAL RANKING DETAILS */}
+            {/* LEARNING STATS */}
             <div className="space-y-6">
               <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-[#12121c]">
                 <h3 className="text-base font-extrabold uppercase tracking-wide text-slate-900 dark:text-white mb-4">
-                  Statistics & Global Rank
+                  Learning Stats
                 </h3>
                 <div className="space-y-4">
-                  <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-4 dark:border-amber-900/40 dark:bg-amber-950/20 text-center">
-                    <div className="text-xs font-bold text-amber-800 dark:text-amber-400 uppercase tracking-wide">
-                      Global Standing: Top {rankBadge.standing}%
-                    </div>
-                    <p className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mt-1">
-                      Calculated against all active open source contributors
-                    </p>
-                  </div>
-
                   <div className="grid grid-cols-2 gap-3 text-center">
                     <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-[#1a1a26]">
                       <div className="text-lg font-black text-slate-900 dark:text-white">
                         {completed_lessons} Done
                       </div>
-                      <div className="text-[10px] font-bold text-slate-400 uppercase">Modules</div>
+                      <div className="text-[10px] font-bold text-slate-400 uppercase">
+                        Modules
+                      </div>
                     </div>
                     <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-[#1a1a26]">
                       <div className="text-lg font-black text-slate-900 dark:text-white">
                         {total_score} XP
                       </div>
-                      <div className="text-[10px] font-bold text-slate-400 uppercase">Points</div>
+                      <div className="text-[10px] font-bold text-slate-400 uppercase">
+                        XP earned
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -649,7 +630,8 @@ export function UserProfilePage() {
               <div className="py-12 text-center">
                 <span className="text-4xl">🏆</span>
                 <p className="text-sm font-bold text-slate-500 dark:text-slate-400 mt-2">
-                  No badges unlocked yet. Start completing challenges to earn your first badge!
+                  No badges unlocked yet. Start completing challenges to earn
+                  your first badge!
                 </p>
               </div>
             )}
@@ -663,7 +645,8 @@ export function UserProfilePage() {
               Contribution & Learning History
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mb-6">
-              Track your open source progress, streak milestones, and completed learning modules.
+              Track your open source progress, streak milestones, and completed
+              learning modules.
             </p>
 
             <div className="space-y-4">
@@ -676,7 +659,8 @@ export function UserProfilePage() {
                     {profile.streak_days ?? 0} Day Active Contribution Streak
                   </h4>
                   <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                    Highest streak recorded: {profile.longest_streak ?? profile.streak_days ?? 0} days
+                    Highest streak recorded:{" "}
+                    {profile.longest_streak ?? profile.streak_days ?? 0} days
                   </p>
                 </div>
               </div>
@@ -691,11 +675,15 @@ export function UserProfilePage() {
               <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-100 dark:border-slate-800">
                 <div>
                   <h2 className="text-xl font-black uppercase text-slate-900 dark:text-white flex items-center gap-2">
-                    <Settings size={20} className="text-indigo-600 dark:text-indigo-400" />
+                    <Settings
+                      size={20}
+                      className="text-indigo-600 dark:text-indigo-400"
+                    />
                     Account & Profile Settings
                   </h2>
                   <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-1">
-                    Update your public profile, cover banner, bio, and security preferences
+                    Update your public profile, cover banner, bio, and security
+                    preferences
                   </p>
                 </div>
               </div>

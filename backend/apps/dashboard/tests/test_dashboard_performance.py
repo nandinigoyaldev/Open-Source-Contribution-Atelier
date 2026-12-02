@@ -9,6 +9,7 @@ docs/backend/API_PERFORMANCE_BUDGET.md for intentional budget updates.
 """
 
 from datetime import timedelta
+
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
@@ -135,9 +136,9 @@ def assert_dashboard_query_budget(
             f"Captured queries:\n{queries_summary}"
         )
 
-    assert response.status_code == expected_status, (
-        f"Expected HTTP {expected_status} for '{endpoint}', got {response.status_code}: {response.content}"
-    )
+    assert (
+        response.status_code == expected_status
+    ), f"Expected HTTP {expected_status} for '{endpoint}', got {response.status_code}: {response.content}"
     return response, query_count
 
 
@@ -267,7 +268,9 @@ def multi_org_dashboard_dataset(db):
     """
     # 1. Organizations
     org_alpha = Organization.objects.create(name="Alpha Labs", description="Org Alpha")
-    org_beta = Organization.objects.create(name="Beta Institute", description="Org Beta")
+    org_beta = Organization.objects.create(
+        name="Beta Institute", description="Org Beta"
+    )
 
     # 2. Admin User
     admin_user = User.objects.create_user(
@@ -330,13 +333,25 @@ def multi_org_dashboard_dataset(db):
 
     # 7. Learner A1 Activity (Org Alpha)
     LessonProgress.objects.create(
-        user=learner_a1, lesson=lessons[0], organization=org_alpha, completed=True, score=60
+        user=learner_a1,
+        lesson=lessons[0],
+        organization=org_alpha,
+        completed=True,
+        score=60,
     )
     LessonProgress.objects.create(
-        user=learner_a1, lesson=lessons[1], organization=org_alpha, completed=True, score=40
+        user=learner_a1,
+        lesson=lessons[1],
+        organization=org_alpha,
+        completed=True,
+        score=40,
     )
     LessonProgress.objects.create(
-        user=learner_a1, lesson=lessons[2], organization=org_alpha, completed=False, score=15
+        user=learner_a1,
+        lesson=lessons[2],
+        organization=org_alpha,
+        completed=False,
+        score=15,
     )
     UserBadge.objects.create(user=learner_a1, badge=badge_starter)
     UserBadge.objects.create(user=learner_a1, badge=badge_streak)
@@ -387,7 +402,11 @@ def multi_org_dashboard_dataset(db):
 
     # 8. Learner A2 Activity (Org Alpha)
     LessonProgress.objects.create(
-        user=learner_a2, lesson=lessons[0], organization=org_alpha, completed=True, score=50
+        user=learner_a2,
+        lesson=lessons[0],
+        organization=org_alpha,
+        completed=True,
+        score=50,
     )
     streak_a2, _ = StreakProfile.objects.get_or_create(user=learner_a2)
     streak_a2.current_streak = 2
@@ -406,13 +425,25 @@ def multi_org_dashboard_dataset(db):
 
     # 9. Learner B1 Activity (Org Beta)
     LessonProgress.objects.create(
-        user=learner_b1, lesson=lessons[0], organization=org_beta, completed=True, score=70
+        user=learner_b1,
+        lesson=lessons[0],
+        organization=org_beta,
+        completed=True,
+        score=70,
     )
     LessonProgress.objects.create(
-        user=learner_b1, lesson=lessons[3], organization=org_beta, completed=True, score=50
+        user=learner_b1,
+        lesson=lessons[3],
+        organization=org_beta,
+        completed=True,
+        score=50,
     )
     LessonProgress.objects.create(
-        user=learner_b1, lesson=lessons[4], organization=org_beta, completed=False, score=25
+        user=learner_b1,
+        lesson=lessons[4],
+        organization=org_beta,
+        completed=False,
+        score=25,
     )
     UserBadge.objects.create(user=learner_b1, badge=badge_starter)
     UserBadge.objects.create(user=learner_b1, badge=badge_solver)
@@ -454,7 +485,11 @@ def multi_org_dashboard_dataset(db):
 
     # 10. Learner B2 Activity (Org Beta)
     LessonProgress.objects.create(
-        user=learner_b2, lesson=lessons[1], organization=org_beta, completed=False, score=10
+        user=learner_b2,
+        lesson=lessons[1],
+        organization=org_beta,
+        completed=False,
+        score=10,
     )
     streak_b2, _ = StreakProfile.objects.get_or_create(user=learner_b2)
     streak_b2.current_streak = 0
@@ -575,7 +610,9 @@ def test_contributor_dashboard_personal_stats_query_budget(
     learner = multi_org_dashboard_dataset["learner_a1"]
     api_client.force_authenticate(user=learner)
 
-    budget = DASHBOARD_QUERY_BUDGETS["contributor_dashboard_personal_stats"]["max_queries"]
+    budget = DASHBOARD_QUERY_BUDGETS["contributor_dashboard_personal_stats"][
+        "max_queries"
+    ]
     endpoint_with_params = f"{ENDPOINT}?fields=personal_stats"
     response, count = assert_dashboard_query_budget(
         api_client,
@@ -678,7 +715,9 @@ def test_dashboard_query_count_scales_o1_with_learners_and_organizations(
     )
 
     # 2. Scale up database volume: add 3rd organization, 6 new learners, lessons, issues, PRs
-    org_gamma = Organization.objects.create(name="Gamma Academy", description="Org Gamma")
+    org_gamma = Organization.objects.create(
+        name="Gamma Academy", description="Org Gamma"
+    )
     for i in range(6):
         new_learner = _create_learner_with_profile(f"learner_gamma_{i}", org_gamma)
         LessonProgress.objects.create(
@@ -729,8 +768,7 @@ def test_query_budget_failure_identifies_endpoint_and_query_count(api_client):
         budget = 1
         if query_count > budget:
             queries_summary = "\n".join(
-                f"  [{i + 1}] ({q['time']}s): {q['sql']}"
-                for i, q in enumerate(queries)
+                f"  [{i + 1}] ({q['time']}s): {q['sql']}" for i, q in enumerate(queries)
             )
             raise AssertionError(
                 f"Query budget exceeded for endpoint '{test_endpoint}'!\n"

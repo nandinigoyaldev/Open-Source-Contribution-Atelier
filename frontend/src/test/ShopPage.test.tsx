@@ -48,7 +48,7 @@ describe("ShopPage Tooltips & Requirements", () => {
     expect(screen.getByText(/Store Catalog/i)).toBeInTheDocument();
   });
 
-  it("does not offer contributor-ranking badges", async () => {
+  it("does not list removed badge rewards", async () => {
     renderWithQueryClient(<ShopPage />);
 
     await screen.findByText("Title: Master Architect 🛠️");

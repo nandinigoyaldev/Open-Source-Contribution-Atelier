@@ -11,37 +11,43 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         self.stdout.write("Seeding ADR Scenarios...")
 
-        scenario, created = ADRScenario.objects.get_or_create(
+        scenario, _ = ADRScenario.objects.update_or_create(
             title="Choosing a Caching Layer",
             defaults={
-                "context": "Our monolithic application is experiencing slow response times on the homepage because we compute a complex leaderboard on every request. The leaderboard only needs to be updated every 5 minutes. We need to introduce a caching layer.",
-                "constraints": "The solution must be horizontally scalable, support complex data structures (like sorted sets for leaderboards), and have minimal latency.",
+                "context": "The homepage repeatedly loads the same public activity summary, which changes infrequently. Choose a caching approach that reduces database work without serving stale data for too long.",
+                "constraints": "The solution must support horizontal scaling, expiration and invalidation, and low-latency reads.",
             },
         )
 
-        if not created:
-            self.stdout.write("Scenario already exists, skipping...")
-        else:
-            ADROption.objects.create(
-                scenario=scenario,
-                title="Use Memcached",
-                pros="Extremely fast, simple key-value store, multi-threaded.",
-                cons="Does not support complex data structures like sorted sets out-of-the-box. Eviction policies are simpler.",
-                is_optimal=False,
-            )
-            ADROption.objects.create(
-                scenario=scenario,
-                title="Use Redis",
-                pros="Supports complex data structures (sorted sets are perfect for leaderboards), persistent, supports replication and clustering.",
-                cons="Single-threaded (though generally not an issue for this workload), higher memory overhead than Memcached.",
-                is_optimal=True,
-            )
-            ADROption.objects.create(
-                scenario=scenario,
-                title="Use Database Caching (PostgreSQL Materialized Views)",
-                pros="No new infrastructure needed. Data remains in the SQL ecosystem.",
-                cons="Materialized views take time to refresh, and querying them still adds load to the primary database. Not as fast as in-memory stores.",
-                is_optimal=False,
-            )
+        options = (
+            {
+                "title": "Use Memcached",
+                "pros": "Fast, simple key-value storage with a multi-threaded server.",
+                "cons": "Values are ephemeral, and the feature set is intentionally limited.",
+                "is_optimal": False,
+            },
+            {
+                "title": "Use Redis",
+                "pros": "Supports key expiration, atomic operations, persistence, replication, and clustering.",
+                "cons": "Requires memory capacity planning and additional infrastructure.",
+                "is_optimal": True,
+            },
+            {
+                "title": "Use Database Caching (PostgreSQL Materialized Views)",
+                "pros": "No new infrastructure is needed, and data remains in the SQL ecosystem.",
+                "cons": "Views need refreshing, and querying them still adds load to the primary database.",
+                "is_optimal": False,
+            },
+        )
+        for option_data in options:
+            title = option_data["title"]
+            defaults = {
+                key: value for key, value in option_data.items() if key != "title"
+            }
+            existing = ADROption.objects.filter(scenario=scenario, title=title)
+            if existing.exists():
+                existing.update(**defaults)
+            else:
+                ADROption.objects.create(scenario=scenario, **option_data)
 
         self.stdout.write(self.style.SUCCESS("Successfully seeded ADR Scenarios."))

@@ -171,9 +171,10 @@ export const GENERATED_COMMITS: CommitItem[] = [
     id: 16,
     hash: "a1b2c16",
     author: "suman20041",
-    message: "add leaderboard streak stats",
+    message: "add learning activity summary",
     timestamp: "12 hours ago",
-    codeSnippet: "export function Leaderboard() { return <div>Rank</div>; }",
+    codeSnippet:
+      "export function LearningActivitySummary() { return <section />; }",
     testPasses: false,
   },
   {
