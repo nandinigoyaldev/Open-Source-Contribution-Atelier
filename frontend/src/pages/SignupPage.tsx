@@ -16,6 +16,7 @@ import {
   hasGoogleCredential,
 } from "../lib/googleOAuth";
 import { PasswordInput } from "../components/PasswordInput";
+import { Button } from "../components/ui/Button";
 import { toast } from "react-hot-toast";
 
 const githubAuthUrl =
@@ -164,13 +165,12 @@ export function SignupPage() {
 
         {/* ── OAUTH BUTTONS ── */}
 
-        <button
-          type="button"
+        <Button
+          variant="provider"
           onClick={handleGoogleLogin}
           disabled={isGoogleLoading}
           aria-label="Sign up with Google"
           title="Sign up with Google"
-          className="w-full bg-white border-4 border-black rounded-2xl py-3 px-4 flex items-center justify-center gap-3 font-bold hover:bg-surface-low transition-colors shadow-card-sm active:translate-y-1 active:shadow-none"
         >
           <svg className="w-6 h-6" viewBox="0 0 24 24" aria-hidden="true">
             <path
@@ -191,7 +191,7 @@ export function SignupPage() {
             />
           </svg>
           {isGoogleLoading ? "Signing in with Google…" : "Sign up with Google"}
-        </button>
+        </Button>
 
         <button
           type="button"
@@ -269,18 +269,9 @@ export function SignupPage() {
           <PasswordStrengthMeter password={password} />
         </div>
 
-        <button
-          type="submit"
-          disabled={!isFormValid}
-          className={`w-full rounded-2xl border-4 border-black px-5 py-3 font-black text-black text-lg shadow-card transition-colors mt-2 uppercase
-    ${
-      isFormValid
-        ? "bg-accent hover:bg-tertiary cursor-pointer"
-        : "bg-gray-300 text-gray-500 cursor-not-allowed opacity-70"
-    }`}
-        >
+        <Button type="submit" disabled={!isFormValid} className="mt-2">
           Sign Me Up!
-        </button>
+        </Button>
 
         <p className="text-center text-sm font-bold text-black mt-4">
           Already stuck with us?{" "}

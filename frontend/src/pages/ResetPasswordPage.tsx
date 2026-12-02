@@ -3,6 +3,8 @@ import { Link, useSearchParams } from "react-router-dom";
 import { CheckCircle2, Clock, Loader2, XCircle } from "lucide-react";
 import { AuthPageShell } from "../features/auth/AuthPageShell";
 import { PasswordInput } from "../components/PasswordInput";
+import { Button } from "../components/ui/Button";
+import { buttonClasses } from "../components/ui/buttonClasses";
 import PasswordStrengthMeter from "../components/PasswordStrengthMeter";
 import { fetchApi } from "../lib/api";
 import { ApiError } from "../lib/apiErrors";
@@ -13,10 +15,6 @@ const inputClass =
   "w-full rounded-2xl border-4 border-black bg-white px-5 py-3 text-black font-bold outline-none placeholder:text-muted/60 focus:bg-accent shadow-card-sm transition-all focus:-translate-y-1 focus:shadow-card";
 const passwordInputClass =
   "w-full rounded-2xl border-4 border-black bg-white pl-5 pr-12 py-3 text-black font-bold outline-none placeholder:text-muted/60 focus:bg-tertiary shadow-card-sm transition-all focus:-translate-y-1 focus:shadow-card";
-const submitClass =
-  "w-full rounded-2xl border-4 border-black bg-accent px-5 py-3 font-black text-black shadow-card-sm transition-all hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:translate-y-0 cursor-pointer uppercase";
-const linkButton =
-  "inline-block w-full rounded-2xl border-4 border-black bg-primary px-5 py-3 font-black text-black shadow-card-sm hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none transition-all text-center uppercase";
 const textLink =
   "inline-block text-sm font-black text-black dark:text-white underline underline-offset-4";
 const fieldErrorClass = "mt-1 ml-2 text-sm font-bold text-red-700";
@@ -82,13 +80,9 @@ function RequestResetForm() {
             {sentMessage}
           </p>
         </div>
-        <button
-          type="button"
-          className={`${submitClass} bg-white`}
-          onClick={() => setSentMessage("")}
-        >
+        <Button variant="secondary" onClick={() => setSentMessage("")}>
           Use a different email
-        </button>
+        </Button>
         <Link to="/login" className={textLink}>
           Back to login
         </Link>
@@ -130,9 +124,9 @@ function RequestResetForm() {
         {error}
       </p>
 
-      <button type="submit" disabled={sending} className={submitClass}>
+      <Button type="submit" disabled={sending}>
         {sending ? "Sending..." : "Send reset link"}
-      </button>
+      </Button>
 
       <div className="text-center">
         <Link to="/login" className={textLink}>
@@ -230,7 +224,7 @@ function ChoosePasswordForm({ token }: { token: string }) {
             Your password has been reset. You can log in with it now.
           </p>
         </div>
-        <Link to="/login" replace className={linkButton}>
+        <Link to="/login" replace className={buttonClasses("tinted")}>
           Continue to login
         </Link>
       </div>
@@ -274,20 +268,23 @@ function ChoosePasswordForm({ token }: { token: string }) {
         </div>
 
         {status === "error" && (
-          <button
-            type="button"
+          <Button
+            variant="tinted"
             onClick={() => {
               setStatus("checking");
               setAttempt((n) => n + 1);
             }}
-            className={`${linkButton} cursor-pointer`}
           >
             Try again
-          </button>
+          </Button>
         )}
 
         {(status === "expired" || status === "invalid") && (
-          <Link to="/reset-password" replace className={linkButton}>
+          <Link
+            to="/reset-password"
+            replace
+            className={buttonClasses("tinted")}
+          >
             Request a new link
           </Link>
         )}
@@ -366,9 +363,9 @@ function ChoosePasswordForm({ token }: { token: string }) {
         {error}
       </p>
 
-      <button type="submit" disabled={saving} className={submitClass}>
+      <Button type="submit" disabled={saving}>
         {saving ? "Saving..." : "Set new password"}
-      </button>
+      </Button>
     </form>
   );
 }
