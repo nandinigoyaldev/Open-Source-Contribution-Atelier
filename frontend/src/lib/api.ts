@@ -952,6 +952,7 @@ export function getMediaUrl(url: string | null | undefined): string | null {
 // ---------------------- BOUNTIES API ----------------------
 
 export interface Bounty {
+  difficulty?: string;
   id: number;
   title: string;
   description: string;
