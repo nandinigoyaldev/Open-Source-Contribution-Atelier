@@ -87,6 +87,7 @@ export function GitTerminal({
   const [shareCopied, setShareCopied] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -291,15 +292,40 @@ export function GitTerminal({
     inputRef.current?.focus();
   };
 
-  // Focus Cancel when the confirmation opens; Escape cancels
+  // Reset confirmation: focus Cancel on open, Escape cancels, Tab stays inside
+  // the dialog, and focus returns to the terminal input on close.
   useEffect(() => {
     if (!confirmOpen) return;
     cancelRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setConfirmOpen(false);
+      if (e.key === "Escape") {
+        setConfirmOpen(false);
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const buttons =
+        dialogRef.current?.querySelectorAll<HTMLElement>("button");
+      if (!buttons || buttons.length === 0) return;
+      const first = buttons[0];
+      const last = buttons[buttons.length - 1];
+      const active = document.activeElement;
+      if (!dialogRef.current?.contains(active)) {
+        e.preventDefault();
+        first.focus();
+      } else if (e.shiftKey && active === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
+      }
     };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      // Return focus to the terminal input when the dialog closes
+      inputRef.current?.focus();
+    };
   }, [confirmOpen]);
 
   return (
@@ -309,6 +335,7 @@ export function GitTerminal({
         tabIndex={0}
         role="application"
         aria-label={title}
+        inert={confirmOpen}
         className="flex flex-col bg-[#0f0f1d] rounded-lg shadow-card-lg border-2 border-black outline-none"
         onFocus={() => {
           if (!shellState.editorState) inputRef.current?.focus();
@@ -579,6 +606,7 @@ export function GitTerminal({
         >
           <div
             role="alertdialog"
+            ref={dialogRef}
             aria-modal="true"
             aria-labelledby="reset-confirm-title"
             aria-describedby="reset-confirm-desc"

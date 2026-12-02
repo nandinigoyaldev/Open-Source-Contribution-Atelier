@@ -1,4 +1,4 @@
-import {
+﻿import {
   cleanup,
   fireEvent,
   render,
@@ -88,5 +88,30 @@ describe("GitTerminal reset confirmation", () => {
 
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(input.value).toBe("");
+  });
+
+  it("returns focus to the terminal input when cancelled", () => {
+    renderTerminal();
+    const input = typeIntoTerminal("git status");
+
+    openResetModal();
+    fireEvent.click(screen.getByRole("button", { name: /^cancel$/i }));
+
+    expect(input).toHaveFocus();
+  });
+
+  it("keeps Tab focus inside the dialog", () => {
+    renderTerminal();
+    const dialog = openResetModal();
+    const cancel = within(dialog).getByRole("button", { name: /^cancel$/i });
+    const confirm = within(dialog).getByRole("button", {
+      name: /reset exercise/i,
+    });
+
+    fireEvent.keyDown(cancel, { key: "Tab", shiftKey: true });
+    expect(confirm).toHaveFocus();
+
+    fireEvent.keyDown(confirm, { key: "Tab" });
+    expect(cancel).toHaveFocus();
   });
 });
