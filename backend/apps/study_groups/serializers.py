@@ -144,7 +144,7 @@ class GroupResourceSerializer(serializers.ModelSerializer):
             "shared_by_username",
             "created_at",
         ]
-        read_only_fields = ["id", "upvotes", "created_at"]
+        read_only_fields = ["id", "shared_by", "upvotes", "created_at"]
 
 
 class GroupActivitySerializer(serializers.ModelSerializer):
@@ -221,6 +221,7 @@ class GroupChallengeSerializer(serializers.ModelSerializer):
             "participant_count",
             "created_at",
         ]
+        read_only_fields = ["id", "created_by", "created_at"]
 
     def get_participant_count(self, obj):
         return obj.participants.count()
@@ -293,7 +294,7 @@ class GroupMessageSerializer(serializers.ModelSerializer):
             "reply_count",
             "created_at",
         ]
-        read_only_fields = ["id", "upvotes", "created_at"]
+        read_only_fields = ["id", "user", "upvotes", "created_at"]
 
     def get_reply_count(self, obj):
         if obj.parent is not None:

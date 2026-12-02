@@ -230,7 +230,7 @@ class GroupResourceListCreateView(generics.ListCreateAPIView):
             shared_by=self.request.user,
         )
         record_group_activity(
-            group_id=self.kwargs["group_id"],
+            group=serializer.instance.group,
             user=self.request.user,
             activity_type="resource",
             title=f"Shared: {serializer.instance.title}",
@@ -452,6 +452,9 @@ class GroupGoalListCreateView(generics.ListCreateAPIView):
         return GroupGoal.objects.filter(
             group_id=self.kwargs["group_id"],
         )
+
+    def perform_create(self, serializer):
+        serializer.save(group_id=self.kwargs["group_id"])
 
 
 # ---------------------------------------------------------------------------

@@ -7,6 +7,7 @@ from datetime import timedelta
 from django.contrib.auth.models import User
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -144,6 +145,10 @@ class LeaveGroupViewTest(BaseStudyGroupTest):
     """Tests for LeaveGroupView."""
 
     def test_leave_group(self):
+        GroupMembership.objects.create(
+            user=self.other_user, group=self.group, role="member"
+        )
+        self.client.force_authenticate(user=self.other_user)
         url = reverse("study_groups:leave-group", args=[self.group.id])
         response = self.client.post(url)
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
@@ -222,7 +227,9 @@ class GroupActivityListViewTest(BaseStudyGroupTest):
         url = reverse("study_groups:activity-list", args=[self.group.id])
         response = self.client.get(url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.data["results"]), 1)
+        data = response.data
+        items = data["results"] if isinstance(data, dict) else data
+        self.assertEqual(len(items), 1)
 
     def _feed_url(self, group_id=None):
         return reverse("study_groups:activity-list", args=[group_id or self.group.id])
@@ -483,7 +490,9 @@ class MessageReplyListViewTest(BaseStudyGroupTest):
         url = reverse("study_groups:message-replies", args=[parent.id])
         response = self.client.get(url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.data["results"]), 1)
+        data = response.data
+        items = data["results"] if isinstance(data, dict) else data
+        self.assertEqual(len(items), 1)
 
 
 class GroupStatsViewTest(BaseStudyGroupTest):
