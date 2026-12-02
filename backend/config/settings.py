@@ -427,7 +427,6 @@ MIDDLEWARE = [
     "apps.core.middleware.db_pool_monitor.DatabasePoolMonitorMiddleware",
     "apps.core.middleware.request_id.RequestIdMiddleware",
     "config.middleware.DatabaseConnectionGuardMiddleware",
-    "config.logging_middleware.RequestResponseLoggingMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "config.security_middleware.ContentSecurityPolicyMiddleware",
@@ -440,6 +439,8 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "apps.organizations.middleware.TenantSchemaMiddleware",
     "apps.core.middleware.tenant.TenantContextMiddleware",  # tenant scoping (issue #1940)
+    "apps.core.middleware.request_logging_context.RequestLoggingContextMiddleware",
+    "config.logging_middleware.RequestResponseLoggingMiddleware",
     "apps.audit.middleware.AuditContextMiddleware",
     "apps.audit.middleware.AuditContextMiddleware",
     "config.raw_middleware.ReadAfterWriteMiddleware",
@@ -1125,9 +1126,10 @@ _audit_handlers: list = ["console_audit"] + (
     ["file_audit"] if _audit_file_enabled else []
 )
 
-_log_format_is_json = os.getenv("LOG_FORMAT", "").lower() == "json" or os.getenv(
-    "STRUCTURED_LOGGING", ""
-).lower() in ("true", "1", "yes")
+_log_format_is_json = (not DEBUG and not TESTING) or (
+    os.getenv("LOG_FORMAT", "").lower() == "json"
+    or os.getenv("STRUCTURED_LOGGING", "").lower() in ("true", "1", "yes")
+)
 
 _logging_handlers = {
     # General-purpose console handler: human-readable or structured JSON if LOG_FORMAT=json.
