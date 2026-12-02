@@ -42,7 +42,7 @@ The failing severities are the `FAIL_SEVERITIES` variable at the top of the
 workflow (`CRITICAL`). Setting it to `HIGH,CRITICAL` makes HIGH findings fail
 too. Change the variable and this table in the same pull request.
 
-HIGH findings do not block a merge but they are not optional: `SECURITY.md`
+HIGH findings do not block a merge but they are not optional: `.github/SECURITY.md`
 gives HIGH a 7 day patch target and CRITICAL 48 hours. A warning that is still
 there a week later should become an issue, or a reviewed exception.
 

@@ -22,16 +22,16 @@ jobs:
             const repo = context.repo.repo;
             const now = new Date();
 
-            // Fetch open issues with assignees
-            const response = await github.rest.issues.listForRepo({
+            // Fetch all open issues with assignees
+            const allIssues = await github.paginate(github.rest.issues.listForRepo, {
               owner,
               repo,
               state: 'open',
               per_page: 100
             });
 
-            const issues = response.data.filter(i => !i.pull_request && i.assignees && i.assignees.length > 0);
-            const { data: openPrs } = await github.rest.pulls.list({
+            const issues = allIssues.filter(i => !i.pull_request && i.assignees && i.assignees.length > 0);
+            const openPrs = await github.paginate(github.rest.pulls.list, {
               owner,
               repo,
               state: 'open',
@@ -48,6 +48,8 @@ jobs:
               }
             }
 
+            const reminderMarker = '<!-- stale-assignment-reminder -->';
+
             for (const issue of issues) {
               const assignees = issue.assignees.map(a => a.login);
               const updatedAt = new Date(issue.updated_at);
@@ -57,7 +59,7 @@ jobs:
                 .map(pr => `#${pr.number} (${pr.draft ? 'draft' : 'ready for review'})`)
                 .join(', ');
 
-              // 1. Unassign if inactive for > 72 hours
+              // 1. Unassign if inactive for > 72 hours without a linked PR
               if (hoursSinceUpdate >= 72 && linkedPrs.length === 0) {
                 for (const user of assignees) {
                   await github.rest.issues.removeAssignees({
@@ -66,26 +68,37 @@ jobs:
                     issue_number: issue.number,
                     assignees: [user]
                   });
-                  await github.rest.issues.createComment({
-                    owner,
-                    repo,
-                    issue_number: issue.number,
-                    body: `🛠️ @${user} has been automatically **unassigned** from Issue #${issue.number} due to 72 hours of inactivity without a PR or status update.\n\nTo ensure fair opportunity during the **NSoC '26** sprint, this issue is now open for other contributors to claim! Use \`/claim\` or \`/assign\` to claim it.\n\n💬 *Think this was unassigned in error or noticed a missing label? Drop it in our **[Community Discussion Forum](https://github.com/${owner}/${repo}/discussions/3658)** ([all discussions](https://github.com/${owner}/${repo}/discussions)).*`
-                  });
-                  console.log(`Unassigned ${user} from issue #${issue.number}`);
                 }
-              }
-              // 2. Post reminder if inactive for > 48 hours
-              else if (hoursSinceUpdate >= 48) {
                 const mentions = assignees.map(u => `@${u}`).join(', ');
-                const pullRequestAction = linkedPrs.length > 0
-                  ? `Your linked PR${linkedPrs.length === 1 ? '' : 's'} ${linkedPrSummary} still needs visible progress. Please push the next update, request a review, respond to feedback, or explain what is blocking the merge.`
-                  : "Please submit a draft Pull Request or post an update within 24 hours to retain your assignment under our NSoC '26 active rotation guidelines!";
                 await github.rest.issues.createComment({
                   owner,
                   repo,
                   issue_number: issue.number,
-                  body: `⏰ Friendly reminder ${mentions}! You have been assigned to this issue for over **48 hours**.\n\n${pullRequestAction}\n\n💬 *Blocked, missing a label, or need maintainer help? Drop it in our **[Community Discussion Forum](https://github.com/${owner}/${repo}/discussions/3658)** ([all discussions](https://github.com/${owner}/${repo}/discussions)).*`
+                  body: `Unassigned ${mentions} after 72 hours with no linked PR or update, so this issue is open again. Comment \`/claim\` to pick it up, or let us know in [Discussions](https://github.com/${owner}/${repo}/discussions/3658) if anything looks off.`
+                });
+                console.log(`Unassigned ${mentions} from issue #${issue.number}`);
+              }
+              // 2. Post reminder once if inactive for >= 48 hours
+              else if (hoursSinceUpdate >= 48) {
+                const comments = await github.paginate(github.rest.issues.listComments, {
+                  owner,
+                  repo,
+                  issue_number: issue.number,
+                  per_page: 100
+                });
+                const lastComment = comments[comments.length - 1];
+                if (lastComment && lastComment.body && lastComment.body.includes(reminderMarker)) {
+                  continue;
+                }
+                const mentions = assignees.map(u => `@${u}`).join(', ');
+                const pullRequestAction = linkedPrs.length > 0
+                  ? `Linked PR ${linkedPrSummary} still needs an update or response to feedback.`
+                  : `Please open a draft PR or post a brief status update within 24 hours to keep your assignment.`;
+                await github.rest.issues.createComment({
+                  owner,
+                  repo,
+                  issue_number: issue.number,
+                  body: `${reminderMarker}\n${mentions} — this issue has been assigned for over 48 hours without an update. ${pullRequestAction}\n\nBlocked or noticed something wrong? Drop a note in [Discussions](https://github.com/${owner}/${repo}/discussions/3658).`
                 });
                 console.log(`Sent 48h reminder to ${mentions} on issue #${issue.number}`);
               }

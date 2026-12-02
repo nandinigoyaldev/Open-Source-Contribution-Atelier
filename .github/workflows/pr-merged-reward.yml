@@ -74,49 +74,33 @@ jobs:
             const allLabels = [...new Set([...prLabels, ...linkedIssueLabels])];
             const isNsoc = allLabels.includes('NSOC26') || /nsoc26/i.test(pr.title || '') || /nsoc26/i.test(pr.body || '');
             let nsocLevel = '';
-            let earnedPoints = 25;
 
             if (allLabels.includes('LEVEL3') || /LEVEL3/i.test(pr.body || '') || /LEVEL3/i.test(pr.title || '')) {
               nsocLevel = 'LEVEL3';
-              earnedPoints = 50;
             } else if (allLabels.includes('LEVEL2') || /LEVEL2/i.test(pr.body || '') || /LEVEL2/i.test(pr.title || '')) {
               nsocLevel = 'LEVEL2';
-              earnedPoints = 25;
             } else if (allLabels.includes('LEVEL1') || /LEVEL1/i.test(pr.body || '') || /LEVEL1/i.test(pr.title || '')) {
               nsocLevel = 'LEVEL1';
-              earnedPoints = 10;
             }
 
             // Determine Contributor Tier
-            let tierName = '🥉 Bronze Contributor';
+            let tierName = 'Bronze';
 
             if (mergedCount >= 10) {
-              tierName = '💎 Diamond Contributor';
+              tierName = 'Diamond';
             } else if (mergedCount >= 5) {
-              tierName = '🥇 Gold Contributor';
+              tierName = 'Gold';
             } else if (mergedCount >= 3) {
-              tierName = '🥈 Silver Contributor';
+              tierName = 'Silver';
             }
 
             const certBody = [
-              `Congratulations, @${author}!`,
-              ``,
-              `Your pull request #${pr.number} (${pr.title}) has been merged into main. Thank you for contributing to Open Source Contribution Atelier.`,
-              ``,
-              `You now have ${mergedCount} merged contribution${mergedCount === 1 ? '' : 's'} and are a ${tierName}.`,
+              `Thanks for the contribution, @${author} — #${pr.number} has been merged into \`main\` (${mergedCount} total merged PR${mergedCount === 1 ? '' : 's'}).`,
               isNsoc
-                ? `This contribution is verified for NSoC '26${nsocLevel ? ` at ${nsocLevel} difficulty` : ''} and is worth ${earnedPoints} points.`
-                : '',
-              isHotStreak
-                ? `You are also on a 7-day hot streak with ${recentMergedCount} merged contributions.`
+                ? `Tracked under NSoC '26${nsocLevel ? ` (${nsocLevel})` : ''}.`
                 : '',
               ``,
-              `View the pull request: https://github.com/${owner}/${repo}/pull/${pr.number}`,
-              `View the contributor leaderboard: https://github.com/${owner}/${repo}/blob/main/LEADERBOARD.md`,
-              ``,
-              `💬 **We now have a [Community Discussion Forum](https://github.com/${owner}/${repo}/discussions)!** Forgot a label (\`nsoc26\`, \`LEVEL1\`–\`LEVEL3\`), noticed a point discrepancy, or spotted anything wrong? Drop a note in our **[Missing Label & Discrepancy Thread](https://github.com/${owner}/${repo}/discussions/3658)** and a maintainer will update it.`,
-              ``,
-              `Keep learning, building, and helping other contributors.`
+              `If a label (\`nsoc26\`, \`LEVEL1\`–\`LEVEL3\`) was missed or anything needs correction, drop a note in [Discussions](https://github.com/${owner}/${repo}/discussions/3658).`
             ].filter(Boolean).join('\n');
 
             await github.rest.issues.createComment({
@@ -125,7 +109,7 @@ jobs:
               issue_number: pr.number,
               body: certBody
             });
-            console.log(`Posted merged PR certificate for @${author} with Tier ${tierName}, Streak=${isHotStreak}, NSoC=${isNsoc}`);
+            console.log(`Posted merged PR comment for @${author} (count=${mergedCount}, NSoC=${isNsoc})`);
 
             // Update LEADERBOARD.md
             try {

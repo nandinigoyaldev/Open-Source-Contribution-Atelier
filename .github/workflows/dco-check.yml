@@ -35,12 +35,16 @@ jobs:
             });
 
             if (unsigned.length > 0) {
-              await github.rest.issues.createComment({
-                owner, repo, issue_number: pr.number,
-                body: `⚠️ @${pr.user.login}, some commits are missing the DCO sign-off trailer.\n\n` +
-                  `Please add \`Signed-off-by: Your Name <your.email@example.com>\` to each commit message\n` +
-                  `(e.g. \`git commit --amend -s\` or \`git commit -s\`), then force-push.\n\n` +
-                  `Unsigned commits:\n- ${unsigned.map(c => c.sha.slice(0, 7)).join('\n- ')}`
+              const marker = '<!-- dco-check -->';
+              const comments = await github.paginate(github.rest.issues.listComments, {
+                owner, repo, issue_number: pr.number, per_page: 100
               });
+              const previous = comments.find(c => c.body && c.body.includes(marker) && c.user.type === 'Bot');
+              const body = `${marker}\n@${pr.user.login}, the following commit(s) are missing a DCO \`Signed-off-by\` trailer:\n- ${unsigned.map(c => c.sha.slice(0, 7)).join('\n- ')}\n\nRun \`git commit --amend -s\` (or \`git rebase --signoff\`) and push again.`;
+              if (previous) {
+                await github.rest.issues.updateComment({ owner, repo, comment_id: previous.id, body });
+              } else {
+                await github.rest.issues.createComment({ owner, repo, issue_number: pr.number, body });
+              }
               core.setFailed('DCO sign-off missing on one or more commits');
             }

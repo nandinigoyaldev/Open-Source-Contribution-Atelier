@@ -107,8 +107,8 @@ New contributors are welcome. Find a [`good first issue`](https://github.com/nan
 
 We now have a **[Community Discussion Forum](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/discussions)**! Have questions, or noticed a missing label (`nsoc26` / `LEVEL1`–`LEVEL3`) or anything off? Drop it in our **[Discussion Thread](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/discussions/3658)**.
 
-- [Code of Conduct](CODE_OF_CONDUCT.md)
-- [Security policy](SECURITY.md)
+- [Code of Conduct](.github/CODE_OF_CONDUCT.md)
+- [Security policy](.github/SECURITY.md)
 - [Content guide](docs/CONTENT_GUIDE.md)
 - [Architecture notes](docs/ARCHITECTURE.md)
 - [Troubleshooting](docs/TROUBLESHOOTING.md)

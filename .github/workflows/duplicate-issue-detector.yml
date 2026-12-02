@@ -48,9 +48,8 @@ jobs:
             if (candidates.length > 0) {
               await github.rest.issues.createComment({
                 owner, repo, issue_number: issue.number,
-                body: `🔍 This might be a duplicate of:\n` +
+                body: `Possible duplicate of:\n` +
                   candidates.map(c => `- #${c.number}: ${c.title}`).join('\n') +
-                  `\n\nIf so, please comment on the existing issue instead of opening a new one. ` +
-                  `This is only a suggestion; a maintainer will confirm.`
+                  `\n\nIf this covers the same task, please continue on the existing issue instead.`
               });
             }

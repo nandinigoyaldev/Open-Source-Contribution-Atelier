@@ -35,29 +35,18 @@ jobs:
               const titleText = (pr.title || '').toLowerCase();
               const isNsoc = bodyText.includes('nsoc') || titleText.includes('nsoc');
 
-              const nsocSection = isNsoc
-                ? [
-                    ``,
-                    `### ❄️ NSoC '26 (Nexus Spring / Winter of Code) Detected!`,
-                    `Awesome work participating in **NSoC '26**!`,
-                    `- **Mandatory Program Label:** Ensure the linked issue has \`NSOC26\`.`,
-                    `- **Scoring Tiers:** Ensure your issue is labeled with \`LEVEL1\` (10 pts), \`LEVEL2\` (25 pts), or \`LEVEL3\` (50 pts).`,
-                    `- **Points Tracking:** Once merged, your points and badges are recorded directly to our [Hall of Fame Leaderboard](https://github.com/${owner}/${repo}/blob/main/LEADERBOARD.md)!`,
-                  ].join('\n')
+              const nsocNote = isNsoc
+                ? `- For NSoC '26 PRs, make sure the linked issue has \`nsoc26\` and a level label (\`LEVEL1\`, \`LEVEL2\`, or \`LEVEL3\`).`
                 : '';
 
               const welcomeBody = [
-                `## 🌟 Welcome to Open-Source Contribution Atelier, @${author}! 🎉`,
+                `Welcome @${author}, and thanks for opening your first PR here.`,
                 ``,
-                `Thank you for opening your **very first Pull Request** in this repository! We are thrilled to welcome you to the **Open-Source Contribution Atelier** community! 🚀`,
-                nsocSection,
+                `- Run local checks before review (\`pytest\` in \`backend/\`, \`npm test\` in \`frontend/\`).`,
+                `- Link the issue in your PR description with \`Fixes #<number>\`.`,
+                nsocNote,
                 ``,
-                `### 🛠️ Quick Checklist for Your First Contribution:`,
-                `1. 🧪 **Pre-Push Checks**: Verify tests pass locally (\`pytest\` for backend, \`npm test\` for frontend).`,
-                `2. 🔗 **Link Issue**: Ensure your PR description includes \`Fixes #<issue_number>\` so it automatically tracks your contribution.`,
-                `3. 💬 **Community Discussion Forum**: We now have a **[Discussion Forum](https://github.com/${owner}/${repo}/discussions)**! Ask questions there anytime — and if a label (\`nsoc26\`, \`LEVEL1\`–\`LEVEL3\`) was missed or anything looks wrong, drop it in **[Discussion #3658](https://github.com/${owner}/${repo}/discussions/3658)**.`,
-                ``,
-                `> 🚀 Thank you for taking your open source leap with us! We can't wait to review your work.`
+                `If you have questions or spot a missing label, feel free to drop a note in [Discussions](https://github.com/${owner}/${repo}/discussions/3658).`
               ].filter(Boolean).join('\n');
 
               await github.rest.issues.createComment({

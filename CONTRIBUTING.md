@@ -96,8 +96,8 @@ For detailed guides and deep dives, explore our documentation in [`docs/`](docs/
 - 🌐 **[API Documentation](docs/API_GUIDE.md)**
 - 🔧 **[Local Development Troubleshooting](docs/TROUBLESHOOTING_SETUP.md)**
 - 🧪 **[Testing Guidelines](docs/testing/)**
-- 🛡️ **[Security Policy](SECURITY.md)**
-- 🤝 **[Code of Conduct](CODE_OF_CONDUCT.md)**
+- 🛡️ **[Security Policy](.github/SECURITY.md)**
+- 🤝 **[Code of Conduct](.github/CODE_OF_CONDUCT.md)**
 
 ---
 

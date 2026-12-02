@@ -36,12 +36,9 @@ jobs:
               const updated = new Date(pr.updated_at);
               const daysIdle = (now - updated) / (1000 * 60 * 60 * 24);
 
-              const comments = await github.rest.issues.listComments({
-                owner, repo, issue_number: pr.number, per_page: 1
+              const comments = await github.paginate(github.rest.issues.listComments, {
+                owner, repo, issue_number: pr.number, per_page: 100
               });
-              const lastCommentDate = comments.data.length
-                ? new Date(comments.data[0].updated_at)
-                : null;
 
               if (daysIdle >= CLOSE_DAYS) {
                 await github.rest.pulls.update({
@@ -49,20 +46,18 @@ jobs:
                 });
                 await github.rest.issues.createComment({
                   owner, repo, issue_number: pr.number,
-                  body: `🗑️ Closing this PR due to no activity for ${CLOSE_DAYS} days. ` +
-                    `Reopen or ping a maintainer to revive it.`
+                  body: `Closed due to ${CLOSE_DAYS} days of inactivity. Reopen or ask in [Discussions](https://github.com/${owner}/${repo}/discussions) if you plan to continue.`
                 });
                 console.log(`Closed stale PR #${pr.number}`);
               } else if (daysIdle >= WARN_DAYS) {
-                // Avoid repeat warnings if we already warned recently
-                const alreadyWarned = comments.data.some(c =>
-                  c.user.type === 'Bot' && c.body.includes('Stale PR')
+                // Avoid repeat warnings if we already warned
+                const alreadyWarned = comments.some(c =>
+                  c.user.type === 'Bot' && c.body.includes('days of inactivity')
                 );
                 if (!alreadyWarned) {
                   await github.rest.issues.createComment({
                     owner, repo, issue_number: pr.number,
-                    body: `⏳ Stale PR reminder: no activity for ${Math.floor(daysIdle)} days. ` +
-                      `This will be closed automatically after ${CLOSE_DAYS} days of inactivity.`
+                    body: `No activity for ${Math.floor(daysIdle)} days. This PR will close automatically after ${CLOSE_DAYS} days of inactivity unless updated.`
                   });
                 }
               }

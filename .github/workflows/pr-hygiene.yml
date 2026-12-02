@@ -27,9 +27,18 @@ jobs:
             const marker = '<!-- pr-hygiene -->';
             const previous = comments.find(comment => comment.body.includes(marker) && comment.user.type === 'Bot');
             const warnings = [];
-            if (changedLines > 600) warnings.push(`This PR changes **${changedLines} lines**. Consider splitting it into smaller reviewable pieces.`);
-            if (!/(?:fixes|closes|resolves)\\s+#\\d+/i.test(body)) warnings.push('Please link the issue this PR solves with `Fixes #<number>` so the project can track the work.');
-            const message = warnings.length ? `${marker}\\n### 🧭 A small review nudge\\n\\n${warnings.map(w => `- ${w}`).join('\\n')}\\n\\nThese are reminders, not blockers.` : `${marker}\\n✅ PR hygiene looks good: linked issue and manageable change size.`;
+            if (changedLines > 600) warnings.push(`This PR modifies ${changedLines} lines; consider splitting it into smaller changes if practical.`);
+            if (!/(?:fixes|closes|resolves)\s+#\d+/i.test(body)) warnings.push('Link the issue this PR resolves with `Fixes #<number>` in the description.');
+            if (warnings.length === 0) {
+              if (previous) {
+                await github.rest.issues.updateComment({
+                  owner, repo, comment_id: previous.id,
+                  body: `${marker}\nPR links an issue and is within the review size guideline.`
+                });
+              }
+              return;
+            }
+            const message = `${marker}\n${warnings.map(w => `- ${w}`).join('\n')}`;
             if (previous) {
               await github.rest.issues.updateComment({ owner, repo, comment_id: previous.id, body: message });
             } else {
