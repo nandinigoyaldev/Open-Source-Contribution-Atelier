@@ -50,5 +50,5 @@ jobs:
 
             await github.rest.issues.createComment({
               owner, repo, issue_number: issue.number,
-              body: `✅ Assigned to @${comment.user.login}. Good luck!`
+              body: `✅ Assigned to @${comment.user.login}. Good luck!\n\n💬 *We now have a **[Community Discussion Forum](https://github.com/${owner}/${repo}/discussions)**! Need help or noticed a missing label / anything off? Drop a note in **[Discussion #3658](https://github.com/${owner}/${repo}/discussions/3658)**.*`
             });

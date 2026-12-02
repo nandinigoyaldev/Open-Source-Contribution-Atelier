@@ -183,17 +183,18 @@ jobs:
               });
 
               const issueLabels = (issue.labels || []).map(l => (typeof l === 'string' ? l : l.name));
-              const isNsocIssue = issueLabels.includes('NSOC26');
+              const normalizedIssueLabels = issueLabels.map(l => l.toUpperCase());
+              const isNsocIssue = normalizedIssueLabels.includes('NSOC26');
               let levelBadge = '';
               let pointsText = '';
 
-              if (issueLabels.includes('LEVEL3')) {
+              if (normalizedIssueLabels.includes('LEVEL3')) {
                 levelBadge = '🔴 `LEVEL3`';
                 pointsText = '50 XP / Points';
-              } else if (issueLabels.includes('LEVEL2')) {
+              } else if (normalizedIssueLabels.includes('LEVEL2')) {
                 levelBadge = '🟡 `LEVEL2`';
                 pointsText = '25 XP / Points';
-              } else if (issueLabels.includes('LEVEL1')) {
+              } else if (normalizedIssueLabels.includes('LEVEL1')) {
                 levelBadge = '🟢 `LEVEL1`';
                 pointsText = '10 XP / Points';
               }
@@ -218,7 +219,7 @@ jobs:
                   `3. **Link Issue in PR**: Include \`Fixes #${issue.number}\` in your PR description so points are auto-awarded upon merge.`,
                   `4. **Active Rotation**: If no update is received within 72 hours, the issue will automatically unassign to allow others to participate.`,
                   ``,
-                  `Need help? Join the [Community Discussions](https://github.com/${owner}/${repo}/discussions) or ask right here! 💡`,
+                  `Need help? We now have a **[Community Discussion Forum](https://github.com/${owner}/${repo}/discussions)**! If a label (\`nsoc26\` / \`LEVEL1\`–\`LEVEL3\`) was missed or anything looks off, drop a note in our **[Discussion Thread](https://github.com/${owner}/${repo}/discussions/3658)** or ask right here. 💡`,
                   ``,
                   `Happy coding! ✨ — @${owner}`
                 ].join('\n');
@@ -229,6 +230,8 @@ jobs:
                   `Issue successfully assigned to @${commenter}!`,
                   `1. Please link this issue in your Pull Request description using \`Fixes #${issue.number}\`.`,
                   `2. Run local tests before requesting review (\`pytest\` / \`npm test\`).`,
+                  ``,
+                  `💬 **We now have a [Community Discussion Forum](https://github.com/${owner}/${repo}/discussions)!** If we forgot to add a label or anything looks wrong, drop it in our **[Discussion Thread](https://github.com/${owner}/${repo}/discussions/3658)**.`,
                   ``,
                   `Happy coding! 🎉 — @${owner}`
                 ].join('\n');

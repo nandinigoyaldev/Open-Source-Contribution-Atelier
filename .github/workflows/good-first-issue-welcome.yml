@@ -34,7 +34,7 @@ jobs:
                 `1. Comment \`/assign\` on this issue to let us know you're working on it.\n` +
                 `2. Fork the repo, create a branch, and make your changes.\n` +
                 `3. Open a Pull Request linking this issue using \`Fixes #${issue.number}\`.\n` +
-                `4. Ask questions here or in Discussions if you get stuck.\n\n` +
+                `4. 💬 **We now have a [Community Discussion Forum](https://github.com/${owner}/${repo}/discussions)!** Ask questions there if you get stuck, or report a missing label / anything wrong in **[Discussion #3658](https://github.com/${owner}/${repo}/discussions/3658)**.\n\n` +
                 `**Setup:**\n` +
                 `- Backend: \`cd backend && python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt\`\n` +
                 `- Frontend: \`cd frontend && npm install\`\n` +

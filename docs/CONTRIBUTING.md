@@ -117,3 +117,12 @@ The modified files must correspond to the scope promised in the linked issue. Fo
 ### 3. Issue Assignment Cap
 - Each contributor is limited to a maximum of **5 open assigned issues** at a time.
 - Remember the **48-Hour SLA**: A draft PR or update must be provided within 48 hours of assignment.
+
+---
+
+## 💬 Community Discussion Forum
+
+We now have an official **[Community Discussion Forum](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/discussions)**!
+
+- **Missing Labels or Discrepancies:** If a maintainer or bot forgot to add a label (`nsoc26`, `LEVEL1`, `LEVEL2`, or `LEVEL3`) or anything looks wrong on your issue or PR, please report it in our **[Missing Label & Discrepancy Thread](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/discussions/3658)**.
+- **General Q&A & Feedback:** Use [Discussions](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/discussions) for setup help, ideas, and community Q&A.

@@ -34,6 +34,15 @@ We are thrilled to participate in **NSoC '26**! If you are participating as an N
 
 ---
 
+## 💬 Community Discussion Forum (Questions, Missing Labels & Issues)
+
+We now have an official **[Community Discussion Forum](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/discussions)**!
+
+- **Forgot a Label / Point Discrepancy / Something Wrong?** If a maintainer or bot missed a required label (`nsoc26`, `LEVEL1`, `LEVEL2`, or `LEVEL3`) on your issue or PR, or if something looks off with assignment, points, or automation, please drop a note in our **[Missing Label & Discrepancy Thread](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/discussions/3658)**.
+- **Questions & Ideas:** Ask setup questions, share feedback, or propose new ideas anytime in [Discussions](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/discussions).
+
+---
+
 ## 🚀 Quick Start Guide
 
 1. **Find an Issue**:

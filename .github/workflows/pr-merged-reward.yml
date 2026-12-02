@@ -114,6 +114,8 @@ jobs:
               `View the pull request: https://github.com/${owner}/${repo}/pull/${pr.number}`,
               `View the contributor leaderboard: https://github.com/${owner}/${repo}/blob/main/LEADERBOARD.md`,
               ``,
+              `💬 **We now have a [Community Discussion Forum](https://github.com/${owner}/${repo}/discussions)!** Forgot a label (\`nsoc26\`, \`LEVEL1\`–\`LEVEL3\`), noticed a point discrepancy, or spotted anything wrong? Drop a note in our **[Missing Label & Discrepancy Thread](https://github.com/${owner}/${repo}/discussions/3658)** and a maintainer will update it.`,
+              ``,
               `Keep learning, building, and helping other contributors.`
             ].filter(Boolean).join('\n');
 

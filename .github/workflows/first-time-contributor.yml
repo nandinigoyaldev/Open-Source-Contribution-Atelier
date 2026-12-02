@@ -55,7 +55,7 @@ jobs:
                 `### 🛠️ Quick Checklist for Your First Contribution:`,
                 `1. 🧪 **Pre-Push Checks**: Verify tests pass locally (\`pytest\` for backend, \`npm test\` for frontend).`,
                 `2. 🔗 **Link Issue**: Ensure your PR description includes \`Fixes #<issue_number>\` so it automatically tracks your contribution.`,
-                `3. 💬 **Need Help?**: Comment directly on this PR or join our [Community Discussions](https://github.com/${owner}/${repo}/discussions).`,
+                `3. 💬 **Community Discussion Forum**: We now have a **[Discussion Forum](https://github.com/${owner}/${repo}/discussions)**! Ask questions there anytime — and if a label (\`nsoc26\`, \`LEVEL1\`–\`LEVEL3\`) was missed or anything looks wrong, drop it in **[Discussion #3658](https://github.com/${owner}/${repo}/discussions/3658)**.`,
                 ``,
                 `> 🚀 Thank you for taking your open source leap with us! We can't wait to review your work.`
               ].filter(Boolean).join('\n');

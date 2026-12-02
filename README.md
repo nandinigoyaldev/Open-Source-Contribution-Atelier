@@ -12,7 +12,7 @@ pinned: false
 
 > A hands-on space for learning how open source actually works—one fork, commit, review, and pull request at a time.
 
-[Live app](https://open-source-contribution-atelier.vercel.app) · [API](https://nandinigoyaldev-atelier-backend.hf.space) · [Contributing](CONTRIBUTING.md) · [Report an issue](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/issues)
+[Live app](https://open-source-contribution-atelier.vercel.app) · [API](https://nandinigoyaldev-atelier-backend.hf.space) · [Contributing](CONTRIBUTING.md) · [Discussions](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/discussions) · [Report an issue](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/issues)
 
 ![React](https://img.shields.io/badge/React_19-20232A?logo=react&logoColor=61DAFB) ![Django](https://img.shields.io/badge/Django_5-092E20?logo=django) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white) [![License](https://img.shields.io/github/license/nandinigoyaldev/Open-Source-Contribution-Atelier)](LICENSE)
 
@@ -104,6 +104,8 @@ Keep these values to letters, digits, `-`, `_` and `.`, since they are inserted 
 ## Contribute
 
 New contributors are welcome. Find a [`good first issue`](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/labels/good%20first%20issue), read the [contribution guide](CONTRIBUTING.md), then open a focused pull request.
+
+We now have a **[Community Discussion Forum](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/discussions)**! Have questions, or noticed a missing label (`nsoc26` / `LEVEL1`–`LEVEL3`) or anything off? Drop it in our **[Discussion Thread](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/discussions/3658)**.
 
 - [Code of Conduct](CODE_OF_CONDUCT.md)
 - [Security policy](SECURITY.md)

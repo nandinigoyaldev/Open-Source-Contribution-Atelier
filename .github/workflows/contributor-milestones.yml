@@ -39,6 +39,7 @@ jobs:
               await github.rest.issues.createComment({
                 owner, repo, issue_number: pr.number,
                 body: `🎉 Congrats @${author}! That's your **${mergedByAuthor}**${mergedByAuthor === 1 ? 'st' : mergedByAuthor === 2 ? 'nd' : mergedByAuthor === 3 ? 'rd' : 'th'} merged PR! ` +
-                  `Thank you for contributing to the project. 🚀`
+                  `Thank you for contributing to the project. 🚀\n\n` +
+                  `💬 Join our **[Community Discussion Forum](https://github.com/${owner}/${repo}/discussions)** to share feedback — or drop a note in **[Discussion #3658](https://github.com/${owner}/${repo}/discussions/3658)** if any label or point credit was missed.`
               });
             }

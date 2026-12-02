@@ -70,7 +70,7 @@ jobs:
                     owner,
                     repo,
                     issue_number: issue.number,
-                    body: `🛠️ @${user} has been automatically **unassigned** from Issue #${issue.number} due to 72 hours of inactivity without a PR or status update.\n\nTo ensure fair opportunity during the **NSoC '26** sprint, this issue is now open for other contributors to claim! Use \`/claim\` or \`/assign\` to claim it.`
+                    body: `🛠️ @${user} has been automatically **unassigned** from Issue #${issue.number} due to 72 hours of inactivity without a PR or status update.\n\nTo ensure fair opportunity during the **NSoC '26** sprint, this issue is now open for other contributors to claim! Use \`/claim\` or \`/assign\` to claim it.\n\n💬 *Think this was unassigned in error or noticed a missing label? Drop it in our **[Community Discussion Forum](https://github.com/${owner}/${repo}/discussions/3658)** ([all discussions](https://github.com/${owner}/${repo}/discussions)).*`
                   });
                   console.log(`Unassigned ${user} from issue #${issue.number}`);
                 }
@@ -85,7 +85,7 @@ jobs:
                   owner,
                   repo,
                   issue_number: issue.number,
-                  body: `⏰ Friendly reminder ${mentions}! You have been assigned to this issue for over **48 hours**.\n\n${pullRequestAction}`
+                  body: `⏰ Friendly reminder ${mentions}! You have been assigned to this issue for over **48 hours**.\n\n${pullRequestAction}\n\n💬 *Blocked, missing a label, or need maintainer help? Drop it in our **[Community Discussion Forum](https://github.com/${owner}/${repo}/discussions/3658)** ([all discussions](https://github.com/${owner}/${repo}/discussions)).*`
                 });
                 console.log(`Sent 48h reminder to ${mentions} on issue #${issue.number}`);
               }
