@@ -38,6 +38,8 @@ Welcome to the permanent **Hall of Fame & Contributor Legacy** for **Open-Source
 
 | 1 | @sumittiwari1302 | 🥉 Bronze Contributor  | 2 | 50 | 2026-12-01 |
 
+| 1 | @laharin1239 | 🥉 Bronze Contributor  | 1 | 25 | 2026-12-02 |
+
 ---
 
 ## 🌟 Historic Milestones & Seasonal Legacy
