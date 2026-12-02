@@ -5,7 +5,10 @@ import {
   User,
   X,
   ChevronDown,
-  Settings,
+  Bell,
+  CreditCard,
+  Receipt,
+  Webhook,
   Puzzle,
   Keyboard,
 } from "lucide-react";
@@ -26,10 +29,10 @@ interface NavItem {
 
 const SETTINGS_ITEMS: NavItem[] = [
   { to: "/profile", label: "Profile", icon: User },
-  { to: "/settings/notifications", label: "Notifications", icon: Settings },
-  { to: "/settings/billing", label: "Billing", icon: Settings },
-  { to: "/settings/invoices", label: "Invoices", icon: Settings },
-  { to: "/settings/webhooks", label: "Webhooks", icon: Settings },
+  { to: "/settings/notifications", label: "Notifications", icon: Bell },
+  { to: "/settings/billing", label: "Billing", icon: CreditCard },
+  { to: "/settings/invoices", label: "Invoices", icon: Receipt },
+  { to: "/settings/webhooks", label: "Webhooks", icon: Webhook },
   { to: "/settings/connected-apps", label: "Connected Apps", icon: Puzzle },
 ];
 
@@ -154,7 +157,7 @@ function UserDropdown({
               })}
             </div>
 
-            <div className="py-1 border-t border-slate-100 dark:border-[#2E2924]">
+            <div className="px-4 py-2 border-t border-slate-100 dark:border-[#2E2924]">
               <LogoutButtonWithConfirm />
             </div>
           </motion.div>
