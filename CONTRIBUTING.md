@@ -12,10 +12,10 @@ We are thrilled to participate in **NSoC '26**! If you are participating as an N
 
 1. **Mandatory Issue Labels**:
    - Every eligible task must have the compulsory label: **`NSOC26`**
-   - Difficulty tiers determining your points:
-     - 🟢 **`LEVEL1` (10 Points)**: Beginner-friendly fixes, documentation polish, simple UI adjustments, test additions.
-     - 🟡 **`LEVEL2` (25 Points)**: Feature enhancements, new components, API endpoint enhancements, bug fixes.
-     - 🔴 **`LEVEL3` (50 Points)**: Architecture refactoring, complex full-stack features, security improvements, performance optimizations.
+   - Choose the difficulty label that best fits the work:
+     - 🟢 **`LEVEL1`**: Beginner-friendly fixes, documentation polish, simple UI adjustments, test additions.
+     - 🟡 **`LEVEL2`**: Feature enhancements, new components, API endpoint enhancements, bug fixes.
+     - 🔴 **`LEVEL3`**: Architecture refactoring, complex full-stack features, security improvements, performance optimizations.
 
 2. **Claiming an Issue**:
    - Find issues labeled [`NSOC26`](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/labels/NSOC26).
@@ -30,7 +30,7 @@ We are thrilled to participate in **NSoC '26**! If you are participating as an N
 4. **Pull Request Submission**:
    - In your PR body, include **`Fixes #<issue-number>`**.
    - Ensure backend (`pytest`) and frontend (`npm test && npm run build`) checks pass locally.
-   - Once merged, our bot awards your NSoC Contributor Certificate and adds your points to the [Hall of Fame Leaderboard](LEADERBOARD.md)!
+   - Once merged, our bot updates the [Hall of Fame Leaderboard](LEADERBOARD.md).
 
 ---
 
@@ -38,7 +38,7 @@ We are thrilled to participate in **NSoC '26**! If you are participating as an N
 
 We now have an official **[Community Discussion Forum](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/discussions)**!
 
-- **Forgot a Label / Point Discrepancy / Something Wrong?** If a maintainer or bot missed a required label (`nsoc26`, `LEVEL1`, `LEVEL2`, or `LEVEL3`) on your issue or PR, or if something looks off with assignment, points, or automation, please drop a note in our **[Missing Label & Discrepancy Thread](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/discussions/3658)**.
+- **Missing a Label or Assignment Issue?** If a maintainer or bot missed a required label (`nsoc26`, `LEVEL1`, `LEVEL2`, or `LEVEL3`) on your issue or PR, or if something looks off with assignment or automation, please drop a note in our **[Missing Label & Discrepancy Thread](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/discussions/3658)**.
 - **Questions & Ideas:** Ask setup questions, share feedback, or propose new ideas anytime in [Discussions](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/discussions).
 
 ---

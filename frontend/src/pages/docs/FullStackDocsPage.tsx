@@ -187,11 +187,6 @@ const API_ENDPOINTS = [
   },
   {
     method: "GET",
-    path: "/api/leaderboard/",
-    desc: "Retrieve global contributor XP rankings",
-  },
-  {
-    method: "GET",
     path: "/health/",
     desc: "Comprehensive system component health checks",
   },

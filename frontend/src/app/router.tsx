@@ -273,12 +273,6 @@ const UserProfilePage = lazy(() =>
   })),
 );
 
-const LeaderboardPage = lazy(() =>
-  import("../pages/LeaderboardPage").then((module) => ({
-    default: module.LeaderboardPage,
-  })),
-);
-
 const ShopPage = lazy(() =>
   import("../pages/ShopPage").then((module) => ({
     default: module.ShopPage,
@@ -593,15 +587,6 @@ export function AppRouter() {
           element={
             <ProtectedRoute>
               <DashboardPage />
-            </ProtectedRoute>
-          }
-        />
-
-        <Route
-          path="/leaderboard"
-          element={
-            <ProtectedRoute>
-              <LeaderboardPage />
             </ProtectedRoute>
           }
         />

@@ -29,7 +29,6 @@ registerRoute(
 const API_CACHE_PATHS = [
   "/api/dashboard/",
   "/api/progress/",
-  "/api/leaderboard/",
   "/api/recommendations/",
   "/api/challenges/",
   "/api/users/me/learning-path/",

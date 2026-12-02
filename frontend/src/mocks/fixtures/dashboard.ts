@@ -21,27 +21,6 @@ export const mockAdminDashboardStats = {
   ],
 };
 
-export const mockLeaderboard = {
-  count: 2,
-  next: null,
-  previous: null,
-  results: [
-    {
-      id: 2,
-      username: "bob_coder",
-      prs_merged: 2,
-      issues_solved: 3,
-      xp: 250,
-    },
-    {
-      id: 3,
-      username: "alice_dev",
-      prs_merged: 1,
-      issues_solved: 1,
-      xp: 100,
-    },
-  ],
-};
 
 export const mockContributorDashboardStats = {
   personal_stats: {

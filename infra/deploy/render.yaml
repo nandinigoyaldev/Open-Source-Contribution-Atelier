@@ -1,13 +1,14 @@
 services:
   - type: web
     name: atelier-backend
-    env: python
-    rootDir: backend
-    buildCommand: pip install -r requirements.txt && python manage.py migrate && python manage.py seed_lessons
-    startCommand: python manage.py migrate && python manage.py seed_lessons && gunicorn --pythonpath backend config.wsgi:application --bind 0.0.0.0:$PORT
+    # The deployed service builds backend/Dockerfile (production stage).
+    # Render injects PORT (10000 by default); the container's CMD binds to it,
+    # so do not hardcode a port here or in the Dockerfile.
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health/live/
     envVars:
-      - key: PYTHON_VERSION
-        value: 3.11.0
       - key: DJANGO_SETTINGS_MODULE
         value: config.settings
       - key: ALLOWED_HOSTS

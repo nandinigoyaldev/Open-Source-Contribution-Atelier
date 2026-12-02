@@ -76,7 +76,10 @@ COPY --chown=appuser:appgroup schemas/ ./schemas/
 COPY --chown=appuser:appgroup plugins/ ./plugins/
 COPY --chown=appuser:appgroup data/ ./data/
 
+# Render (and other PaaS providers) inject PORT and only scan that port, so the
+# server must bind to it instead of a hardcoded 8000. Keep 8000 as the local default.
+ENV PORT=8000
 EXPOSE 8000
 USER appuser
 
-CMD ["sh", "-c", "python manage.py migrate && daphne -b 0.0.0.0 -p 8000 config.asgi:application"]
+CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py seed_lessons && exec daphne -b 0.0.0.0 -p \"${PORT:-8000}\" --proxy-headers config.asgi:application"]

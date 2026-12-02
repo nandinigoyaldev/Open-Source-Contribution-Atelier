@@ -174,6 +174,13 @@ def _validate_allowed_hosts(hosts: list[str]) -> list[str]:
 ALLOWED_HOSTS = _parse_allowed_hosts(os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1"))
 if TESTING and "testserver" not in ALLOWED_HOSTS:
     ALLOWED_HOSTS.append("testserver")
+
+# Render injects the public hostname at runtime under this variable; the
+# generated onrender.com domain cannot be known ahead of time in render.yaml.
+_render_hostname = os.getenv("RENDER_EXTERNAL_HOSTNAME", "").strip()
+if _render_hostname and _render_hostname not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(_render_hostname)
+
 ALLOWED_HOSTS = _validate_allowed_hosts(ALLOWED_HOSTS)
 
 CORS_ALLOWED_ORIGINS = [
@@ -985,6 +992,11 @@ for _to in [
 ]:
     if _to not in CSRF_TRUSTED_ORIGINS:
         CSRF_TRUSTED_ORIGINS.append(_to)
+
+if _render_hostname:
+    _render_origin = f"https://{_render_hostname}"
+    if _render_origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(_render_origin)
 
 CONTENT_SECURITY_POLICY = {
     "img-src": [

@@ -46,7 +46,6 @@ describe("usePageMeta", () => {
       "Landing",
       "Learn",
       "Community",
-      "Leaderboard",
       "Dashboard",
     ]) {
       const src = await import(`../pages/${p}Page.tsx?raw`);

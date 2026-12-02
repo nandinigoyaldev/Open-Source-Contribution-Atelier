@@ -53,4 +53,6 @@ EXPOSE 7860
 
 USER appuser
 
-CMD ["sh", "-c", "python manage.py migrate && python manage.py seed_lessons && daphne -b 0.0.0.0 -p 7860 config.asgi:application"]
+# Honour the platform-provided PORT (Hugging Face Spaces uses 7860 by default)
+# instead of hardcoding it, so the same image works on any PaaS.
+CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py seed_lessons && exec daphne -b 0.0.0.0 -p \"${PORT:-7860}\" --proxy-headers config.asgi:application"]

@@ -11,7 +11,6 @@ import SkeletonLesson from "./skeletons/SkeletonLesson";
 // Define our skeleton registry patterns
 const skeletonMap = [
   { pattern: /^\/dashboard$/, component: DashboardSkeleton },
-  { pattern: /^\/leaderboard$/, component: TableSkeleton },
   { pattern: /^\/analytics$/, component: DashboardSkeleton },
   { pattern: /^\/lessons\/[^/]+$/, component: DetailPageSkeleton },
   { pattern: /^\/modules\/[^/]+$/, component: DetailPageSkeleton },

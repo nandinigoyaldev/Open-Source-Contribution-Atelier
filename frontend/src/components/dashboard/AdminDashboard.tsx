@@ -4,19 +4,13 @@ import { fetchApi } from "../../lib/api";
 import { useTheme } from "../../hooks/useTheme";
 import SkeletonAdminDashboard from "../ui/skeletons/SkeletonAdminDashboard";
 import {
-  Bar,
-  BarChart,
-  CartesianGrid,
   Cell,
-  Legend,
   Pie,
   PieChart,
   ResponsiveContainer,
   Tooltip,
-  XAxis,
-  YAxis,
 } from "recharts";
-import type { AdminDashboardData, LeaderboardResponse } from "./types";
+import type { AdminDashboardData } from "./types";
 
 export function AdminDashboard() {
   const { theme } = useTheme();
@@ -29,14 +23,14 @@ export function AdminDashboard() {
       import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api";
     const wsHost = apiBase.replace(/^https?:\/\//, "").replace(/\/api$/, "");
     const wsScheme = apiBase.startsWith("https") ? "wss" : "ws";
-    const wsUrl = `${wsScheme}://${wsHost}/ws/leaderboard/`;
+    const wsUrl = `${wsScheme}://${wsHost}/ws/active-peers/`;
 
     const socket = new WebSocket(wsUrl);
 
     socket.onmessage = (event) => {
       try {
         const data = JSON.parse(event.data);
-        if (data.type === "leaderboard_update") {
+        if (data.type === "active_peer_update") {
           if (data.event === "peer_joined") {
             setActivePeers((prev) => {
               if (
@@ -66,7 +60,7 @@ export function AdminDashboard() {
         }
       } catch (err) {
         console.error(
-          "Failed to parse admin dashboard websocket message:",
+          "Failed to parse active peer websocket message:",
           err,
         );
       }
@@ -87,15 +81,6 @@ export function AdminDashboard() {
         suppressErrorToast: true,
       })) as AdminDashboardData,
   });
-
-  const { data: leaderboardData, isLoading: isLeaderboardLoading } =
-    useQuery<LeaderboardResponse>({
-      queryKey: ["leaderboard", 1],
-      queryFn: async () =>
-        (await fetchApi("/leaderboard/", {
-          suppressErrorToast: true,
-        })) as LeaderboardResponse,
-    });
 
   if (isAdminLoading) {
     return (
@@ -118,7 +103,6 @@ export function AdminDashboard() {
   }
 
   const { system_stats, pending_prs } = adminData;
-  const leaderboardResults = leaderboardData?.results || [];
   const issueStatusData = [
     { name: "Open", value: system_stats.open_issues },
     { name: "In Progress", value: system_stats.in_progress_issues },
@@ -232,77 +216,7 @@ export function AdminDashboard() {
       </section>
 
       {/* Charts & Analytics */}
-      <section className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
-        <div className="rounded-2xl border-4 border-black bg-white p-6 shadow-card dark:bg-[#1f1c18] dark:border-[#2e2924] dark:shadow-none">
-          <h2 className="text-2xl font-black mb-6 flex items-center gap-2">
-            <span>📊</span> Active Contributor Activity
-          </h2>
-          <div className="h-[300px] w-full">
-            {isLeaderboardLoading ? (
-              <div className="h-full flex items-center justify-center border-4 border-dashed border-black rounded-2xl p-8 dark:border-[#2e2924]">
-                <p className="font-bold text-muted dark:text-[#c4bbae]">
-                  Loading contributors...
-                </p>
-              </div>
-            ) : leaderboardResults.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={leaderboardResults}>
-                  <CartesianGrid
-                    strokeDasharray="3 3"
-                    stroke={theme === "dark" ? "#2e2924" : "#e0e0e0"}
-                  />
-                  <XAxis
-                    dataKey="username"
-                    tick={{
-                      fontStyle: "bold",
-                      fill: theme === "dark" ? "#c4bbae" : "#6b5a49",
-                    }}
-                  />
-                  <YAxis
-                    tick={{
-                      fontStyle: "bold",
-                      fill: theme === "dark" ? "#c4bbae" : "#6b5a49",
-                    }}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: theme === "dark" ? "#1f1c18" : "#ffffff",
-                      border:
-                        theme === "dark"
-                          ? "4px solid #2e2924"
-                          : "4px solid #000000",
-                      borderRadius: "12px",
-                      fontWeight: "bold",
-                      color: theme === "dark" ? "#f0ebe2" : "#000",
-                    }}
-                  />
-                  <Legend wrapperStyle={{ fontWeight: "bold" }} />
-                  <Bar
-                    dataKey="xp"
-                    name="XP Points"
-                    fill="#ff9500"
-                    stroke={theme === "dark" ? "#1f1c18" : "#000000"}
-                    strokeWidth={2}
-                  />
-                  <Bar
-                    dataKey="prs_merged"
-                    name="Merged PRs"
-                    fill="#ff3b30"
-                    stroke={theme === "dark" ? "#1f1c18" : "#000000"}
-                    strokeWidth={2}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="h-full flex items-center justify-center border-4 border-dashed border-black rounded-2xl p-8 dark:border-[#2e2924]">
-                <p className="font-bold text-muted dark:text-[#c4bbae]">
-                  No contributor logs registered.
-                </p>
-              </div>
-            )}
-          </div>
-        </div>
-
+      <section className="grid gap-6">
         <div className="rounded-2xl border-4 border-black bg-white p-6 shadow-card dark:bg-[#1f1c18] dark:border-[#2e2924] dark:shadow-none flex flex-col justify-between">
           <div>
             <h2 className="text-2xl font-black mb-6 flex items-center gap-2">

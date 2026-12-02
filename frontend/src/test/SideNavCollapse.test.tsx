@@ -39,7 +39,9 @@ describe("SideNav collapsed rail", () => {
     window.localStorage.setItem(KEY, "true");
     renderNav();
     expect(screen.getByRole("link", { name: "Dashboard" })).toBeInTheDocument();
-    expect(screen.getByText("Leaderboard")).toHaveClass("sr-only");
+    expect(
+      screen.queryByRole("link", { name: "Leaderboard" }),
+    ).not.toBeInTheDocument();
   });
 
   it("shows a tooltip on focus and dismisses it with Escape", () => {

@@ -48,25 +48,12 @@ describe("ShopPage Tooltips & Requirements", () => {
     expect(screen.getByText(/Store Catalog/i)).toBeInTheDocument();
   });
 
-  it("displays lock indicators and requirement tooltips on locked shop items", async () => {
+  it("does not offer contributor-ranking badges", async () => {
     renderWithQueryClient(<ShopPage />);
 
-    // Item 104 (Diamond Badge) requires Level 5 / 750 XP
     expect(
-      await screen.findByText("SSSoC & ECSoC '26 Diamond Contributor Badge"),
-    ).toBeInTheDocument();
-
-    // Lock requirement button / badge text
-    const lockButtons = screen.getAllByRole("button", {
-      name: /Unlocks at Level 5|Need \d+ More XP/i,
-    });
-    expect(lockButtons.length).toBeGreaterThan(0);
-
-    // Title attributes for tooltips
-    const lockedElements = screen.getAllByTitle(
-      /Unlocks at Level 5 • Requires 750 XP • Need \d+ more XP/i,
-    );
-    expect(lockedElements.length).toBeGreaterThan(0);
+      screen.queryByText(/Diamond Contributor Badge|Vanguard Crest/i),
+    ).not.toBeInTheDocument();
   });
 
   it("shows buy button for affordable items", async () => {

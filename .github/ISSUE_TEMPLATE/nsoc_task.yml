@@ -10,7 +10,7 @@ body:
         ### ❄️ NSoC '26 (Nexus Spring / Winter of Code) Official Task
         This issue is part of the **NSoC '26** open-source program.
         - **Compulsory Label:** `NSOC26`
-        - **Difficulty Levels:** `LEVEL1` (10 pts), `LEVEL2` (25 pts), `LEVEL3` (50 pts)
+        - **Difficulty Labels:** `LEVEL1`, `LEVEL2`, `LEVEL3`
         - To claim this issue, comment `/claim` or `/assign`.
 
   - type: checkboxes
@@ -24,12 +24,12 @@ body:
   - type: dropdown
     id: level
     attributes:
-      label: Difficulty Level (Points)
+      label: Difficulty Level
       description: Select the difficulty level according to NSoC guidelines.
       options:
-        - "LEVEL1 - Beginner (10 Points)"
-        - "LEVEL2 - Intermediate (25 Points)"
-        - "LEVEL3 - Advanced (50 Points)"
+        - "LEVEL1 - Beginner"
+        - "LEVEL2 - Intermediate"
+        - "LEVEL3 - Advanced"
     validations:
       required: true
 

@@ -18,7 +18,7 @@ Fixes #<!-- issue number -->
 
 - [ ] ❄️ **NSoC '26 (Nexus Spring / Winter of Code)**
   - Linked issue has compulsory label: `NSOC26`
-  - Linked issue has difficulty label: `LEVEL1` (10 pts) | `LEVEL2` (25 pts) | `LEVEL3` (50 pts)
+  - Linked issue has a difficulty label: `LEVEL1` | `LEVEL2` | `LEVEL3`
 
 ## Screenshots / Recordings
 

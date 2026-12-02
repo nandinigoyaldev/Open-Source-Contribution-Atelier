@@ -6,7 +6,6 @@ import {
   LayoutGrid,
   Trophy,
   Users,
-  Award,
   TerminalSquare,
   Box,
   GitMerge,
@@ -107,7 +106,6 @@ const NAV_ITEMS: NavEntry[] = [
     ],
   },
   { to: "/community", label: "Community", icon: Users },
-  { to: "/leaderboard", label: "Leaderboard", icon: Award },
   { to: "/activity", label: "My activity", icon: History },
 ];
 

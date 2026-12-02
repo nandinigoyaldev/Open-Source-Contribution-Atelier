@@ -51,18 +51,12 @@ export interface AdminDashboardData {
   pending_prs: PendingPR[];
 }
 
-export type LeaderboardEntry = components["schemas"]["Leaderboard"];
-
-export type LeaderboardResponse =
-  components["schemas"]["PaginatedLeaderboardList"];
-
 export interface PersonalStats {
   issues_solved: number;
   prs_merged: number;
   total_xp: number;
   streak_days: number;
   longest_streak: number;
-  rank: number;
   earned_badges: string[];
   available_points?: number;
   unused_freezes?: number;

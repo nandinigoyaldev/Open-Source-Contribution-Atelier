@@ -1,7 +1,6 @@
 import { http, HttpResponse } from "msw";
 import {
   mockAdminDashboardStats,
-  mockLeaderboard,
   mockContributorDashboardStats,
   mockCurriculum,
   mockLessonsList,
@@ -21,10 +20,6 @@ export const handlers = [
 
   http.get(matchUrl("/api/auth/me/"), () => {
     return HttpResponse.json(null);
-  }),
-
-  http.get(matchUrl("/api/leaderboard/"), () => {
-    return HttpResponse.json(mockLeaderboard);
   }),
 
   http.get(matchUrl("/api/content/lessons/"), () => {
