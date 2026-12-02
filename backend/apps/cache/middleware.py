@@ -31,7 +31,4 @@ class CacheControlMiddleware(MiddlewareMixin):
             patch_cache_control(response, public=True, max_age=300)
         elif request.path.startswith("/api/progress/"):
             patch_cache_control(response, private=True, max_age=60)
-        elif request.path.startswith("/api/leaderboard/"):
-            patch_cache_control(response, public=True, max_age=120)
-
         return response

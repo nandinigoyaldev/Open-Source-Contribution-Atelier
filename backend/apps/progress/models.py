@@ -789,21 +789,6 @@ class UserMilestoneCompletion(models.Model):
         return f"{self.user.username} completed {self.milestone.name}"
 
 
-class LeaderboardRank(models.Model):
-    user = models.OneToOneField(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.DO_NOTHING,
-        primary_key=True,
-    )
-    total_xp = models.IntegerField()
-    rank = models.IntegerField()
-
-    class Meta:
-        managed = False
-        db_table = "progress_leaderboard_mv"
-        ordering = ["rank"]
-
-
 class WeeklyGoal(models.Model):
     """Tracks weekly learning goals (lessons, XP, minutes) per user per week."""
 
@@ -866,29 +851,6 @@ class WeeklyDigestLog(models.Model):
 
     def __str__(self):
         return f"Digest for {self.user.username} — week of {self.week_start}"
-
-
-class LeaderboardArchive(models.Model):
-    """Stores historical monthly leaderboard snapshots per user."""
-
-    user = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name="leaderboard_archives",
-    )
-    year = models.PositiveIntegerField()
-    month = models.PositiveIntegerField()
-    month_key = models.CharField(max_length=20, db_index=True)
-    rank = models.PositiveIntegerField()
-    monthly_xp = models.IntegerField(default=0)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ["-year", "-month", "rank"]
-        unique_together = ("user", "year", "month")
-
-    def __str__(self):
-        return f"LeaderboardArchive(user={self.user.username}, period={self.month_key}, rank={self.rank}, xp={self.monthly_xp})"
 
 
 class ProgressBufferDeadLetter(models.Model):

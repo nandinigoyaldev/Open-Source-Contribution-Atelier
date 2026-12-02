@@ -17,7 +17,6 @@ import {
   MapPin,
   Copy,
   Check,
-  Trophy,
   TrendingUp,
   Share2,
   Settings,
@@ -58,9 +57,6 @@ interface UserProfileData {
   }>;
   total_score: number;
   completed_lessons: number;
-  global_rank?: number;
-  percentile_standing?: number;
-  rank_tier?: string;
   streak_days?: number;
   longest_streak?: number;
 }
@@ -119,32 +115,6 @@ export function UserProfilePage() {
   const [activeTab, setActiveTab] = useState<"overview" | "badges" | "activity" | "settings">(
     "overview",
   );
-
-  const getPercentileStanding = (score: number) => {
-    if (score >= 1000) return 5;
-    if (score >= 500) return 10;
-    if (score >= 100) return 25;
-    return 50;
-  };
-
-  const getPercentileBadge = (standing?: number, score: number = 0) => {
-    const value =
-      standing !== undefined && standing !== null ? standing : getPercentileStanding(score);
-    return {
-      standing: value,
-      label: `Top ${value}% Contributor`,
-      tier: value <= 5 ? "elite" : value <= 10 ? "gold" : value <= 25 ? "silver" : "bronze",
-    };
-  };
-
-  const rankBadge = getPercentileBadge(profile?.percentile_standing, profile?.total_score ?? 0);
-
-  const RANK_BADGE_TIERS: Record<string, string> = {
-    elite: "bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow-amber-400/40",
-    gold: "bg-gradient-to-r from-yellow-300 to-amber-500 text-slate-950 shadow-yellow-300/40",
-    silver: "bg-gradient-to-r from-slate-200 to-slate-400 text-slate-900 shadow-slate-300/40",
-    bronze: "bg-gradient-to-r from-orange-400 to-amber-700 text-white shadow-orange-400/40",
-  };
 
   const handleCopyLink = (e?: React.MouseEvent) => {
     e?.stopPropagation();
@@ -322,17 +292,6 @@ export function UserProfilePage() {
                       Staff
                     </span>
                   )}
-                </div>
-
-                {/* RANK PERCENTILE BADGE */}
-                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-3">
-                  <span
-                    data-testid="rank-percentile-badge"
-                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black shadow-sm ${RANK_BADGE_TIERS[rankBadge.tier]}`}
-                  >
-                    <Trophy size={13} className="stroke-[2.5]" />
-                    {rankBadge.label}
-                  </span>
                 </div>
 
                 {/* METADATA (JOINED, TIMEZONE) */}

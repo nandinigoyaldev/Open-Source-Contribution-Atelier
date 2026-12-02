@@ -1,4 +1,4 @@
-import { CheckCircle2, Code, Trophy } from "lucide-react";
+import { CheckCircle2, Code } from "lucide-react";
 import type { PersonalStats } from "./types";
 import { StreakFlame } from "./StreakFlame";
 import "./streakFlame.css";
@@ -48,23 +48,6 @@ export function StatsCards({
           </span>{" "}
           Max: {personalStats.longest_streak || personalStats.streak_days}
         </div>
-      </div>
-
-      <div
-        role="listitem"
-        aria-label={`Atelier rank number ${personalStats.rank}`}
-        className="rounded-[2rem] border-4 border-black bg-white p-6 shadow-card flex flex-col justify-center items-center text-center dark:bg-[#1f1c18] dark:border-[#2e2924] dark:shadow-none hover:-translate-y-0.5 transition-transform"
-      >
-        <Trophy
-          className="w-12 h-12 text-accent mb-2 animate-bounce"
-          aria-hidden="true"
-        />
-        <span className="text-4xl font-black text-accent drop-shadow-[2px_2px_0_#000] dark:drop-shadow-none">
-          #{personalStats.rank}
-        </span>
-        <span className="font-black text-black uppercase tracking-widest text-[9px] mt-1 dark:text-[#c4bbae]">
-          Atelier Rank
-        </span>
       </div>
 
       <div

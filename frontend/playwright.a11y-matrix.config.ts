@@ -8,7 +8,7 @@ import { defineConfig, devices } from "@playwright/test";
  * unchanged. Run this one with `npm run test:a11y:matrix`, or pick browsers:
  *   npm run test:a11y:matrix -- --project=matrix-firefox
  *
- * Supported browsers come from docs/CONTRIBUTING.md (Chrome, Firefox, Safari,
+ * Supported browsers come from CONTRIBUTING.md (Chrome, Firefox, Safari,
  * Edge, mobile browsers). Edge shares Chromium, so it has no project of its own.
  *
  * Env: A11Y_MATRIX_PORT (default 5173) is the port of the Vite dev server.

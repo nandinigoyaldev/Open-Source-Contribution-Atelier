@@ -8,7 +8,7 @@ Run from backend/:
 
 The payloads come from the curriculum files in frontend/public/content and are shaped
 like the API answers that carry them (roadmap, lesson detail, the full lesson list with
-bodies, glossary, quizzes), plus a 100-row leaderboard page with made-up users. Every
+bodies, glossary, and quizzes). Every
 payload goes through AdaptiveCompressionMiddleware.process_response like a real
 request, so the time includes the header work and the random padding, not only the
 codec. The script configures a bare Django settings object, so it needs no database,
@@ -16,7 +16,6 @@ Redis or .env.
 """
 
 import argparse
-import hashlib
 import json
 import os
 import platform
@@ -64,22 +63,6 @@ def lesson_records():
     return records
 
 
-def leaderboard_page(rows=100):
-    page = []
-    for i in range(rows):
-        digest = hashlib.sha256(str(i).encode()).digest()
-        page.append(
-            {
-                "id": 1000 + i,
-                "username": f"contributor-{digest.hex()[:8]}",
-                "prs_merged": digest[0] % 60,
-                "issues_solved": digest[1] % 40,
-                "xp": 50_000 - i * 37,
-            }
-        )
-    return {"count": 4213, "next": "/api/leaderboard/?page=2", "results": page}
-
-
 def as_json(data):
     return json.dumps(data).encode()
 
@@ -92,7 +75,6 @@ def payloads():
         ("401 error body", as_json({"detail": "Authentication credentials missing."})),
         ("quizzes.json", (CONTENT / "quizzes.json").read_bytes()),
         ("glossary.json", (CONTENT / "glossary.json").read_bytes()),
-        ("leaderboard page (100 rows)", as_json(leaderboard_page())),
         ("lesson detail (largest)", as_json(biggest)),
         ("curriculum.json (roadmap)", (CONTENT / "curriculum.json").read_bytes()),
         ("all lessons with bodies", as_json(everything)),

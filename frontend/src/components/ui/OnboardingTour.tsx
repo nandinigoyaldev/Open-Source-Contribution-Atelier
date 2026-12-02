@@ -190,7 +190,7 @@ export function OnboardingTour({
       target: "#tour-stats",
       title: "Track Your Progress 📈",
       content:
-        "Keep your streak alive, merge PRs, and watch your rank climb! Every contribution counts towards your level.",
+        "Keep your streak alive, merge PRs, and track your learning progress. Every contribution helps you build experience.",
       placement: "bottom",
     },
     {

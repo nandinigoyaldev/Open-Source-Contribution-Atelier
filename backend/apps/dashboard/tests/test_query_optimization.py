@@ -27,7 +27,7 @@ def user(db):
 
 @pytest.fixture
 def other_users(db):
-    """Create several additional users to make the rank calculation meaningful."""
+    """Create additional users to check query counts with multiple accounts."""
     users = []
     for i in range(5):
         u = User.objects.create_user(
@@ -63,7 +63,7 @@ def setup_activity(user, other_users):
         title="PR 1", user=user, status=PullRequest.Status.MERGED, issue=issue
     )
 
-    # Give other users varying XP so rank is deterministic
+    # Populate progress for more than one account.
     for i, u in enumerate(other_users):
         LessonProgress.objects.create(
             user=u, lesson=lesson, completed=True, score=(i + 1) * 50
@@ -101,7 +101,6 @@ class TestContributorDashboardStats:
         assert stats["issues_solved"] == 1
         assert stats["prs_merged"] == 1
         assert stats["total_xp"] == 100 + 50 + 10  # lesson_xp + points + bonus_points
-        assert stats["rank"] >= 1
 
     def test_progress_tracker_accuracy(self, api_client, user, setup_activity):
         api_client.force_authenticate(user=user)
@@ -143,7 +142,6 @@ class TestContributorDashboardStats:
         assert stats["prs_merged"] == 0
         assert stats["total_xp"] == 0
         assert stats["streak_days"] == 0
-        assert stats["rank"] >= 1
 
     @override_settings(DEBUG=True)
     def test_query_count_is_bounded_regardless_of_user_count(

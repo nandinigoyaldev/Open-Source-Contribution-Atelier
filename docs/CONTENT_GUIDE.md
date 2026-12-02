@@ -1,10 +1,10 @@
 # Content Contribution Guide
 
-Welcome to the **Open Source Contribution Atelier** content guide! 
+Welcome to the Open Source Contribution Atelier content guide.
 
-For interactive examples, keyboard behavior, labels, focus order, and error text, follow the [accessible lesson authoring guide](ACCESSIBLE_LESSON_AUTHORING.md#interactive-lesson-authoring-reference).
+For interactive examples, keyboard behavior, labels, focus order, and error text, see the [accessible lesson authoring guide](ACCESSIBLE_LESSON_AUTHORING.md).
 
-This project is designed to be fully content-driven. You do **not** need to modify React code or database tables to create, modify, or extend the curriculum. All lessons, modules, and quizzes are parsed dynamically from static JSON and Markdown assets.
+Curriculum lessons, modules, and quizzes are authored in Markdown and JSON. Most content changes do not require React or database changes. If a lesson slug is added or renamed, run the seed-drift check below to keep API data in sync.
 
 ---
 
@@ -33,7 +33,7 @@ frontend/public/content/
 To add a new lesson or create a module:
 
 1. **Register it in `curriculum.json`**:
-   Open [curriculum.json](file:///Users/nandini/Downloads/open/Open-Source-Contribution-Atelier/frontend/public/content/curriculum.json) and add your module or lesson item to the `"modules"` array.
+   Open [`curriculum.json`](../frontend/public/content/curriculum.json) and add your module or lesson item to the `"modules"` array.
    
    Example lesson entry inside a module:
    ```json
@@ -43,7 +43,6 @@ To add a new lesson or create a module:
      "description": "Learn to save your dirty working tree changes temporarily.",
      "difficulty": "intermediate",
      "estimatedMinutes": 8,
-     "points": 20,
      "filePath": "module-2/git-stash-basics.md",
      "expected": "git stash",
      "hint": "Run: git stash"

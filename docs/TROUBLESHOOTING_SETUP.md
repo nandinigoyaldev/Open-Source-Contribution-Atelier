@@ -86,7 +86,7 @@ The in-memory fallback is designed for single-process local development. It has 
 * **Single Process Only**: `InMemoryChannelLayer` and `LocMemCache` store channel groups and cached data in local process memory. Data cannot cross operating system process boundaries.
 * **No Cross-Worker Fan-Out**: In a multi-worker setup (such as production servers with multiple Gunicorn/Uvicorn workers, Daphne web server running alongside Celery background workers, or scaled container clusters):
   * WebSocket messages broadcast in one worker cannot reach client connections held by another worker.
-  * Channels group broadcasts (e.g. real-time notification alerts, leaderboard updates) require a shared message broker like Redis to reach all workers.
+  * Channels group broadcasts (for notifications and maintainer active-peer updates) require a shared message broker like Redis to reach all workers.
 * **Cache Isolation**: `LocMemCache` is isolated to each worker process; cache updates or invalidations made in one process are not visible to other processes.
 * **When Redis Is Required**: If you are testing background worker tasks (such as Celery/worker containers) communicating via Channels or running multi-worker deployments, start Redis (e.g., `docker compose up redis` or a local Redis service) and ensure `REDIS_URL` points to it.
 

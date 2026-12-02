@@ -184,34 +184,3 @@ class TestProgressObjectEndpointsRejectOtherTenant:
         assert not PeerReview.objects.filter(submission=submission).exists()
 
 
-# ---------------------------------------------------------------------------
-# Leaderboard: public ranking only, no private per-user fields
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.django_db
-class TestProgressLeaderboardPrivacy:
-    def test_leaderboard_hides_other_tenant_private_fields(
-        self, authed_client_a, user_a, org_a, lesson, user_b, tenant_b_activity
-    ):
-        other_lesson = Lesson.objects.create(
-            title="Alice lesson",
-            slug="alice-lesson",
-            summary="Fixture",
-            content="Fixture content",
-            difficulty="beginner",
-        )
-        LessonProgress.objects.create(
-            user=user_a,
-            lesson=other_lesson,
-            organization=org_a,
-            completed=True,
-            score=40,
-        )
-        response = authed_client_a.get("/api/progress/leaderboard/")
-        assert response.status_code == 200
-        for entry in response.data["leaderboard"]:
-            assert not PRIVATE_USER_FIELDS & set(entry)
-        assert user_b.email.encode() not in response.content
-        # Personal rank always describes the requester, never another user.
-        assert response.data["personal_rank"]["total_xp"] == 40

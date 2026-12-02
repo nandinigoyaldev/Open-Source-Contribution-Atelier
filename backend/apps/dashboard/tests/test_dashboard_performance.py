@@ -4,8 +4,8 @@ Guards against N+1 query regressions across organizations and learners.
 Every budgeted endpoint must have a justified, bounded query ceiling that is
 independent of the number of learners, organizations, issues, or pull requests.
 
-See docs/backend/DASHBOARD_QUERY_BUDGET.md for instructions on intentional
-query-budget updates.
+See the dashboard query-count section in
+docs/backend/API_PERFORMANCE_BUDGET.md for intentional budget updates.
 """
 
 from datetime import timedelta
@@ -50,9 +50,9 @@ DASHBOARD_QUERY_BUDGETS = {
         "max_queries": 28,
         "reason": (
             "Cold full contributor dashboard with all 7 default fields: "
-            "21 application queries (1 CustomerSubscription check, 8 personal_stats queries "
-            "including 5 XP/completion aggregates, StreakProfile fetch, correlated subquery "
-            "rank calculation, and UserBadge list; 1 assigned_issues list; 1 recent_prs list "
+            "20 application queries (1 CustomerSubscription check, 7 personal_stats queries "
+            "including 5 XP/completion aggregates, StreakProfile fetch, and UserBadge list; "
+            "1 assigned_issues list; 1 recent_prs list "
             "with select_related('issue'); 2 progress_tracker count queries; 5 active_track queries "
             "for season, milestones, and progress; 1 continue_learning query with select_related('lesson'); "
             "and 1 weekly_goal query) plus 5 framework session-persistence queries "
@@ -63,9 +63,8 @@ DASHBOARD_QUERY_BUDGETS = {
         "endpoint": "/api/dashboard/contributor/?fields=personal_stats",
         "max_queries": 16,
         "reason": (
-            "Cold personal_stats field request: 9 application queries (CustomerSubscription, "
-            "5 completion and XP aggregates, StreakProfile fetch, correlated subquery "
-            "leaderboard rank computation across all users, and earned badge slugs) plus "
+            "Cold personal_stats field request: 8 application queries (CustomerSubscription, "
+            "5 completion and XP aggregates, StreakProfile fetch, and earned badge slugs) plus "
             "framework session-persistence queries."
         ),
     },

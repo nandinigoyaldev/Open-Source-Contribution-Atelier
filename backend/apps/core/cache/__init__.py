@@ -4,7 +4,7 @@ from django.core.cache import caches
 class MultiLevelCache:
     """
     A multi-level cache that checks L1 (memory) before L2 (Redis).
-    This drastically reduces network I/O for hot endpoints like leaderboards.
+    This drastically reduces network I/O for hot dashboard endpoints.
     """
 
     def __init__(self, l1_name="l1_memory", l2_name="default"):

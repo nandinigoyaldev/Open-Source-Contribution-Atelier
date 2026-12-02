@@ -61,18 +61,12 @@ test.describe("Authenticated Routes – visual baseline", () => {
           personal_stats: {
             total_xp: 1500,
             streak_days: 5,
-            rank: 1,
             prs_merged: 12,
           },
           assigned_issues: [],
           recent_prs: [],
         },
       });
-    });
-
-    // Stub leaderboard so it renders without a real backend.
-    await authPage.route("**/api/progress/leaderboard/**", async (route) => {
-      await route.fulfill({ status: 200, json: { results: [], count: 0 } });
     });
 
     // Stub community/notifications to prevent spinners.
@@ -84,11 +78,6 @@ test.describe("Authenticated Routes – visual baseline", () => {
   test("dashboard", async ({ authPage }) => {
     await authPage.goto("/dashboard");
     await compareScreenshot(authPage, "auth-dashboard");
-  });
-
-  test("leaderboard", async ({ authPage }) => {
-    await authPage.goto("/leaderboard");
-    await compareScreenshot(authPage, "auth-leaderboard");
   });
 
   test("community", async ({ authPage }) => {

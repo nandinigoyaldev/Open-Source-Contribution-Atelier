@@ -1,6 +1,6 @@
 # Scroll To Top Utility
 
-To enhance navigation on long pages such as lessons, community leaderboards, and dashboard sections, the application includes a responsive `ScrollToTop` action component.
+To enhance navigation on long pages such as lessons, community discussions, and dashboard sections, the application includes a responsive `ScrollToTop` action component.
 
 ## Behavior
 

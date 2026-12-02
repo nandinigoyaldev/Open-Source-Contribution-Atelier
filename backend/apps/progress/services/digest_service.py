@@ -48,7 +48,6 @@ class WeeklyDigestService:
         xp_earned = context.get("xp_earned", 0)
         lessons_completed = context.get("lessons_completed", 0)
         streak = context.get("current_streak", 0)
-        rank = context.get("rank", "-")
 
         lines = [
             f"# Weekly Progress Summary for {username} 📊",
@@ -58,7 +57,6 @@ class WeeklyDigestService:
             f"- **XP Earned**: {xp_earned}",
             f"- **Lessons Completed**: {lessons_completed}",
             f"- **Current Streak**: {streak} days 🔥",
-            f"- **Leaderboard Rank**: #{rank}",
             "",
         ]
 
@@ -111,21 +109,6 @@ class WeeklyDigestService:
         return "\n".join(lines)
 
     @classmethod
-    def get_cached_leaderboard(cls):
-        from django.core.cache import cache
-
-        leaderboard = cache.get("weekly_digest_leaderboard")
-        if not leaderboard:
-            users = (
-                User.objects.filter(is_active=True)
-                .annotate(total_xp=Sum("xp_events__xp_delta"))
-                .order_by("-total_xp")
-            )
-            leaderboard = {u.id: rank for rank, u in enumerate(users, start=1)}
-            cache.set("weekly_digest_leaderboard", leaderboard, 60 * 60)
-        return leaderboard
-
-    @classmethod
     def get_user_digest_context(cls, user: User) -> dict:
         now = timezone.now()
         one_week_ago = now - timedelta(days=7)
@@ -171,15 +154,11 @@ class WeeklyDigestService:
         ]
         badge_names = [b["name"] for b in badges_earned_details]
 
-        # 6. Leaderboard / Total XP
+        # 6. Total XP
         user_total_xp = (
             XPEvent.objects.filter(user=user).aggregate(total=Sum("xp_delta"))["total"]
             or 0
         )
-
-        # Calculate Rank (Optimized via global cache)
-        leaderboard = cls.get_cached_leaderboard()
-        rank = leaderboard.get(user.id, User.objects.count())
 
         # 7. Learning Path / Skill Tree Progress
         total_lessons_count = Lesson.objects.count()
@@ -265,7 +244,6 @@ class WeeklyDigestService:
             "username": user.username,
             "xp_earned": xp_earned,
             "total_xp": user_total_xp,
-            "rank": rank,
             "lessons_completed": lessons_completed,
             "quiz_challenge_count": quiz_challenge_count,
             "current_streak": current_streak,

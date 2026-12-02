@@ -137,7 +137,6 @@ function cssRouteSplittingPlugin(): Plugin {
         dashboard: [
           "src/pages/DashboardPage.tsx",
           "src/pages/AnalyticsDashboardPage.tsx",
-          "src/pages/LeaderboardPage.tsx",
           "src/features/dashboard",
           "src/components/dashboard",
         ],
@@ -182,7 +181,7 @@ function cssRouteSplittingPlugin(): Plugin {
         const lower = selector.toLowerCase();
         if (/auth|login|signup|password|2fa/i.test(lower)) return "auth";
         if (/lesson|quiz|monaco|markdown|katex/i.test(lower)) return "lesson";
-        if (/dashboard|analytic|chart|heatmap|leaderboard/i.test(lower))
+        if (/dashboard|analytic|chart|heatmap/i.test(lower))
           return "dashboard";
         if (/admin|moderation|audit|tenant/i.test(lower)) return "admin";
 

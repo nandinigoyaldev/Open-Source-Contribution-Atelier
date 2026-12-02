@@ -218,18 +218,6 @@ def analyze_submission_plagiarism(submission_id: int):
             break
 
 
-def update_leaderboard_task(user_id, username, xp_delta):
-    """
-    Background task to update Redis leaderboard and broadcast WebSocket event.
-    """
-    try:
-        from apps.progress.services.leaderboard_service import LeaderboardService
-
-        LeaderboardService.update_user_xp(user_id, username, xp_delta)
-    except Exception as exc:
-        logger.error("Failed to update leaderboard in background task: %s", exc)
-
-
 def process_buffered_progress_updates():
     """
     Periodic task to flush batched progress and XP updates from Redis to the database.
@@ -420,18 +408,6 @@ def award_badge_to_users(user_ids, badge_id):
             results["skipped"] += 1
 
     return results
-
-
-@shared_task
-def archive_monthly_leaderboard():
-    """
-    Monthly Celery beat task running on the 1st of each month.
-    Snapshots monthly XP ranks into LeaderboardArchive and resets monthly user XP counters
-    while leaving lifetime XP unchanged.
-    """
-    from apps.progress.services.leaderboard_service import LeaderboardService
-
-    return LeaderboardService.archive_and_reset_monthly_leaderboard()
 
 
 def apply_streak_freezes_task():

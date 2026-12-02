@@ -353,11 +353,11 @@ class CacheTaggingAndInvalidationTests(TestCase):
             set_tagged_cache,
         )
 
-        set_tagged_cache("k1", "v1", ["leaderboard:weekly"], timeout=60)
-        set_tagged_cache("k2", "v2", ["leaderboard:monthly"], timeout=60)
+        set_tagged_cache("k1", "v1", ["content:weekly"], timeout=60)
+        set_tagged_cache("k2", "v2", ["content:monthly"], timeout=60)
         set_tagged_cache("k3", "v3", ["user:1"], timeout=60)
 
-        invalidate_tag("leaderboard:*")
+        invalidate_tag("content:*")
 
         self.assertIsNone(get_tagged_cache("k1"))
         self.assertIsNone(get_tagged_cache("k2"))
@@ -387,6 +387,5 @@ class CacheTaggingAndInvalidationTests(TestCase):
         # Save a User to trigger the signal
         u = User.objects.create_user(username="temp_cache_user", password="pwd")
 
-        # Verify user:id and leaderboard:* tags are queued for invalidation
+        # Verify the user cache tag is queued for invalidation.
         mock_delay.assert_any_call(f"user:{u.id}")
-        mock_delay.assert_any_call("leaderboard:*")

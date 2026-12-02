@@ -12,7 +12,6 @@ from graphene_django.views import GraphQLView
 from apps.billing.views import CheckoutSessionView
 from apps.billing.webhooks import stripe_webhook
 from apps.content.views_notes import LessonNoteAPIView
-from apps.dashboard.views import LeaderboardView
 
 from .health_view import health_view
 from .version_view import api_versions_view, version_view
@@ -34,8 +33,6 @@ api_v1_patterns = [
     path("versions/", api_versions_view, name="versions-discovery"),
     path("api/version/", version_view, name="version"),
     path("api/versions/", api_versions_view, name="root-api-versions"),
-    # ── Leaderboard ────────────────────────────────────────────────────────────
-    path("api/leaderboard/", LeaderboardView.as_view(), name="leaderboard"),
     # ── Authentication ─────────────────────────────────────────────────────────
     path("accounts/", include("allauth.urls")),
     path("api/auth/sso/", include("apps.organizations.sso_urls")),

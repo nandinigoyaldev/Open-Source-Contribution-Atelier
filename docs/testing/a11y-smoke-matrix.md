@@ -4,7 +4,7 @@ A small Playwright suite (tag `@a11y-smoke`) that runs the same sign in and less
 
 ## Browsers
 
-`docs/CONTRIBUTING.md` lists Chrome, Firefox, Safari, Edge and mobile browsers as the browsers to verify. Edge runs on Chromium, so it has no project of its own.
+`CONTRIBUTING.md` lists Chrome, Firefox, Safari, Edge, and mobile browsers to verify. Edge runs on Chromium, so it has no project of its own.
 
 | Project                | Engine   | Profile         |
 | ---------------------- | -------- | --------------- |

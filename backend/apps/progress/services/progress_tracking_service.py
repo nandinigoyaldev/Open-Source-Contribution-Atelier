@@ -202,7 +202,7 @@ class ProgressTrackingService:
                 lesson_slug = item["lesson_slug"]
                 completed = item.get("completed", True)
                 # Scores are derived from completion state; clients cannot set
-                # authoritative leaderboard values.
+                # authoritative progress values.
                 base_score = 100 if completed else 0
                 expected_version = item.get("expected_version")
 

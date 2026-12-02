@@ -76,6 +76,6 @@ body:
       description: Relevant files, components, or documentation links to help the contributor get started.
       placeholder: |
         - Files: `frontend/src/pages/...` or `backend/apps/...`
-        - Docs: `docs/CONTRIBUTING.md`
+        - Docs: `CONTRIBUTING.md`
     validations:
       required: false

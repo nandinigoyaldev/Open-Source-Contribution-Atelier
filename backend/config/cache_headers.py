@@ -20,7 +20,6 @@ class APICacheControlMiddleware:
         "/api/dashboard/admin/": 300,  # 5 min — admin stats
         "/api/dashboard/contributor/": 300,  # 5 min — contributor stats
         "/api/dashboard/landing-stats/": 300,  # 5 min — public landing stats
-        "/api/leaderboard/": 300,  # 5 min — leaderboard
         "/api/content/": 3600,  # 1 hour — static curriculum content
         "/api/challenges/today/": 300,  # 5 min — daily challenge
         "/api/recommendations/": 300,  # 5 min — recommendations

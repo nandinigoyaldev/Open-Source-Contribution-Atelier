@@ -1498,10 +1498,6 @@ if TESTING:
 from celery.schedules import crontab
 
 CELERY_BEAT_SCHEDULE = {
-    "archive-monthly-leaderboard": {
-        "task": "apps.progress.tasks.archive_monthly_leaderboard",
-        "schedule": crontab(minute=0, hour=0, day_of_month="1"),
-    },
     "recover-stale-notification-deliveries": {
         "task": "apps.notifications.tasks.recover_stale_deliveries",
         "schedule": 300.0,

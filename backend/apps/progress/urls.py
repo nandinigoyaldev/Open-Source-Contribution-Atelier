@@ -19,11 +19,9 @@ from .views import (
     CommunityStatsView,
     ContributorTimelineView,
     DailyLessonStatsView,
-    GitHubLeaderboardView,
     HeatmapCSVExportView,
     HeatmapView,
     HelpRequestListCreateView,
-    LeaderboardView,
     LessonBookmarkView,
     MentorHelpRequestListView,
     MyCertificateView,
@@ -46,12 +44,6 @@ from .views import (
 urlpatterns = [
     path("activity/", ActivityTimelineView.as_view(), name="activity-timeline"),
     # Badges
-    path("leaderboard/", LeaderboardView.as_view(), name="leaderboard"),
-    path(
-        "leaderboard/github/",
-        GitHubLeaderboardView.as_view(),
-        name="github-leaderboard",
-    ),
     path("weekly-goal/", WeeklyGoalView.as_view(), name="weekly-goal"),
     path("buffer-metrics/", BufferMetricsView.as_view(), name="buffer-metrics"),
     path(

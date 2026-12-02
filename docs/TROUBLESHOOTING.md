@@ -151,7 +151,7 @@ For a complete architectural reference, runtime failover mechanics, and in-depth
 
 ### Symptoms
 - Backend logs show Redis connection errors during WebSocket connect
-- Realtime notifications / leaderboard fail hard when Redis is stopped
+- Cross-worker notification delivery and active-peer updates are unavailable when Redis is stopped
 
 ### Expected (after graceful fallback)
 - If Redis is unreachable at startup, Channels uses **InMemoryChannelLayer** and LocMem cache (warning logged).

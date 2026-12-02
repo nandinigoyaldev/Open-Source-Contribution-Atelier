@@ -9,7 +9,6 @@ const CRITICAL_ROUTES = [
   "/dashboard",
   "/lessons",
   "/community",
-  "/leaderboard",
   "/search",
 ];
 

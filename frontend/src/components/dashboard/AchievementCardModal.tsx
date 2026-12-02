@@ -93,10 +93,9 @@ export function AchievementCardModal({
       ctx.fillText(value, x + 20, y + 90);
     };
 
-    statBox(50, 220, "Rank", `#${personalStats.rank}`, "#FFFFFF");
-    statBox(220, 220, "XP", `${personalStats.total_xp}`, "#FFEBC2");
-    statBox(390, 220, "PRs Merged", `${personalStats.prs_merged}`, "#c3c0ff");
-    statBox(560, 220, "Streak", `${personalStats.streak_days}`, "#FFFFFF");
+    statBox(100, 220, "XP", `${personalStats.total_xp}`, "#FFEBC2");
+    statBox(325, 220, "PRs Merged", `${personalStats.prs_merged}`, "#c3c0ff");
+    statBox(550, 220, "Streak", `${personalStats.streak_days}`, "#FFFFFF");
 
     // Footer
     ctx.fillStyle = "#000000";

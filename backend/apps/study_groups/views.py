@@ -29,7 +29,6 @@ from .serializers import (
     GroupChallengeSerializer,
     GroupGoalSerializer,
     GroupInviteSerializer,
-    GroupLeaderboardSerializer,
     GroupMembershipSerializer,
     GroupMessageSerializer,
     GroupResourceSerializer,
@@ -44,7 +43,6 @@ from .services import (
     accept_invite,
     create_invite,
     discover_groups,
-    get_group_leaderboard,
     get_group_stats,
     get_platform_group_stats,
     record_group_activity,
@@ -439,26 +437,6 @@ class ChallengeJoinView(views.APIView):
         )
 
 
-class ChallengeLeaderboardView(views.APIView):
-    """Get the leaderboard for a group challenge."""
-
-    permission_classes = [permissions.IsAuthenticated]
-
-    def get(self, request, group_id, challenge_id):
-        participants = (
-            GroupChallengeParticipant.objects.filter(
-                challenge_id=challenge_id,
-                challenge__group_id=group_id,
-            )
-            .select_related("user")
-            .order_by("-current_value")
-        )
-
-        return Response(
-            GroupChallengeParticipantSerializer(participants, many=True).data
-        )
-
-
 # ---------------------------------------------------------------------------
 #  Goals
 # ---------------------------------------------------------------------------
@@ -533,30 +511,6 @@ class GroupStatsView(views.APIView):
 
         stats = get_group_stats(group)
         return Response(GroupStatsSerializer(stats).data)
-
-
-class GroupLeaderboardView(views.APIView):
-    """Get the group leaderboard."""
-
-    permission_classes = [permissions.IsAuthenticated]
-
-    def get(self, request, group_id):
-        period = request.query_params.get("period", "all_time")
-        try:
-            group = StudyGroup.objects.get(id=group_id)
-        except StudyGroup.DoesNotExist:
-            return Response(
-                {"error": "Group not found."},
-                status=status.HTTP_404_NOT_FOUND,
-            )
-
-        leaderboard = get_group_leaderboard(group, period=period)
-        return Response(
-            {
-                "period": period,
-                "entries": leaderboard,
-            }
-        )
 
 
 class GroupDiscoverView(views.APIView):

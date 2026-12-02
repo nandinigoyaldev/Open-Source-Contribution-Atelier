@@ -28,7 +28,6 @@ export const mockContributorDashboardStats = {
     prs_merged: 2,
     total_xp: 250,
     streak_days: 4,
-    rank: 1,
   },
   assigned_issues: [
     {

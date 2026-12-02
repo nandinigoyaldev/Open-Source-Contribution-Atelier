@@ -1,9 +1,7 @@
 # Progress App API — Endpoint Reference
 
-This document describes the **Progress** app API endpoints related to:
-- Leaderboard
-- Daily stats
-- Certificates (public verification + authenticated “my certificate”)
+This document describes the Progress API endpoints for daily stats, certificates,
+and user-owned progress records.
 
 > Base path (typical): `/api/progress`
 
@@ -18,57 +16,6 @@ If you’re using DRF SimpleJWT, unauthenticated requests typically result in:
 - or `403 Forbidden` (authenticated but not allowed)
 
 Public certificate verification allows no authentication.
-
----
-
-## Leaderboard
-### GET `/api/progress/leaderboard/`
-
-**View:** `LeaderboardView`
-
-**Permissions:** `IsAuthenticatedOrReadOnly`
-- Anonymous users may access the leaderboard.
-- Authenticated users also receive `personal_rank` when **no** username search is applied.
-
-#### Query Parameters
-| Name | Type | Default | Description |
-|------|------|---------|-------------|
-| `time_period` | string | `all_time` | Time aggregation window used by the leaderboard service. |
-| `username` | string | — | If provided, filters/suggests ranking for matching username(s). When `username` is provided, `personal_rank` is omitted. |
-| `page` | integer | `1` | Page number (1-indexed). |
-| `limit` | integer | `50` | Page size. |
-
-#### Response (200)
-```json
-{
-  "leaderboard": [
-    // array entries returned by LeaderboardService
-  ],
-  "personal_rank": null,
-  "page": 1,
-  "limit": 50,
-  "total_users": 1234,
-  "total_pages": 25
-}
-```
-
-**Fields**
-- `leaderboard`: array of leaderboard rows returned by the backend service.
-- `personal_rank`:
-  - an integer rank for the authenticated user when `username` is **not** provided
-  - otherwise `null`
-- `page`, `limit`: echoed pagination params
-- `total_users`: total users matched by the leaderboard service
-- `total_pages`: computed from `total_users` and `limit`
-
-#### Notes / Edge Cases
-- If `username` is set, `personal_rank` is not computed.
-
-#### Example Request
-```http
-GET /api/progress/leaderboard/?time_period=all_time&page=1&limit=20
-Authorization: Bearer <token>
-```
 
 ---
 

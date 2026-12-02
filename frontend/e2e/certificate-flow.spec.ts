@@ -12,7 +12,6 @@ test.describe("Certificate Generation & Verification E2E Flow", () => {
         personal_stats: {
           total_xp: 5000,
           streak_days: 10,
-          rank: 1,
           prs_merged: 5,
         },
         assigned_issues: [],

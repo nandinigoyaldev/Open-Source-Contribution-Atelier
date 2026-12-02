@@ -3,7 +3,7 @@ Cross-tenant regression tests for dashboard endpoints (issue #3144).
 
 A signed-in member of Org A must only see their own contributor dashboard,
 must be rejected from admin/analytics endpoints, and must not see private
-per-user fields of Org B members on the leaderboard. Uses the shared tenant
+per-user fields of Org B members. Uses the shared tenant
 fixtures from ``backend/conftest.py``.
 """
 
@@ -108,13 +108,3 @@ class TestDashboardAnalyticsRejectTenantMember:
         assert response.status_code == 403
 
 
-@pytest.mark.django_db
-class TestDashboardLeaderboardPrivacy:
-    def test_leaderboard_hides_other_tenant_private_fields(
-        self, authed_client_a, user_b, tenant_b_dashboard_data
-    ):
-        response = authed_client_a.get("/api/leaderboard/")
-        assert response.status_code == 200
-        for entry in response.data["results"]:
-            assert not PRIVATE_USER_FIELDS & set(entry)
-        assert user_b.email.encode() not in response.content

@@ -28,9 +28,9 @@ import { ResponsiveTable } from "../components/ui/ResponsiveTable";
   emptyMessage="No users found."
   columns={[
     {
-      header: "Rank",
-      accessor: "rank",
-      label: "User Rank", // Optional: Overrides header for mobile view
+      header: "User",
+      accessor: "username",
+      label: "User name", // Optional: Overrides header for mobile view
     },
     {
       header: "Actions",

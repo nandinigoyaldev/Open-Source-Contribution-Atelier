@@ -1,8 +1,8 @@
 """
 Study Groups & Collaborative Learning models.
 
-Enables users to form study groups, share resources, track collective
-progress, and compete on group leaderboards.
+Enables users to form study groups, share resources, and track collective
+progress.
 """
 
 from __future__ import annotations
@@ -78,15 +78,11 @@ class StudyGroup(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ["-member_count", "-total_xp"]
+        ordering = ["name"]
         indexes = [
             models.Index(
                 fields=["visibility", "-member_count"],
                 name="idx_sg_vis_member",
-            ),
-            models.Index(
-                fields=["category", "-total_xp"],
-                name="idx_sg_cat_xp",
             ),
         ]
 
@@ -157,7 +153,7 @@ class GroupMembership(models.Model):
 
     class Meta:
         unique_together = ("user", "group")
-        ordering = ["-total_xp_contributed"]
+        ordering = ["joined_at"]
 
     def __str__(self):
         return f"{self.user.username} in {self.group.name} ({self.role})"

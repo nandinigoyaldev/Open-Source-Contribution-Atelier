@@ -99,43 +99,6 @@ def send_daily_digest_task(user_id: int):
 
 
 @shared_task
-@distributed_lock("leaderboard_recalculation", timeout=300, retry_count=3)
-def recalculate_leaderboard_task():
-    """Recalculate leaderboard with distributed lock."""
-    from django.contrib.auth.models import User
-    from django.db.models import Count, Sum
-
-    from apps.dashboard.models import Leaderboard
-    from apps.progress.models import LessonProgress
-
-    logger.info("Starting leaderboard recalculation")
-
-    user_scores = (
-        LessonProgress.objects.values("user")
-        .annotate(total_score=Sum("score"), completed_lessons=Count("id"))
-        .order_by("-total_score")
-    )
-
-    for user_data in user_scores:
-        try:
-            user = User.objects.get(id=user_data["user"])
-            Leaderboard.objects.update_or_create(
-                user=user,
-                defaults={
-                    "points": user_data["total_score"] or 0,
-                    "completed_lessons": user_data["completed_lessons"] or 0,
-                    "updated_at": timezone.now(),
-                },
-            )
-        except User.DoesNotExist:
-            continue
-
-    top_users = Leaderboard.objects.select_related("user").order_by("-points")[:100]
-    logger.info(f"Leaderboard recalculated with {len(top_users)} top users")
-    return {"total_users": len(user_scores), "top_users": len(top_users)}
-
-
-@shared_task
 @distributed_lock("badge_evaluation:{user_id}", timeout=60, retry_count=5)
 def evaluate_badges_task(user_id: int):
     """Evaluate badges with distributed lock."""

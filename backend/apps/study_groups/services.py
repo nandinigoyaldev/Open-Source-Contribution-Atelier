@@ -1,8 +1,7 @@
 """
 Study Groups services.
 
-Group analytics, leaderboard computation, activity tracking,
-and collective goal progress updates.
+Group analytics, activity tracking, and collective goal progress updates.
 """
 
 from __future__ import annotations
@@ -49,21 +48,6 @@ def get_group_stats(group) -> dict[str, Any]:
     # Active members this week (users who had any activity)
     active_this_week = recent_activities.values("user").distinct().count()
 
-    # Member contributions leaderboard
-    leaderboard = list(
-        members.select_related("user")
-        .order_by("-total_xp_contributed")[:20]
-        .values(
-            "user__id",
-            "user__username",
-            "nickname",
-            "total_xp_contributed",
-            "total_minutes_contributed",
-            "lessons_completed",
-            "quizzes_passed",
-        )
-    )
-
     # XP earned this week
     weekly_xp = (
         recent_activities.filter(activity_type="xp").aggregate(total=Sum("xp_value"))[
@@ -91,7 +75,6 @@ def get_group_stats(group) -> dict[str, Any]:
         "weekly_xp": weekly_xp,
         "streak_days": group.streak_days,
         "lessons_completed": sum(m.lessons_completed for m in members),
-        "leaderboard": leaderboard,
         "active_challenges": active_challenges,
         "top_resource": (
             {
@@ -205,92 +188,6 @@ def _update_goal_progress(group, goal):
         goal.save()
     else:
         goal.save(update_fields=["current_value", "updated_at"])
-
-
-# ---------------------------------------------------------------------------
-#  Group Leaderboard
-# ---------------------------------------------------------------------------
-
-
-def get_group_leaderboard(group, period="all_time") -> list[dict[str, Any]]:
-    """Return the group leaderboard for the specified period."""
-    from .models import GroupActivity, GroupMembership
-
-    members = GroupMembership.objects.filter(
-        group=group, status="active"
-    ).select_related("user")
-
-    if period == "weekly":
-        week_ago = timezone.now() - timedelta(days=7)
-        activities = GroupActivity.objects.filter(
-            group=group,
-            activity_type="xp",
-            created_at__gte=week_ago,
-        )
-        xp_by_user = dict(
-            activities.values("user_id")
-            .annotate(total=Sum("xp_value"))
-            .values_list("user_id", "total")
-        )
-
-        leaderboard = []
-        for m in members:
-            xp = xp_by_user.get(m.user_id, 0)
-            leaderboard.append(
-                {
-                    "user_id": m.user_id,
-                    "username": m.user.username,
-                    "nickname": m.nickname or m.user.username,
-                    "xp": xp,
-                    "role": m.role,
-                }
-            )
-        leaderboard.sort(key=lambda x: x["xp"], reverse=True)
-
-    elif period == "monthly":
-        month_ago = timezone.now() - timedelta(days=30)
-        activities = GroupActivity.objects.filter(
-            group=group,
-            activity_type="xp",
-            created_at__gte=month_ago,
-        )
-        xp_by_user = dict(
-            activities.values("user_id")
-            .annotate(total=Sum("xp_value"))
-            .values_list("user_id", "total")
-        )
-
-        leaderboard = []
-        for m in members:
-            xp = xp_by_user.get(m.user_id, 0)
-            leaderboard.append(
-                {
-                    "user_id": m.user_id,
-                    "username": m.user.username,
-                    "nickname": m.nickname or m.user.username,
-                    "xp": xp,
-                    "role": m.role,
-                }
-            )
-        leaderboard.sort(key=lambda x: x["xp"], reverse=True)
-
-    else:  # all_time
-        leaderboard = [
-            {
-                "user_id": m.user_id,
-                "username": m.user.username,
-                "nickname": m.nickname or m.user.username,
-                "xp": m.total_xp_contributed,
-                "lessons": m.lessons_completed,
-                "quizzes": m.quizzes_passed,
-                "minutes": m.total_minutes_contributed,
-                "role": m.role,
-            }
-            for m in members
-        ]
-        leaderboard.sort(key=lambda x: x["xp"], reverse=True)
-
-    return leaderboard
 
 
 # ---------------------------------------------------------------------------

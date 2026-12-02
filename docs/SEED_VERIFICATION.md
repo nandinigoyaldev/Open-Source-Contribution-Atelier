@@ -20,8 +20,8 @@ slug and exactly one of each required exercise title. Dashboard checks cover the
 five demo users, five demo lessons/exercises, expected completed progress for
 Alice/Bob/Charlie, Alice's active demo certificate, and the representative solved
 issue/merged-PR relationship used by charts. Extra contributor data is allowed.
-This is a structural smoke check, not a full content checksum, Redis leaderboard
-check, or production integrity audit. Dashboard fixture names live alongside the
+This is a structural smoke check, not a full content checksum or production
+integrity audit. Dashboard fixture names live alongside the
 verification command; update them if `seed_dashboard` changes its demo dataset.
 
 For a **disposable local database**, populate missing data with:

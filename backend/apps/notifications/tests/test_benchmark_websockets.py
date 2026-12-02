@@ -36,8 +36,8 @@ async def test_benchmark_websockets_run_benchmark_metrics():
         clients_count=3,
         broadcasts_count=2,
         delay=0.01,
-        endpoint="/ws/leaderboard/",
-        group_name="leaderboard",
+        endpoint="/ws/active-peers/",
+        group_name="active_peers",
         timeout=3.0,
     )
 

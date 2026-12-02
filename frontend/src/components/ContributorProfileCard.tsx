@@ -8,7 +8,6 @@ interface Props {
   avatarUrl?: string;
   coverImageUrl?: string | null;
   maxXP?: number;
-  rank?: string;
 }
 
 const BADGE_COLOURS: Record<string, string> = {
@@ -28,14 +27,6 @@ const getDefaultBadgeColour = (index: number): string => {
     "bg-cyan-100 text-cyan-800 border-cyan-300",
   ];
   return colours[index % colours.length];
-};
-
-const getRankFromXP = (xp: number) => {
-  if (xp >= 5000) return { label: "Legend", colour: "text-yellow-500" };
-  if (xp >= 3000) return { label: "Expert", colour: "text-purple-500" };
-  if (xp >= 1500) return { label: "Advanced", colour: "text-blue-600" };
-  if (xp >= 500) return { label: "Intermediate", colour: "text-green-500" };
-  return { label: "Beginner", colour: "text-gray-500" };
 };
 
 const getInitials = (name: string) => {
@@ -58,12 +49,9 @@ const ContributorProfileCard: React.FC<Props> = ({
   avatarUrl,
   coverImageUrl,
   maxXP = 5000,
-  rank,
 }) => {
   const initials = getInitials(name);
   const xpPercent = getXPProgress(xp, maxXP);
-  const rankInfo = getRankFromXP(xp);
-  const displayRank = rank ?? rankInfo.label;
 
   return (
     <article className="w-80 rounded-2xl bg-white shadow-lg border hover:shadow-xl transition">
@@ -94,8 +82,6 @@ const ContributorProfileCard: React.FC<Props> = ({
       {/* BODY */}
       <div className="p-4 text-center">
         <h2 className="text-lg font-bold">{name}</h2>
-
-        <p className={`text-sm ${rankInfo.colour}`}>{displayRank}</p>
 
         {/* XP */}
         <p className="text-sm mt-2">XP: {xp}</p>

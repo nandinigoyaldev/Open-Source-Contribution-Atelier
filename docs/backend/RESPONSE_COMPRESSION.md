@@ -49,7 +49,6 @@ so read the times as rough):
 
 | payload                       | raw     | gzip            | br q5           | br q11           |
 | ----------------------------- | ------- | --------------- | --------------- | ---------------- |
-| leaderboard page (100 rows)   | 10,210  | 1,902 / 0.08 ms | 1,589 / 0.13 ms | 1,325 / 9.3 ms   |
 | curriculum.json (roadmap)     | 26,374  | 6,630 / 0.51 ms | 6,309 / 0.48 ms | 5,324 / 28 ms    |
 | all lessons with their bodies | 98,805  | 32,939 / 3.4 ms | 31,609 / 2.1 ms | 27,565 / 109 ms  |
 

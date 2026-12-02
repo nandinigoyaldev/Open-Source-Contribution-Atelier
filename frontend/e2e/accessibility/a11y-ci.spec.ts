@@ -8,7 +8,6 @@ const TARGET_ROUTES = [
   { name: "Challenges", path: "/challenges" },
   { name: "Contributor Sandbox", path: "/contributor-sandbox" },
   { name: "Community", path: "/community" },
-  { name: "Leaderboard", path: "/leaderboard" },
   { name: "Chat", path: "/chat" },
 ];
 

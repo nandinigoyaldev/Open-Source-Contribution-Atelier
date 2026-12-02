@@ -7,7 +7,6 @@ from django.db import connections
 from config.db_router import PrimaryReplicaRouter
 
 VIEW_REPRESENTATIVE_MODELS = {
-    "LeaderboardView": "dashboard.Issue",
     "ContributorDashboardView": "dashboard.PullRequest",
     "CommunityStatsView": "progress.DailyActivity",
     "AuditEventListView": "audit.AuditEvent",

@@ -46,22 +46,6 @@ class QueryCountTest(TransactionTestCase):
             f"Endpoint '{endpoint}' exceeded query budget: executed {count} queries, expected <= 25",
         )
 
-    def test_leaderboard_query_count(self):
-        """Test leaderboard endpoint doesn't make too many queries."""
-        endpoint = reverse("leaderboard")
-        count, response = self._count_queries(self.client.get, endpoint)
-
-        self.assertEqual(
-            response.status_code,
-            200,
-            f"Expected 200 from endpoint '{endpoint}', got {response.status_code}",
-        )
-        self.assertLessEqual(
-            count,
-            15,
-            f"Endpoint '{endpoint}' exceeded query budget: executed {count} queries, expected <= 15",
-        )
-
     def test_progress_query_count(self):
         """Test progress endpoint doesn't make too many queries."""
         try:

@@ -51,6 +51,7 @@ describe("ShopPage Tooltips & Requirements", () => {
   it("does not offer contributor-ranking badges", async () => {
     renderWithQueryClient(<ShopPage />);
 
+    await screen.findByText("Title: Master Architect 🛠️");
     expect(
       screen.queryByText(/Diamond Contributor Badge|Vanguard Crest/i),
     ).not.toBeInTheDocument();

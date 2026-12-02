@@ -2,7 +2,6 @@ import type { Locator, Page } from "@playwright/test";
 import {
   mockAdminDashboardStats,
   mockContributorDashboardStats,
-  mockLeaderboard,
 } from "../../src/mocks/fixtures/dashboard";
 import {
   expectAnnounced,
@@ -60,7 +59,6 @@ async function openDashboardData(page: Page): Promise<string> {
     mockContributorDashboardStats,
   );
   await respondWith(page, "**/api/dashboard/admin/", mockAdminDashboardStats);
-  await respondWith(page, "**/api/leaderboard/**", mockLeaderboard);
   await respondWith(page, "**/api/progress/weekly-goal/", {
     id: 1,
     week_start_date: "2026-06-01",

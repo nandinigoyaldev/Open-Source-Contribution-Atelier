@@ -308,14 +308,8 @@ class GroupStatsSerializer(serializers.Serializer):
     weekly_xp = serializers.IntegerField()
     streak_days = serializers.IntegerField()
     lessons_completed = serializers.IntegerField()
-    leaderboard = serializers.ListField()
     active_challenges = serializers.IntegerField()
     top_resource = serializers.DictField(allow_null=True)
-
-
-class GroupLeaderboardSerializer(serializers.Serializer):
-    period = serializers.CharField()
-    entries = serializers.ListField()
 
 
 class GroupDiscoverSerializer(serializers.Serializer):

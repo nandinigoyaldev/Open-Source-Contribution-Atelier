@@ -13,7 +13,6 @@ from rest_framework.test import APIClient
 from apps.study_groups.models import (
     GroupActivity,
     GroupChallenge,
-    GroupChallengeParticipant,
     GroupInvite,
     GroupMembership,
     GroupMessage,
@@ -427,33 +426,6 @@ class ChallengeJoinViewTest(BaseStudyGroupTest):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
 
-class ChallengeLeaderboardViewTest(BaseStudyGroupTest):
-    """Tests for ChallengeLeaderboardView."""
-
-    def test_get_leaderboard(self):
-        challenge = GroupChallenge.objects.create(
-            group=self.group,
-            created_by=self.user,
-            title="LB",
-            description="",
-            target_value=10,
-            start_date=timezone.now(),
-            end_date=timezone.now() + timedelta(days=7),
-        )
-        GroupChallengeParticipant.objects.create(
-            challenge=challenge,
-            user=self.user,
-            current_value=8,
-        )
-        url = reverse(
-            "study_groups:challenge-leaderboard",
-            args=[self.group.id, challenge.id],
-        )
-        response = self.client.get(url)
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.data), 1)
-
-
 class GroupGoalListCreateViewTest(BaseStudyGroupTest):
     """Tests for GroupGoalListCreateView."""
 
@@ -527,21 +499,6 @@ class GroupStatsViewTest(BaseStudyGroupTest):
         url = reverse("study_groups:group-stats", args=[9999])
         response = self.client.get(url)
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
-
-
-class GroupLeaderboardViewTest(BaseStudyGroupTest):
-    """Tests for GroupLeaderboardView."""
-
-    def test_get_leaderboard(self):
-        url = reverse("study_groups:group-leaderboard", args=[self.group.id])
-        response = self.client.get(url)
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertIn("entries", response.data)
-
-    def test_weekly_leaderboard(self):
-        url = reverse("study_groups:group-leaderboard", args=[self.group.id])
-        response = self.client.get(url, {"period": "weekly"})
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
 
 
 class GroupDiscoverViewTest(BaseStudyGroupTest):

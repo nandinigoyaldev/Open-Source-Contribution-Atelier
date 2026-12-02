@@ -64,14 +64,14 @@ class Command(BaseCommand):
         parser.add_argument(
             "--endpoint",
             type=str,
-            default="/ws/leaderboard/",
-            help="WebSocket endpoint path to benchmark (default: /ws/leaderboard/)",
+            default="/ws/active-peers/",
+            help="WebSocket endpoint path to benchmark (default: /ws/active-peers/)",
         )
         parser.add_argument(
             "--group",
             type=str,
-            default="leaderboard",
-            help="Channel layer group name for broadcasts (default: leaderboard)",
+            default="active_peers",
+            help="Channel layer group name for broadcasts (default: active_peers)",
         )
         parser.add_argument(
             "--timeout",
@@ -179,7 +179,7 @@ class Command(BaseCommand):
         for round_idx in range(broadcasts_count):
             t_send = time.perf_counter()
             msg_payload = {
-                "type": "leaderboard_update",
+                "type": "active_peer_update",
                 "event": "benchmark_broadcast",
                 "user_id": user.id,
                 "username": user.username,

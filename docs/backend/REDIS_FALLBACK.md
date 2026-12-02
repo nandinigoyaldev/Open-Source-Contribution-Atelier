@@ -115,7 +115,7 @@ While HTTP endpoints and basic local single-tab WebSocket connections function u
 
 ### 2. Client Degradation on Mid-Process Failover
 - When `ResilientChannelLayer` degrades to in-memory mode, or when group registration fails:
-  - WebSocket consumers in `apps.notifications.consumers` (`NotificationConsumer`, `LeaderboardConsumer`) detect the degradation via `channel_safety.safe_group_add`.
+  - `NotificationConsumer` detects the degradation via `channel_safety.safe_group_add`.
   - The server sends a connection payload containing `"degraded": true`:
     ```json
     {
@@ -124,7 +124,7 @@ While HTTP endpoints and basic local single-tab WebSocket connections function u
       "message": "Realtime updates degraded; please poll HTTP endpoints."
     }
     ```
-  - Frontend clients receiving `"degraded": true` must fall back to periodic HTTP polling (e.g. `GET /api/notifications/` or `GET /api/leaderboard/`).
+  - Frontend clients receiving `"degraded": true` should fall back to periodic HTTP polling for notifications. Admin active-peer counts may not include connections handled by other processes.
 
 ### 3. Ephemeral State and Zero Message Persistence
 - Any channel group subscriptions or pending channel messages held in `InMemoryChannelLayer` are immediately lost whenever the web process restarts or Django's auto-reloader detects code changes.

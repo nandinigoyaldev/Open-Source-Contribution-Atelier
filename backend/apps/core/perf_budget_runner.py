@@ -52,7 +52,6 @@ ROUTES: Sequence[Route] = (
     Route("health-legacy", "/health/legacy/"),
     Route("lessons-list", "/api/content/published-lessons/"),
     Route("lesson-detail", "/api/content/published-lessons/{lesson_id}/"),
-    Route("leaderboard", "/api/leaderboard/"),
     Route("content-search", "/api/content/search/?q=lesson"),
     Route("learning-paths", "/api/content/learning-paths/"),
     Route("progress-badges", "/api/progress/badges/"),

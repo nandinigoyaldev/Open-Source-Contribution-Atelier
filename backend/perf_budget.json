@@ -12,11 +12,6 @@
       "max_queries": 58,
       "reason": "Initial budget (paginated published lessons list). Measured on main with the seeded dataset, then about 3.5x the local p95 for slower shared CI runners; max_queries is the exact count measured."
     },
-    "leaderboard": {
-      "p95_ms": 60,
-      "max_queries": 7,
-      "reason": "Initial budget (cold leaderboard page, cache cleared before each request). Measured on main with the seeded dataset, then about 3.5x the local p95 for slower shared CI runners; max_queries is the exact count measured."
-    },
     "lesson-detail": {
       "p95_ms": 40,
       "max_queries": 8,

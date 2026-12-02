@@ -50,7 +50,6 @@ class WeeklyDigestServiceTests(TestCase):
         self.assertEqual(context["quiz_challenge_count"], 0)
         self.assertEqual(context["current_streak"], 0)
         self.assertEqual(len(context["badges_earned"]), 0)
-        self.assertEqual(context["rank"], 1)
         self.assertEqual(
             len(context["new_content"]), 4
         )  # Created all 4 lessons recently in setup
@@ -101,7 +100,6 @@ class WeeklyDigestServiceTests(TestCase):
         self.assertEqual(context["lessons_completed"], 1)  # Only recent one
         self.assertEqual(context["quiz_challenge_count"], 1)  # One exercise
         self.assertEqual(context["current_streak"], 5)
-        self.assertEqual(context["rank"], 1)
         self.assertEqual(len(context["new_content"]), 4)
         self.assertIn("First Steps", context["badges_earned"])
         self.assertNotIn("Old Badge", context["badges_earned"])

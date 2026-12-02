@@ -10,7 +10,6 @@ test.describe("Navigation", () => {
         personal_stats: {
           total_xp: 1500,
           streak_days: 5,
-          rank: 1,
           prs_merged: 12,
         },
         assigned_issues: [],

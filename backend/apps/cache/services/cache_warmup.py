@@ -124,13 +124,6 @@ class CacheWarmupService:
         badge_data = UserBadge.objects.filter(user_id=user_id).select_related("badge")
         self.manager.set(badge_cache, list(badge_data))
 
-        # Warm leaderboard
-        from apps.dashboard.models import Leaderboard
-
-        leaderboard_cache = self.manager.get_cache_key("leaderboard")
-        leaderboard_data = Leaderboard.objects.all().order_by("-points")[:100]
-        self.manager.set(leaderboard_cache, list(leaderboard_data))
-
         logger.info(f"Warmed dashboard cache for user {user_id}")
 
 

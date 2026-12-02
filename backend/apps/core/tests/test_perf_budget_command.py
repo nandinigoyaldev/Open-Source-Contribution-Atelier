@@ -109,19 +109,19 @@ def test_update_budget_needs_a_reason(tmp_path):
     budget = write_budget(tmp_path / "budget.json", queries=0)
     with pytest.raises(CommandError, match="--reason"):
         run(budget, "--update-budget")
-    assert json.loads(budget.read_text())["routes"]["leaderboard"]["max_queries"] == 0
+    assert json.loads(budget.read_text())["routes"]["health-legacy"]["max_queries"] == 0
 
 
 def test_update_budget_raises_it_and_the_next_run_passes(tmp_path):
     budget = write_budget(tmp_path / "budget.json", queries=0)
 
-    out = run(budget, "--update-budget", "--reason=leaderboard now joins profiles")
+    out = run(budget, "--update-budget", "--reason=endpoint now includes profile data")
 
     assert "Raised the budget of" in out
     updated = pb.load_budget(budget)
     assert all(entry.max_queries > 0 for entry in updated.routes.values())
     assert all(
-        entry.reason == "leaderboard now joins profiles"
+        entry.reason == "endpoint now includes profile data"
         for entry in updated.routes.values()
     )
     assert "PASS" in run(budget)
@@ -133,7 +133,7 @@ def test_update_budget_from_a_ci_report(tmp_path):
     ci = pb.results_to_dict(
         [
             pb.RouteResult(
-                "leaderboard", "/api/leaderboard/", 200, 40, 90, 3000, 3100, 5
+                "health-legacy", "/health/legacy/", 200, 40, 90, 3000, 3100, 5
             )
         ],
         {},
@@ -149,7 +149,7 @@ def test_update_budget_from_a_ci_report(tmp_path):
         stdout=StringIO(),
     )
 
-    entry = pb.load_budget(budget).routes["leaderboard"]
+    entry = pb.load_budget(budget).routes["health-legacy"]
     assert entry.p95_ms == 3600  # 3000 plus the default 20% headroom
     assert entry.reason == "slow CI runner"
 

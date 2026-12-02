@@ -5,9 +5,9 @@ of representative API routes. The `API Performance Budget` workflow
 (`.github/workflows/api-performance-budget.yml`) runs
 `python manage.py perf_budget_report` on every PR that touches `backend/` and
 fails when a route goes over its budget. The frontend has its own budget, see
-`docs/frontend/PERFORMANCE_BUDGET.md`. For dashboard-specific query-count
-budgets guarding against N+1 regressions across organizations and learners,
-see `docs/backend/DASHBOARD_QUERY_BUDGET.md`.
+`docs/frontend/PERFORMANCE_BUDGET.md`. This document also covers dashboard
+query-count budgets guarding against N+1 regressions across organizations and
+learners.
 
 ## Run it locally
 
@@ -50,7 +50,6 @@ as an authenticated user:
 | `health-legacy`   | `/health/legacy/`                         |
 | `lessons-list`    | `/api/content/published-lessons/`         |
 | `lesson-detail`   | `/api/content/published-lessons/<id>/`    |
-| `leaderboard`     | `/api/leaderboard/`                       |
 | `content-search`  | `/api/content/search/?q=lesson`           |
 | `learning-paths`  | `/api/content/learning-paths/`            |
 | `progress-badges` | `/api/progress/badges/`                   |
@@ -60,7 +59,6 @@ To keep the numbers repeatable:
 - the requests go round robin (A, B, C, A, B, C ...) so a slow moment on the
   machine is spread over every route
 - the cache is cleared before every request, so each sample is the cold path
-  (the leaderboard would otherwise just measure the cache)
 - the read replica router, the random request sampling in
   `PerformanceTrackingMiddleware` and `DEBUG` query logging are switched off,
   and the cache is a local memory cache (a shared Redis is never touched)
@@ -77,11 +75,6 @@ With 40 timed requests, p99 is the slowest one.
   "version": 1,
   "margin_pct": 25,
   "routes": {
-    "leaderboard": {
-      "p95_ms": 60,
-      "max_queries": 7,
-      "reason": "Why this number is what it is."
-    }
   }
 }
 ```
@@ -129,7 +122,7 @@ the reviewer can read.
 
    ```bash
    python manage.py perf_budget_report --update-budget \
-     --reason "leaderboard joins the profile table so it can show avatars"
+     --reason "lesson search includes the new indexed fields"
    ```
 
    This sets `p95_ms` to the measured p95 plus 20% (`--headroom-pct`) for routes
@@ -157,3 +150,33 @@ The first budgets were set from runs on a development machine (sqlite) at about
 3.5 times the local p95, because shared CI runners are slower and noisier. They
 have not been checked on GitHub Actions yet. After the first runs in CI, tighten
 them with `--from-report` or by hand so the margin means something.
+
+## Dashboard query-count budgets
+
+The dashboard tests in
+`backend/apps/dashboard/tests/test_dashboard_performance.py` enforce fixed
+query ceilings. Their synthetic test data includes multiple learners and
+organizations, and a scale test checks that query counts do not grow with the
+dataset size.
+
+| Request | Maximum queries |
+| --- | ---: |
+| `GET /api/dashboard/contributor/` | 28 |
+| `GET /api/dashboard/contributor/?fields=personal_stats` | 16 |
+| `GET /api/dashboard/admin/` | 18 |
+| `GET /api/dashboard/stats-public/` | 10 |
+
+The ceilings include session middleware queries. The test registry in
+`test_dashboard_performance.py` records the per-request justifications. Do not
+raise a ceiling to hide an N+1 regression: inspect the captured SQL and confirm
+that query counts remain constant as the test dataset grows.
+
+Run the dashboard query-budget tests from `backend/`:
+
+```bash
+pytest apps/dashboard/tests/test_dashboard_performance.py
+```
+
+When a dashboard change requires a legitimate additional query, measure it
+with the test above, update the corresponding `DASHBOARD_QUERY_BUDGETS` entry
+and its reason, then run the full test file.

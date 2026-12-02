@@ -39,11 +39,11 @@ class WebRTCSignalingConsumer(AsyncWebsocketConsumer):
             },
         )
 
-        # Notify admin leaderboard listeners
+        # Notify admin active-peer listeners
         await self.channel_layer.group_send(
-            "leaderboard",
+            "active_peers",
             {
-                "type": "leaderboard_update",
+                "type": "active_peer_update",
                 "event": "peer_joined",
                 "user_id": self.user.id,
                 "username": self.user.username,
@@ -63,11 +63,11 @@ class WebRTCSignalingConsumer(AsyncWebsocketConsumer):
                     "sender_channel": self.channel_name,
                 },
             )
-            # Notify admin leaderboard listeners
+            # Notify admin active-peer listeners
             await self.channel_layer.group_send(
-                "leaderboard",
+                "active_peers",
                 {
-                    "type": "leaderboard_update",
+                    "type": "active_peer_update",
                     "event": "peer_left",
                     "user_id": self.user.id,
                     "username": self.user.username,

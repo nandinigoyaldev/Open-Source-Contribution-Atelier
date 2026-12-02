@@ -135,39 +135,3 @@ def test_mark_all_read(user_a, notif_for_a, user_b, notif_for_b):
     assert notif_for_b.is_read is False
 
 
-def test_lesson_completed_broadcasts_to_leaderboard_channel(db, user_a):
-    from unittest.mock import AsyncMock, MagicMock, patch
-
-    from apps.content.models import Lesson
-    from apps.progress.models import LessonProgress
-
-    lesson = Lesson.objects.create(
-        slug="test-lesson-broadcast",
-        title="Test Lesson Broadcast",
-        summary="Test Summary",
-        content="Test Content",
-        difficulty="beginner",
-    )
-
-    mock_layer = MagicMock()
-    mock_layer.group_send = AsyncMock()
-
-    with patch("apps.dashboard.signals.get_channel_layer", return_value=mock_layer):
-        LessonProgress.objects.create(
-            user=user_a,
-            lesson=lesson,
-            completed=True,
-            score=100,
-        )
-
-        mock_layer.group_send.assert_called_once()
-        args, kwargs = mock_layer.group_send.call_args
-        group_name = args[0]
-        payload = args[1]
-
-        assert group_name == "leaderboard_updates"
-        assert payload["type"] == "leaderboard_update"
-        assert payload["event"] == "xp_update"
-        assert payload["user_id"] == user_a.id
-        assert payload["username"] == user_a.username
-        assert isinstance(payload.get("xp"), int)

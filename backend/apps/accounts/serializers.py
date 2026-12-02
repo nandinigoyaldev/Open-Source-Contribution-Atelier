@@ -272,8 +272,6 @@ class UserListSerializer(serializers.ModelSerializer):
     github_url = serializers.SerializerMethodField()
     active_track_status = serializers.SerializerMethodField()
     next_milestone = serializers.SerializerMethodField()
-    global_rank = serializers.SerializerMethodField()
-    percentile_standing = serializers.SerializerMethodField()
     streak_days = serializers.SerializerMethodField()
     longest_streak = serializers.SerializerMethodField()
 
@@ -294,29 +292,9 @@ class UserListSerializer(serializers.ModelSerializer):
             "github_url",
             "active_track_status",
             "next_milestone",
-            "global_rank",
-            "percentile_standing",
             "streak_days",
             "longest_streak",
         )
-
-    def get_global_rank(self, obj):
-        if hasattr(obj, "global_rank") and obj.global_rank is not None:
-            return obj.global_rank
-        if "bulk_global_ranks" in self.context:
-            return self.context["bulk_global_ranks"].get(obj.id, 1)
-        from apps.progress.services.ranking_service import RankingService
-
-        return RankingService.get_global_rank(obj)
-
-    def get_percentile_standing(self, obj):
-        if hasattr(obj, "percentile_standing") and obj.percentile_standing is not None:
-            return obj.percentile_standing
-        if "bulk_percentiles" in self.context:
-            return self.context["bulk_percentiles"].get(obj.id, 1)
-        from apps.progress.services.ranking_service import RankingService
-
-        return RankingService.get_percentile_standing(obj)
 
     def get_active_track_status(self, obj):
         if "bulk_track_statuses" in self.context:

@@ -30,7 +30,6 @@ We are thrilled to participate in **NSoC '26**! If you are participating as an N
 4. **Pull Request Submission**:
    - In your PR body, include **`Fixes #<issue-number>`**.
    - Ensure backend (`pytest`) and frontend (`npm test && npm run build`) checks pass locally.
-   - Once merged, our bot updates the [Hall of Fame Leaderboard](LEADERBOARD.md).
 
 ---
 
@@ -85,12 +84,32 @@ We now have an official **[Community Discussion Forum](https://github.com/nandin
    - Commit your changes: `git commit -m "feat: add your feature"`
    - Push and open a PR linking the issue: `Fixes #<issue-number>`
 
+## Non-code contributions
+
+You can help without changing application code:
+
+- **Documentation and curriculum:** Improve guides or Markdown lessons in
+  `frontend/public/content/`.
+- **Design and accessibility:** Report contrast, keyboard-navigation, screen
+  reader, and responsive-layout issues. Attach a screenshot or a clear
+  reproduction when useful.
+- **Testing:** Verify changes across Chrome, Firefox, Safari, Edge, and mobile
+  browsers; report the tested browser and device.
+- **Translations:** Update the locale files in `frontend/src/i18n/locales/` or
+  propose a new language.
+- **Bug reports:** Search existing issues first, then include reproduction
+  steps, expected and actual behavior, and relevant environment details.
+
+Use the issue labels `documentation`, `design`, `accessibility`, `testing`,
+`translation`, or `performance` to help maintainers route non-code work.
+Ask to be assigned before starting; the same assignment limit and 48-hour
+progress check apply.
+
 ---
 
 ## 📖 Comprehensive Guides
 
-For detailed guides and deep dives, explore our documentation in [`docs/`](docs/):
-- 📘 **[Full Contributing Guide](docs/CONTRIBUTING.md)**
+For detailed guides and deep dives, explore the documentation in [`docs/`](docs/):
 - 🏛️ **[System Architecture](docs/ARCHITECTURE.md)**
 - 🔑 **[Authentication & JWT Guide](docs/AUTHENTICATION.md)**
 - 🌐 **[API Documentation](docs/API_GUIDE.md)**

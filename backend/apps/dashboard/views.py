@@ -10,8 +10,6 @@ from django.db.models import Count, F, IntegerField, OuterRef, Q, Subquery, Sum,
 from django.db.models.functions import Coalesce, TruncDate
 from django.utils import timezone
 from rest_framework import permissions, serializers
-from rest_framework.generics import ListAPIView
-from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -26,140 +24,6 @@ from apps.progress.models import (
     QuizAttempt,
     XPEvent,
 )
-
-LEADERBOARD_CACHE_TAG = "leaderboard:dashboard"
-LEADERBOARD_TIMEFRAMES = ("daily", "weekly", "monthly")
-
-
-class LeaderboardPagination(PageNumberPagination):
-    page_size = 20
-    page_size_query_param = "page_size"
-    max_page_size = 100
-
-
-class LeaderboardSerializer(serializers.ModelSerializer):
-    prs_merged = serializers.IntegerField(read_only=True)
-    issues_solved = serializers.IntegerField(read_only=True)
-    xp = serializers.IntegerField(read_only=True)
-
-    class Meta:
-        model = User
-        fields = ("id", "username", "prs_merged", "issues_solved", "xp")
-
-
-class LeaderboardView(ListAPIView):
-    """
-    Paginated contributor leaderboard ordered by total XP.
-    """
-
-    serializer_class = LeaderboardSerializer
-    pagination_class = LeaderboardPagination
-
-    def list(self, request, *args, **kwargs):
-        from apps.core.cache.invalidation import add_key_to_tag
-        from apps.core.cache.stampede import stampede_protected_get_or_set
-
-        page = request.query_params.get("page", "1")
-        timeframe = request.query_params.get("timeframe", "all")
-        if timeframe not in LEADERBOARD_TIMEFRAMES:
-            # get_queryset treats anything else as the all-time board.
-            timeframe = "all"
-        page_size = self.paginator.get_page_size(request)
-        cache_key = f"leaderboard_page_{timeframe}_{page_size}_{page}"
-        generated = False
-
-        def generate():
-            nonlocal generated
-            generated = True
-            return super(LeaderboardView, self).list(request, *args, **kwargs).data
-
-        data = stampede_protected_get_or_set(cache_key, generate, timeout=300)
-        if generated:
-            # Registered so the User signal (leaderboard:*) can drop this page.
-            add_key_to_tag(LEADERBOARD_CACHE_TAG, cache_key)
-        return Response(data)
-
-    def get_queryset(self):
-        timeframe = self.request.query_params.get("timeframe", "all")
-        now = timezone.now()
-        start_date = None
-
-        if timeframe == "daily":
-            start_date = now - timedelta(days=1)
-        elif timeframe == "weekly":
-            start_date = now - timedelta(days=7)
-        elif timeframe == "monthly":
-            start_date = now - timedelta(days=30)
-
-        lesson_progress_filter = {"user": OuterRef("pk"), "completed": True}
-        issue_filter = {"assigned_to": OuterRef("pk"), "status": Issue.Status.SOLVED}
-        pr_filter = {"user": OuterRef("pk"), "status": PullRequest.Status.MERGED}
-
-        if start_date:
-            lesson_progress_filter["updated_at__gte"] = start_date
-            issue_filter["updated_at__gte"] = start_date
-            pr_filter["updated_at__gte"] = start_date
-
-        lesson_progress = (
-            LessonProgress.objects.filter(**lesson_progress_filter)
-            .values("user")
-            .annotate(total=Sum("score"))
-            .values("total")
-        )
-
-        issues_xp = (
-            Issue.objects.filter(**issue_filter)
-            .values("assigned_to")
-            .annotate(total=Sum("points") + Sum("bonus_points"))
-            .values("total")
-        )
-
-        challenge_bonus_xp = (
-            ChallengeCompletion.objects.filter(user=OuterRef("pk"))
-            .values("user")
-            .annotate(total=Sum("bonus_earned"))
-            .values("total")
-        )
-
-        prs_merged = (
-            PullRequest.objects.filter(**pr_filter)
-            .values("user")
-            .annotate(total=Count("id"))
-            .values("total")
-        )
-
-        issues_solved = (
-            Issue.objects.filter(**issue_filter)
-            .values("assigned_to")
-            .annotate(total=Count("id"))
-            .values("total")
-        )
-
-        return (
-            User.objects.filter(is_staff=False)
-            .annotate(
-                prs_merged=Coalesce(
-                    Subquery(prs_merged, output_field=IntegerField()), Value(0)
-                ),
-                issues_solved=Coalesce(
-                    Subquery(issues_solved, output_field=IntegerField()), Value(0)
-                ),
-                lesson_xp=Coalesce(
-                    Subquery(lesson_progress, output_field=IntegerField()), Value(0)
-                ),
-                issues_xp=Coalesce(
-                    Subquery(issues_xp, output_field=IntegerField()), Value(0)
-                ),
-                challenge_xp=Coalesce(
-                    Subquery(challenge_bonus_xp, output_field=IntegerField()), Value(0)
-                ),
-            )
-            .annotate(
-                xp=F("lesson_xp") + F("issues_xp") + F("challenge_xp"),
-            )
-            .order_by("-xp", "username", "id")
-        )
-
 
 class AdminDashboardView(APIView):
     """
@@ -324,54 +188,6 @@ class ContributorDashboardView(APIView):
             longest_streak = streak_profile.longest_streak
             # ------------------------------
 
-            # Determine Rank based on user XP vs others
-            lesson_xp_sub = (
-                LessonProgress.objects.filter(user=OuterRef("pk"), completed=True)
-                .values("user")
-                .annotate(total=Sum("score"))
-                .values("total")
-            )
-            issues_xp_sub = (
-                Issue.objects.filter(
-                    assigned_to=OuterRef("pk"), status=Issue.Status.SOLVED
-                )
-                .values("assigned_to")
-                .annotate(total=Sum("points") + Sum("bonus_points"))
-                .values("total")
-            )
-            challenge_xp_sub = (
-                ChallengeCompletion.objects.filter(user=OuterRef("pk"))
-                .values("user")
-                .annotate(total=Sum("bonus_earned"))
-                .values("total")
-            )
-
-            better_users_count = (
-                User.objects.filter(is_staff=False)
-                .annotate(
-                    u_lxp=Coalesce(
-                        Subquery(lesson_xp_sub, output_field=IntegerField()), Value(0)
-                    ),
-                    u_ixp=Coalesce(
-                        Subquery(issues_xp_sub, output_field=IntegerField()), Value(0)
-                    ),
-                    u_cxp=Coalesce(
-                        Subquery(challenge_xp_sub, output_field=IntegerField()),
-                        Value(0),
-                    ),
-                )
-                .annotate(
-                    user_total_xp=F("u_lxp") + F("u_ixp") + F("u_cxp"),
-                )
-                .filter(
-                    Q(user_total_xp__gt=total_xp)
-                    | Q(user_total_xp=total_xp, username__lt=user.username)
-                    | Q(user_total_xp=total_xp, username=user.username, id__lt=user.id)
-                )
-                .count()
-            )
-            rank = better_users_count + 1
-
             from apps.progress.models import UserBadge
 
             earned_badges = list(
@@ -394,7 +210,6 @@ class ContributorDashboardView(APIView):
                 "total_xp": total_xp,
                 "streak_days": streak_days,
                 "longest_streak": longest_streak,  # ADDED THIS TO API
-                "rank": rank,
                 "earned_badges": earned_badges,
                 "available_points": available_points,
                 "unused_freezes": unused_freezes_count,

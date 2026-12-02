@@ -155,7 +155,7 @@ export function ShareProfileModal({
               Share Profile
             </h3>
             <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-              Spread the word about your achievements & rank
+              Share your learning progress and achievements
             </p>
           </div>
         </div>

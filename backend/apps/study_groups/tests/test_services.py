@@ -22,7 +22,6 @@ from apps.study_groups.services import (
     accept_invite,
     create_invite,
     discover_groups,
-    get_group_leaderboard,
     get_group_stats,
     get_platform_group_stats,
     record_group_activity,
@@ -196,41 +195,6 @@ class GetGroupStatsTest(TestCase):
         )
         stats = get_group_stats(self.group)
         self.assertEqual(stats["total_xp"], 100)
-
-
-class GetGroupLeaderboardTest(TestCase):
-    """Tests for get_group_leaderboard service."""
-
-    def setUp(self):
-        self.user1 = User.objects.create_user(username="user1", password="pass123")
-        self.user2 = User.objects.create_user(username="user2", password="pass123")
-        self.group = StudyGroup.objects.create(name="G", slug="g", owner=self.user1)
-        GroupMembership.objects.create(
-            user=self.user1,
-            group=self.group,
-            total_xp_contributed=200,
-        )
-        GroupMembership.objects.create(
-            user=self.user2,
-            group=self.group,
-            total_xp_contributed=100,
-        )
-
-    def test_all_time_leaderboard(self):
-        lb = get_group_leaderboard(self.group, period="all_time")
-        self.assertEqual(len(lb), 2)
-        self.assertEqual(lb[0]["xp"], 200)
-
-    def test_weekly_leaderboard(self):
-        record_group_activity(
-            self.group,
-            self.user2,
-            "xp",
-            "XP",
-            xp_value=50,
-        )
-        lb = get_group_leaderboard(self.group, period="weekly")
-        self.assertEqual(len(lb), 2)
 
 
 class DiscoverGroupsTest(TestCase):

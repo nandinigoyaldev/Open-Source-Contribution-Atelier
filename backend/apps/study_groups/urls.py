@@ -7,14 +7,12 @@ from django.urls import path
 from .views import (
     AcceptInviteView,
     ChallengeJoinView,
-    ChallengeLeaderboardView,
     GroupActivityListView,
     GroupChallengeListCreateView,
     GroupDiscoverView,
     GroupGoalListCreateView,
     GroupInviteCreateView,
     GroupInviteListView,
-    GroupLeaderboardView,
     GroupMemberListView,
     GroupMessageListCreateView,
     GroupResourceListCreateView,
@@ -112,11 +110,6 @@ urlpatterns = [
         ChallengeJoinView.as_view(),
         name="challenge-join",
     ),
-    path(
-        "<int:group_id>/challenges/<int:challenge_id>/leaderboard/",
-        ChallengeLeaderboardView.as_view(),
-        name="challenge-leaderboard",
-    ),
     # ── Goals ─────────────────────────────────────────────────────────────
     path(
         "<int:group_id>/goals/",
@@ -139,10 +132,5 @@ urlpatterns = [
         "<int:group_id>/stats/",
         GroupStatsView.as_view(),
         name="group-stats",
-    ),
-    path(
-        "<int:group_id>/leaderboard/",
-        GroupLeaderboardView.as_view(),
-        name="group-leaderboard",
     ),
 ]

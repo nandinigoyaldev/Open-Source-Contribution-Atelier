@@ -78,17 +78,6 @@ WidgetRegistry.register(
 
 WidgetRegistry.register(
     WidgetDefinition(
-        id="leaderboard-position",
-        title="Leaderboard Position",
-        description="Your rank among contributors",
-        default_width=3,
-        default_height=2,
-        icon="🏆",
-    )
-)
-
-WidgetRegistry.register(
-    WidgetDefinition(
         id="badge-showcase",
         title="Badge Showcase",
         description="Your earned badges",

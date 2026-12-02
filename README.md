@@ -1,13 +1,3 @@
----
-title: Open Source Contribution Atelier Backend
-emoji: 🚀
-colorFrom: blue
-colorTo: indigo
-sdk: docker
-app_port: 7860
-pinned: false
----
-
 # Open Source Contribution Atelier
 
 > A hands-on space for learning how open source actually works—one fork, commit, review, and pull request at a time.
@@ -92,14 +82,14 @@ Keep these values to letters, digits, `-`, `_` and `.`, since they are inserted 
 
 ## Useful commands
 
-| Area                   | Command                                                 |
-| ---------------------- | ------------------------------------------------------- |
-| Frontend checks        | `cd frontend && npm run lint && npm run test`           |
-| Frontend build         | `cd frontend && npm run build`                          |
-| Backend tests          | `cd backend && pytest`                                  |
-| Format backend         | `cd backend && black . && isort .`                      |
-| Check curriculum slugs | `cd backend && python manage.py check_curriculum_slugs` |
-| Validate curriculum content | `python scripts/validate_curriculum.py` |
+| Area                        | Command                                                 |
+| --------------------------- | ------------------------------------------------------- |
+| Frontend checks             | `cd frontend && npm run lint && npm run test`           |
+| Frontend build              | `cd frontend && npm run build`                          |
+| Backend tests               | `cd backend && pytest`                                  |
+| Format backend              | `cd backend && black . && isort .`                      |
+| Check curriculum slugs      | `cd backend && python manage.py check_curriculum_slugs` |
+| Validate curriculum content | `python scripts/validate_curriculum.py`                 |
 
 ## Contribute
 
@@ -115,7 +105,6 @@ We now have a **[Community Discussion Forum](https://github.com/nandinigoyaldev/
 - [Release checklist](docs/RELEASE_CHECKLIST.md) (maintainers)
 - [Admin audit events](docs/AUDIT_EVENTS.md)
 - [Local setup FAQ](docs/TROUBLESHOOTING_SETUP.md)
-- [Contributor leaderboard](LEADERBOARD.md)
 
 ## License
 
