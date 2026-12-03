@@ -75,6 +75,36 @@ def verify_webhook(payload_body: bytes, secret_token: str, headers) -> bool:
     return hmac.compare_digest(expected.encode(), signature.removeprefix("sha256=").encode())
 ```
 
+### Verification example (Node.js)
+
+Read the request body as a `Buffer` before any JSON parsing. Header names below
+are lowercase, as in Node's `IncomingMessage.headers`.
+
+```javascript
+const crypto = require("node:crypto");
+
+function verifyWebhook(body, secret, headers, now = Date.now() / 1000) {
+  const timestamp = headers["x-webhook-timestamp"];
+  const signature = headers["x-webhook-signature-v2"];
+  if (typeof timestamp !== "string" || !/^[0-9]{1,12}$/.test(timestamp)) return false;
+  if (Math.abs(now - Number(timestamp)) > 300) return false;
+  if (typeof signature !== "string" || !/^sha256=[0-9a-f]{64}$/.test(signature)) return false;
+  const expected = crypto.createHmac("sha256", secret)
+    .update(timestamp + ".", "ascii").update(body).digest();
+  const supplied = Buffer.from(signature.slice(7), "hex");
+  return crypto.timingSafeEqual(expected, supplied);
+}
+```
+
+The sender signs a fresh timestamp for each retry. The 300-second window limits
+replays but does not prevent duplicates within that window. After verification,
+consumers should atomically record an idempotency key in durable shared storage
+and avoid repeating side effects. `X-Webhook-Delivery-Id` stays the same on
+retries, but it is **not signed**: do not trust it alone as proof of uniqueness.
+Use authenticated payload content to construct an appropriate idempotency key;
+identical legitimate payloads may need additional application-specific context.
+Neither snippet provides persistent replay protection by itself.
+
 ### Moving off the old header
 `X-Webhook-Signature` (payload-only) cannot detect a replay: anyone who captured one request can send it again later. It is still sent so existing receivers keep working. Switch to `X-Webhook-Signature-V2`, then set `WEBHOOK_SEND_LEGACY_SIGNATURE = False` on the sender.
 

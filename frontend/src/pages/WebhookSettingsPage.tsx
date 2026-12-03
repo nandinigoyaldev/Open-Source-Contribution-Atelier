@@ -369,6 +369,12 @@ export const WebhookSettingsPage: React.FC = () => {
                 Configure HTTP endpoint URLs to receive real-time JSON payloads
                 signed with HMAC SHA-256 signatures whenever events occur.
               </p>
+              <a
+                href="https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/blob/main/docs/WEBHOOKS.md#3-signature-verification-process"
+                className="mt-2 inline-block text-sm text-indigo-300 underline hover:text-indigo-200"
+              >
+                Verify webhook signatures
+              </a>
             </div>
 
             {/* Health Dashboard Badge */}
