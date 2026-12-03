@@ -20,10 +20,14 @@ import { CommitMessageCoach } from "../components/ui/CommitMessageCoach";
 import { PrDiffSummarizer } from "../components/ui/PrDiffSummarizer";
 import { validateCommitMessage } from "../lib/conventionalCommitCoach";
 import { Link } from "react-router-dom";
+import { useReducedMotionPreference } from "../hooks/useReducedMotionPreference";
 
 type Step = "setup" | "fix" | "commit" | "pr" | "success";
 
 export function ContributorSandboxPage() {
+  const reduceMotion = useReducedMotionPreference();
+  const entrance = reduceMotion ? { opacity: 0 } : { opacity: 0, y: 15 };
+  const exit = reduceMotion ? { opacity: 0 } : { opacity: 0, y: -15 };
   const [currentStep, setCurrentStep] = useState<Step>("setup");
   const [terminalInput, setTerminalInput] = useState("");
   const [terminalHistory, setTerminalHistory] = useState<string[]>([
@@ -237,9 +241,10 @@ export function ContributorSandboxPage() {
           {currentStep === "setup" && (
             <motion.div
               key="setup"
-              initial={{ opacity: 0, y: 15 }}
+              initial={entrance}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -15 }}
+              exit={exit}
+              transition={reduceMotion ? { duration: 0.15, y: { duration: 0 } } : undefined}
               className="space-y-6 flex-1 flex flex-col"
             >
               <div>
@@ -308,9 +313,10 @@ export function ContributorSandboxPage() {
           {currentStep === "fix" && (
             <motion.div
               key="fix"
-              initial={{ opacity: 0, y: 15 }}
+              initial={entrance}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -15 }}
+              exit={exit}
+              transition={reduceMotion ? { duration: 0.15, y: { duration: 0 } } : undefined}
               className="space-y-6"
             >
               <div>
@@ -377,9 +383,10 @@ export function ContributorSandboxPage() {
           {currentStep === "commit" && (
             <motion.div
               key="commit"
-              initial={{ opacity: 0, y: 15 }}
+              initial={entrance}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -15 }}
+              exit={exit}
+              transition={reduceMotion ? { duration: 0.15, y: { duration: 0 } } : undefined}
               className="space-y-6"
             >
               <div>
@@ -446,9 +453,10 @@ export function ContributorSandboxPage() {
           {currentStep === "pr" && (
             <motion.div
               key="pr"
-              initial={{ opacity: 0, y: 15 }}
+              initial={entrance}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -15 }}
+              exit={exit}
+              transition={reduceMotion ? { duration: 0.15, y: { duration: 0 } } : undefined}
               className="space-y-6"
             >
               <div>
@@ -529,9 +537,10 @@ export function ContributorSandboxPage() {
           {currentStep === "success" && (
             <motion.div
               key="success"
-              initial={{ opacity: 0, y: 15 }}
+              initial={entrance}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -15 }}
+              exit={exit}
+              transition={reduceMotion ? { duration: 0.15, y: { duration: 0 } } : undefined}
               className="text-center space-y-6 py-8"
             >
               <div className="inline-flex p-4 bg-green-100 rounded-full dark:bg-green-900/30 text-green-600 dark:text-green-400 mb-2 border-2 border-green-500">

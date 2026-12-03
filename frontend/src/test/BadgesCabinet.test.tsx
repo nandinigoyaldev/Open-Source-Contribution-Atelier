@@ -5,8 +5,10 @@ import BadgesCabinet, { Badge } from "../components/BadgesCabinet";
 
 // Mock framer-motion to prevent ESM bundle loading issue in vitest jsdom
 let mockReduceMotion = false;
+vi.mock("../hooks/useReducedMotionPreference", () => ({
+  useReducedMotionPreference: () => mockReduceMotion,
+}));
 vi.mock("framer-motion", () => ({
-  useReducedMotion: () => mockReduceMotion,
   motion: {
     div: ({ children, initial, transition, animate, exit, ...props }: any) => {
       void animate;
@@ -96,6 +98,7 @@ describe("BadgesCabinet", () => {
     expect(screen.getByText("Git Novice")).toBeInTheDocument();
     expect(container.querySelectorAll('[data-motion-initial="false"]')).not.toHaveLength(0);
     expect(container.querySelector('[data-motion-duration="0"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-motion-duration="0.15"]')).toBeInTheDocument();
   });
 
   it("renders loading state when loading prop is true", () => {

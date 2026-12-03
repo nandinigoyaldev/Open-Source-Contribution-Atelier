@@ -158,4 +158,12 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+  .animate-fade-in {
+    animation: reduced-page-fade 150ms ease-out both !important;
+  }
+}
+
+@keyframes reduced-page-fade {
+  from { opacity: 0.9; }
+  to { opacity: 1; }
 }

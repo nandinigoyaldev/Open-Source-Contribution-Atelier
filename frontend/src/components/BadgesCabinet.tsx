@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from "react";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
+import { useReducedMotionPreference } from "../hooks/useReducedMotionPreference";
 import {
   Search,
   X,
@@ -43,7 +44,7 @@ const BadgesCabinet: React.FC<BadgesCabinetProps> = ({
   pageSize = 12,
   initialGroupByModule = false,
 }) => {
-  const reduceMotion = useReducedMotion() === true;
+  const reduceMotion = useReducedMotionPreference();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedFilter, setSelectedFilter] = useState<
     "all" | "earned" | "locked"
@@ -316,10 +317,10 @@ const BadgesCabinet: React.FC<BadgesCabinetProps> = ({
       <AnimatePresence mode="wait" initial={!reduceMotion}>
         <motion.div
           key={`${selectedFilter}-${selectedModule}-${groupByModule}-${currentPage}-${searchQuery}`}
-          initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+          initial={reduceMotion ? { opacity: 0, y: 0 } : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={reduceMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: -8 }}
-          transition={{ duration: reduceMotion ? 0 : 0.2 }}
+          exit={reduceMotion ? { opacity: 0, y: 0 } : { opacity: 0, y: -8 }}
+          transition={reduceMotion ? { duration: 0.15, y: { duration: 0 } } : { duration: 0.2 }}
         >
           {groupByModule && groupedCurrentBadges ? (
             /* Grouped View */
@@ -523,7 +524,7 @@ const BadgeCard: React.FC<{
               ? "bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-emerald-900/20 dark:to-teal-900/20 border-emerald-200 dark:border-emerald-800 hover:shadow-[0_0_20px_rgba(16,185,129,0.25)] focus:outline-none focus:ring-2 focus:ring-emerald-500"
               : "bg-slate-50 dark:bg-slate-900/50 border-slate-200 dark:border-slate-700 opacity-60 grayscale hover:grayscale-0 hover:opacity-80 focus:outline-none focus:ring-2 focus:ring-slate-400"
           }
-          group-hover:scale-105 active:scale-95
+          motion-safe:group-hover:scale-105 motion-safe:active:scale-95
         `}
       >
         <span className="text-3xl sm:text-4xl mb-1 select-none">
