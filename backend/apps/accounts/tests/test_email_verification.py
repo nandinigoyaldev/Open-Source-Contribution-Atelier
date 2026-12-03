@@ -1,16 +1,22 @@
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor
 from importlib import import_module
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 import pytest
 from allauth.account.models import EmailAddress
 from django.contrib.auth import get_user_model
 from django.core import mail
+from django.core.cache import cache
+from django.core.cache.backends.redis import RedisCache
 from django.urls import reverse
+from django.utils.crypto import salted_hmac
 from rest_framework import status
 
 from apps.accounts import email_verification
+from apps.accounts.views import _verification_cache_is_shared
 
 User = get_user_model()
 
@@ -22,6 +28,9 @@ def _loose_verification_throttles(settings, monkeypatch):
     rates = settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]
     monkeypatch.setitem(rates, "auth_email_verify", "10000/hour")
     monkeypatch.setitem(rates, "auth_email_verification_resend", "10000/hour")
+    monkeypatch.setattr(
+        "apps.accounts.views._verification_cache_is_shared", lambda: True
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -192,6 +201,110 @@ class TestResendVerification:
         assert len(mail.outbox) == 1
         assert _verify(api_client, _key_from_outbox()).data == {"status": "verified"}
 
+    def test_cooldown_is_generic_and_expires(self, api_client, new_user, settings):
+        settings.EMAIL_VERIFICATION_RESEND_COOLDOWN = 60
+        now = time.time()
+        with patch("time.time", return_value=now):
+            known = api_client.post(self.url, {"email": new_user.email})
+            unknown = api_client.post(self.url, {"email": "missing@example.com"})
+            assert known.data == unknown.data
+            blocked = api_client.post(self.url, {"email": new_user.email.upper()})
+            unknown_blocked = api_client.post(
+                self.url, {"email": "missing@example.com"}
+            )
+            assert blocked.status_code == 429
+            assert blocked.data == unknown_blocked.data
+            assert blocked.data["retry_after"] == 60
+        with patch("time.time", return_value=now + 60):
+            assert (
+                api_client.post(self.url, {"email": new_user.email}).status_code == 200
+            )
+        assert len(mail.outbox) == 2
+
+    def test_expired_link_and_email_share_user_cooldown(self, api_client, new_user):
+        assert (
+            api_client.post(self.url, {"key": _expired_key(new_user)}).status_code
+            == 200
+        )
+        assert api_client.post(self.url, {"email": new_user.email}).status_code == 429
+        assert len(mail.outbox) == 1
+
+    def test_email_and_expired_link_share_cooldown_in_reverse(
+        self, api_client, new_user
+    ):
+        assert api_client.post(self.url, {"email": new_user.email}).status_code == 200
+        assert (
+            api_client.post(self.url, {"key": _expired_key(new_user)}).status_code
+            == 429
+        )
+
+    def test_user_reservation_does_not_reveal_account(self, api_client, new_user):
+        assert api_client.post(self.url, {"email": new_user.email}).status_code == 200
+        digest = salted_hmac(
+            "accounts.verification_resend",
+            new_user.email.casefold(),
+            algorithm="sha256",
+        ).hexdigest()
+        cache.delete(f"verification-resend:email:{digest}")
+        known = api_client.post(self.url, {"email": new_user.email})
+        unknown = api_client.post(self.url, {"email": "missing@example.com"})
+        assert known.status_code == unknown.status_code == 200
+        assert known.data == unknown.data
+        assert len(mail.outbox) == 1
+
+    def test_shared_cache_detection(self, monkeypatch):
+        assert not _verification_cache_is_shared()
+        monkeypatch.setattr(
+            "apps.accounts.views.caches",
+            {"default": RedisCache("redis://localhost", {})},
+        )
+        assert _verification_cache_is_shared()
+
+    def test_local_cache_fails_closed_generically(
+        self, api_client, new_user, monkeypatch
+    ):
+        monkeypatch.setattr(
+            "apps.accounts.views._verification_cache_is_shared", lambda: False
+        )
+        known = api_client.post(self.url, {"email": new_user.email})
+        unknown = api_client.post(self.url, {"email": "missing@example.com"})
+        assert known.status_code == unknown.status_code == 503
+        assert known.data == unknown.data
+        assert mail.outbox == []
+
+    def test_cache_error_fails_closed(self, api_client, new_user, monkeypatch):
+        monkeypatch.setattr(
+            "apps.accounts.views.cache",
+            SimpleNamespace(add=Mock(side_effect=ConnectionError)),
+        )
+        known = api_client.post(self.url, {"email": new_user.email})
+        unknown = api_client.post(self.url, {"email": "missing@example.com"})
+        assert known.status_code == unknown.status_code == 503
+        assert known.data == unknown.data
+        assert mail.outbox == []
+
+    def test_concurrent_resends_send_once(self, monkeypatch):
+        from apps.accounts.views import ResendVerificationView
+
+        user = SimpleNamespace(pk=42, is_active=True, email="test@example.com")
+        monkeypatch.setattr(
+            User.objects, "filter", lambda **kwargs: SimpleNamespace(first=lambda: user)
+        )
+        monkeypatch.setattr(email_verification, "is_verified", lambda user: False)
+        send = Mock()
+        monkeypatch.setattr("apps.accounts.views.send_verification_email", send)
+        request = SimpleNamespace(data={"email": user.email})
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            results = list(
+                pool.map(
+                    lambda _: ResendVerificationView().post(request).status_code,
+                    range(8),
+                )
+            )
+        assert results.count(200) == 1
+        assert results.count(429) == 7
+        send.assert_called_once_with(user)
+
     def test_resend_from_expired_link(self, api_client, new_user):
         response = api_client.post(self.url, {"key": _expired_key(new_user)})
         assert response.status_code == status.HTTP_200_OK
@@ -229,6 +342,7 @@ class TestResendVerification:
 def test_resend_from_expired_link_is_counted_once_per_request(
     api_client, new_user, settings, monkeypatch
 ):
+    settings.EMAIL_VERIFICATION_RESEND_COOLDOWN = 0
     from django.core.cache import cache
 
     cache.clear()
