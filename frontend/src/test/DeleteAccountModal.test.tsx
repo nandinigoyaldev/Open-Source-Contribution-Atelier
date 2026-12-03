@@ -71,6 +71,15 @@ describe("DeleteAccountModal", () => {
     expect(deleteButton).not.toBeDisabled();
   });
 
+  it("shows the Escape hint and closes with Escape or the close button", () => {
+    const onClose = vi.fn();
+    renderWithProviders(<DeleteAccountModal isOpen={true} onClose={onClose} />);
+    expect(screen.getByTitle("Press Escape to close")).toHaveTextContent("Esc");
+    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
   it("calls the API and logout on successful deletion", async () => {
     (fetchApi as any).mockResolvedValueOnce({});
 

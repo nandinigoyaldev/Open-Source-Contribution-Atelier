@@ -143,9 +143,20 @@ describe("LessonHistoryModal", () => {
     const onClose = vi.fn();
     renderModal(onClose);
     await screen.findByText("v3");
+    expect(screen.getByTitle("Press Escape to close")).toHaveTextContent("Esc");
 
     fireEvent.keyDown(window, { key: "Escape" });
 
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("closes with the close button", async () => {
+    const onClose = vi.fn();
+    renderModal(onClose);
+    await screen.findByText("v3");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Close version history" }),
+    );
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

@@ -69,6 +69,9 @@ describe("KeyboardShortcutsModal", () => {
 
       fireEvent(window, new CustomEvent("open-keyboard-shortcuts"));
       expect(screen.getByRole("dialog")).toBeInTheDocument();
+      expect(screen.getByTitle("Press Escape to close")).toHaveTextContent(
+        "Esc",
+      );
 
       fireEvent.keyDown(window, { key: "Escape" });
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

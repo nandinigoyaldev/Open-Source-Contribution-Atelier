@@ -315,14 +315,24 @@ function ShortcutEditor({ onClose }: { onClose: () => void }) {
           >
             Customize shortcuts
           </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-md text-[#c4bbae] hover:bg-[#2e2924]"
-            aria-label="Close shortcut settings"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            {!recordingId && (
+              <kbd
+                title="Press Escape to close"
+                className="rounded border border-gray-600 bg-gray-800 px-1.5 py-0.5 font-mono text-xs text-gray-200"
+              >
+                Esc
+              </kbd>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-md text-[#c4bbae] hover:bg-[#2e2924]"
+              aria-label="Close shortcut settings"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto p-6 space-y-4">

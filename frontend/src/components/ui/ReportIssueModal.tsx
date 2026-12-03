@@ -91,12 +91,20 @@ export default function ReportIssueModal({
             <h2 id="report-issue-modal-title" className="font-bold text-xl">
               Report an Issue
             </h2>
-            <button
-              onClick={onClose}
-              className="text-gray-500 hover:text-black"
-            >
-              ✕
-            </button>
+            <div className="flex shrink-0 items-center gap-2">
+              <kbd
+                title="Press Escape to close"
+                className="rounded border border-gray-300 bg-gray-100 px-1.5 py-0.5 font-mono text-xs text-gray-700 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200"
+              >
+                Esc
+              </kbd>
+              <button
+                onClick={onClose}
+                className="text-gray-500 hover:text-black"
+              >
+                ✕
+              </button>
+            </div>
           </div>
 
           <form

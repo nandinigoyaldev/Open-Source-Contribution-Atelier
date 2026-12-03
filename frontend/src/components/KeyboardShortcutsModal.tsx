@@ -195,15 +195,23 @@ export const KeyboardShortcutsModal: React.FC = () => {
                     Keyboard Shortcuts
                   </h2>
                 </div>
-                <button
-                  ref={closeButtonRef}
-                  onClick={closeModal}
-                  className="p-1.5 rounded-md border-2 border-transparent hover:border-black bg-transparent text-[#6b5a49] hover:text-[#f0ebe2] hover:bg-[#2e2924] transition-all"
-                  aria-label="Close shortcuts modal"
-                  data-testid="close-shortcuts-button"
-                >
-                  <X className="w-5 h-5" />
-                </button>
+                <div className="flex shrink-0 items-center gap-2">
+                  <kbd
+                    title="Press Escape to close"
+                    className="rounded border border-gray-600 bg-gray-800 px-1.5 py-0.5 font-mono text-xs text-gray-200"
+                  >
+                    Esc
+                  </kbd>
+                  <button
+                    ref={closeButtonRef}
+                    onClick={closeModal}
+                    className="p-1.5 rounded-md border-2 border-transparent hover:border-black bg-transparent text-[#6b5a49] hover:text-[#f0ebe2] hover:bg-[#2e2924] transition-all"
+                    aria-label="Close shortcuts modal"
+                    data-testid="close-shortcuts-button"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
               </div>
 
               {/* Content Body */}
@@ -274,13 +282,7 @@ export const KeyboardShortcutsModal: React.FC = () => {
 
               {/* Footer */}
               <div className="px-6 py-3 border-t-4 border-black bg-[#151411] text-xs text-[#6b5a49] font-mono flex justify-between items-center">
-                <span>
-                  Press{" "}
-                  <kbd className="bg-black rounded border border-[#2e2924] px-1 py-0.5 text-[#f0ebe2]">
-                    Esc
-                  </kbd>{" "}
-                  or click outside to close
-                </span>
+                <span>Click outside to close</span>
                 <span>The Maintainer Atelier</span>
               </div>
             </motion.div>

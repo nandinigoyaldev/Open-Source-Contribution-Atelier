@@ -427,9 +427,12 @@ export const CommandPalette: React.FC = () => {
                         Loading Index...
                       </span>
                     )}
-                    <span className="px-2 py-1 bg-black text-[#6b5a49] text-xs font-mono rounded border border-[#2e2924] select-none hidden sm:inline-block">
-                      ESC
-                    </span>
+                    <kbd
+                      title="Press Escape to close"
+                      className="rounded border border-gray-600 bg-gray-800 px-1.5 py-0.5 font-mono text-xs text-gray-200"
+                    >
+                      Esc
+                    </kbd>
                     <button
                       onClick={() => setIsOpen(false)}
                       className="p-1 rounded-md hover:bg-[#2e2924] text-[#6b5a49] hover:text-[#f0ebe2] transition-colors"

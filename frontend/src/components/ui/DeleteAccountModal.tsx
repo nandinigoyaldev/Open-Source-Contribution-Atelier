@@ -54,13 +54,21 @@ export function DeleteAccountModal({
         aria-describedby="delete-account-desc"
         className="bg-white rounded-3xl border-4 border-black p-8 max-w-md w-full shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] relative animate-in fade-in zoom-in duration-200"
       >
-        <button
-          onClick={onClose}
-          aria-label="Close dialog"
-          className="absolute top-4 right-4 p-2 hover:bg-gray-100 rounded-full transition-colors"
-        >
-          <X className="w-6 h-6" />
-        </button>
+        <div className="absolute right-4 top-4 flex items-center gap-2">
+          <kbd
+            title="Press Escape to close"
+            className="rounded border border-gray-300 bg-gray-100 px-1.5 py-0.5 font-mono text-xs text-gray-700 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200"
+          >
+            Esc
+          </kbd>
+          <button
+            onClick={onClose}
+            aria-label="Close dialog"
+            className="p-2 hover:bg-gray-100 rounded-full transition-colors"
+          >
+            <X className="w-6 h-6" />
+          </button>
+        </div>
 
         <div className="flex flex-col items-center text-center space-y-4">
           <div className="bg-red-100 p-4 rounded-full border-2 border-red-500">
