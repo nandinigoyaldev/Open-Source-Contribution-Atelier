@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { AdaptiveDifficultyToggle } from "../features/auth/AdaptiveDifficultyToggle";
 import { ProfileSettingsForm } from "../features/auth/ProfileSettingsForm";
 import { ShortcutSettingsModal } from "../features/shortcuts/ShortcutSettingsModal";
+import { SystemDiagnostics } from "../components/SystemDiagnostics";
 
 export function ProfileSettingsPage() {
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
@@ -39,6 +40,7 @@ export function ProfileSettingsPage() {
           Customize shortcuts
         </button>
       </section>
+      <SystemDiagnostics />
       <ShortcutSettingsModal
         isOpen={isShortcutsOpen}
         onClose={() => setIsShortcutsOpen(false)}
