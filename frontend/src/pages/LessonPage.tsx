@@ -1162,7 +1162,7 @@ export function LessonPage() {
                       isRefreshing={contentLoading}
                     />
                   </div>
-                  <h1 className="text-3xl sm:text-5xl break-words font-black text-text dark:text-[#f0ebe2] drop-shadow-[2.5px_2.5px_0_#FF3B30] mt-3">
+                  <h1 className="text-3xl sm:text-4xl font-bold tracking-tight break-words text-text dark:text-[#f0ebe2] drop-shadow-[2.5px_2.5px_0_#FF3B30] mt-3">
                     {lesson.title}
                   </h1>
                 </div>
@@ -1466,7 +1466,7 @@ export function LessonPage() {
                         </div>
                       </div>
 
-                      <h3 className="text-lg font-black mb-4 text-text dark:text-[#f0ebe2]">
+                      <h3 className="text-xl sm:text-2xl font-semibold mb-4 text-text dark:text-[#f0ebe2]">
                         {lesson.quizzes![currentQuizIndex].question}
                       </h3>
 
@@ -1593,7 +1593,7 @@ export function LessonPage() {
                     </div>
                   ) : repoState.conflicts.length !== 0 ? (
                     <div className="rounded-2xl border-4 bg-surface-low p-6 shadow-card dark:bg-[#1f1c18] dark:border-[#2e2924] border-black mt-8">
-                      <h3 className="text-xl font-black mb-4 flex items-center gap-2 text-text dark:text-[#f0ebe2]">
+                      <h3 className="text-xl sm:text-2xl font-semibold mb-4 flex items-center gap-2 text-text dark:text-[#f0ebe2]">
                         <span>📝</span> Resolve Merge Conflict
                       </h3>
                       <p className="text-sm text-muted mb-4 dark:text-[#c4bbae]">
@@ -1655,7 +1655,7 @@ export function LessonPage() {
                         : "border-black"
                     }`}
                     >
-                      <h3 className="text-xl font-black mb-4 flex items-center gap-2 text-text dark:text-[#f0ebe2]">
+                      <h3 className="text-xl sm:text-2xl font-semibold mb-4 flex items-center gap-2 text-text dark:text-[#f0ebe2]">
                         <span>💻</span> Sandbox terminal check
                         <span className="ml-auto">
                           <ContextualGitCheatSheet
@@ -1899,7 +1899,7 @@ export function LessonPage() {
             <aside className="h-full w-full max-w-md overflow-y-auto bg-surface-lowest border-l-4 border-black p-6 shadow-card space-y-4 dark:bg-[#0f0e0c] dark:border-[#2e2924]">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <h2 className="text-2xl font-black text-text dark:text-[#f0ebe2]">
+                  <h2 className="text-xl sm:text-2xl font-semibold text-text dark:text-[#f0ebe2]">
                     Practice your commit
                   </h2>
                   <p className="text-xs text-muted mt-1 dark:text-[#c4bbae]">
@@ -1931,7 +1931,7 @@ export function LessonPage() {
             <aside className="h-full w-full max-w-md bg-surface-lowest border-l-4 border-black p-6 shadow-card space-y-4 dark:bg-[#0f0e0c] dark:border-[#2e2924]">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <h2 className="text-2xl font-black">
+                  <h2 className="text-xl sm:text-2xl font-semibold">
                     Need assistance on this issue?
                   </h2>
                   <p className="text-xs text-muted mt-1 dark:text-[#c4bbae]">

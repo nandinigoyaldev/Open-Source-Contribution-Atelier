@@ -82,7 +82,9 @@ export const LearningPathPage: React.FC = () => {
         >
           <ArrowLeft className="w-5 h-5" />
         </Link>
-        <h1 className="text-3xl font-black">Personalized Learning Path</h1>
+        <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">
+          Personalized Learning Path
+        </h1>
       </div>
 
       {driftReport && <CurriculumDriftSummaryBanner report={driftReport} />}
@@ -98,7 +100,7 @@ export const LearningPathPage: React.FC = () => {
           <span className="font-black text-xs bg-white text-black px-3 py-1 rounded-full border-2 border-black inline-block shadow-card-sm mb-4 dark:bg-[#151411] dark:text-[#f0ebe2] dark:border-[#2e2924]">
             SMART CURRICULUM RECOMMENDATION ✨
           </span>
-          <h2 className="text-3xl sm:text-4xl font-black text-black drop-shadow-[2px_2px_0_#fff] mb-4 dark:text-[#f0ebe2] dark:drop-shadow-none">
+          <h2 className="text-xl sm:text-2xl font-semibold text-black drop-shadow-[2px_2px_0_#fff] mb-4 dark:text-[#f0ebe2] dark:drop-shadow-none">
             Your Tailored Route to Contribution Mastery
           </h2>
           <p className="text-base font-bold text-black bg-white/95 p-4 rounded-lg border-4 border-black shadow-card-sm leading-relaxed dark:bg-[#151411] dark:border-[#2e2924] dark:text-[#f0ebe2]">
@@ -119,7 +121,7 @@ export const LearningPathPage: React.FC = () => {
           <div className="flex items-center gap-3">
             <span className="text-3xl">🎯</span>
             <div>
-              <h3 className="font-black text-2xl uppercase tracking-tight">
+              <h3 className="text-xl sm:text-2xl font-semibold uppercase tracking-tight">
                 Recommended Next Step
               </h3>
               <p className="text-xs text-muted dark:text-[#c4bbae] font-bold">
@@ -205,7 +207,7 @@ export const LearningPathPage: React.FC = () => {
 
       {/* Curriculum Module Cards Grid */}
       <section className="space-y-6">
-        <h3 className="text-2xl font-black flex items-center gap-2">
+        <h3 className="text-xl sm:text-2xl font-semibold flex items-center gap-2">
           <span>📚</span> All Curriculum Modules ({modules.length})
         </h3>
 
