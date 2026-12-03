@@ -46,6 +46,11 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install dependencies
         run: npm ci --no-audit --fund=false
+      - name: Report localization coverage
+        run: npm run i18n:coverage
+        continue-on-error: true
+      - name: Test localization coverage report
+        run: node --test scripts/localization-coverage.test.mjs
       - name: Run unit tests
         # "github-actions" turns each failure into an annotation on the file in the pull request.
         run: npm run test:unit -- --reporter=default --reporter=github-actions

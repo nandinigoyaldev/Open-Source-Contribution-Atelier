@@ -86,6 +86,10 @@ We now have an official **[Community Discussion Forum](https://github.com/nandin
 
 ## Non-code contributions
 
+Run `cd frontend && npm run i18n:coverage` to report missing, extra and empty
+translation keys against English in each catalog. The report is informational
+by default; use `npm run i18n:coverage -- --strict` to fail when gaps exist.
+
 You can help without changing application code:
 
 - **Documentation and curriculum:** Improve guides or Markdown lessons in
