@@ -35,7 +35,6 @@ try:
     from apps.core.middleware.request_id import (
         get_correlation_id,
         get_request_id,
-        get_user_id,
     )
 except ImportError:
 
@@ -44,10 +43,6 @@ except ImportError:
 
     def get_correlation_id():
         return None
-
-    def get_user_id():
-        return None
-
 
 # ==============================================================================
 # PII Redaction Rules & Scrubbing
@@ -229,6 +224,8 @@ STANDARD_RECORD_ATTRS = {
     "request_id",
     "correlation_id",
     "user_id",
+    "org_id",
+    "route",
     "trace_id",
     "span_id",
     "duration_ms",
@@ -275,15 +272,6 @@ class StructuredJsonFormatter(logging.Formatter):
 
         trace_id, span_id = get_trace_correlation(record)
 
-        # Extract user_id
-        user_id = getattr(record, "user_id", None)
-        if not user_id or user_id == "-":
-            user_id = get_user_id()
-        if user_id == "-":
-            user_id = None
-        if user_id is not None:
-            user_id = str(user_id)
-
         # Extract duration_ms
         duration_ms = getattr(record, "duration_ms", None)
         if duration_ms is None:
@@ -305,18 +293,27 @@ class StructuredJsonFormatter(logging.Formatter):
             record.created, tz=datetime.timezone.utc
         ).isoformat()
 
-        # Build standard log dictionary
+        # Keep stable required fields, and omit unavailable request context instead
+        # of serializing null values that downstream log queries must special-case.
         log_entry: Dict[str, Any] = {
             "timestamp": timestamp,
             "level": record.levelname,
-            "trace_id": trace_id,
-            "span_id": span_id,
-            "user_id": user_id,
             "service": self.service_name,
-            "duration_ms": duration_ms,
             "message": sanitized_message,
             "logger": record.name,
         }
+        optional_fields = {
+            "trace_id": trace_id,
+            "span_id": span_id,
+            "request_id": getattr(record, "request_id", None),
+            "user_id": getattr(record, "user_id", None),
+            "org_id": getattr(record, "org_id", None),
+            "route": getattr(record, "route", None),
+            "duration_ms": duration_ms,
+        }
+        for key, value in optional_fields.items():
+            if value not in (None, "", "-"):
+                log_entry[key] = str(value) if key in {"user_id", "org_id"} else value
 
         # Include exception info if present
         if record.exc_info:

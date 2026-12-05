@@ -10,6 +10,7 @@ from apps.core.logging import (
     get_trace_correlation,
     redact_pii,
 )
+from apps.core.logging_filters import RequestIdFilter
 from apps.core.middleware.request_id import _thread_locals
 
 
@@ -47,22 +48,15 @@ class StructuredJsonFormatterTests(SimpleTestCase):
         output = self.formatter.format(record)
 
         data = json.loads(output)
-        expected_fields = [
-            "timestamp",
-            "level",
-            "trace_id",
-            "span_id",
-            "user_id",
-            "service",
-            "duration_ms",
-            "message",
-        ]
+        expected_fields = ["timestamp", "level", "service", "message", "logger"]
         for field in expected_fields:
             self.assertIn(field, data)
 
         self.assertEqual(data["level"], "INFO")
         self.assertEqual(data["service"], "test-atelier-service")
         self.assertEqual(data["message"], "User initiated learning session")
+        for field in ("user_id", "org_id", "route", "request_id"):
+            self.assertNotIn(field, data)
 
     def test_request_id_correlation_injected(self):
         _thread_locals.request_id = "req-xyz-987654"
@@ -70,9 +64,11 @@ class StructuredJsonFormatterTests(SimpleTestCase):
         _thread_locals.duration_ms = 125.45
 
         record = self._create_record("API request completed")
+        RequestIdFilter().filter(record)
         data = json.loads(self.formatter.format(record))
 
         self.assertEqual(data["trace_id"], "req-xyz-987654")
+        self.assertEqual(data["request_id"], "req-xyz-987654")
         self.assertEqual(data["user_id"], "42")
         self.assertEqual(data["duration_ms"], 125.45)
 

@@ -2,16 +2,32 @@ import logging
 import re
 
 from apps.core.middleware.request_id import get_request_id, get_user_id
+from apps.core.middleware.request_logging_context import get_request_log_context
+from apps.core.tenant import get_current_tenant_id
 
 
 class RequestIdFilter(logging.Filter):
     """
-    Logging filter that injects the current request_id and user_id into log records.
+    Logging filter that injects available request context into log records.
     """
 
     def filter(self, record):
-        record.request_id = get_request_id() or "-"
-        record.user_id = get_user_id() or "-"
+        context = get_request_log_context()
+        fallbacks = {
+            "request_id": get_request_id,
+            "user_id": get_user_id,
+            "org_id": get_current_tenant_id,
+            "route": lambda: None,
+        }
+        for field, fallback in fallbacks.items():
+            value = getattr(record, field, None)
+            if value in (None, "", "-"):
+                value = context.get(field)
+            if value in (None, "", "-"):
+                value = fallback()
+            if value in (None, ""):
+                value = "-" if field == "request_id" else None
+            setattr(record, field, value)
         return True
 
 
