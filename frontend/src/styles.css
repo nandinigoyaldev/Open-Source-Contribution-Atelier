@@ -716,10 +716,7 @@ html.high-contrast [tabindex]:focus-visible {
 .button-group,
 .cta-buttons,
 .auth-buttons,
-.footer-buttons,
-.flex.gap-2,
-.flex.gap-3,
-.flex.gap-4 {
+.footer-buttons {
   display: flex !important;
   flex-wrap: wrap !important;
   gap: 16px !important;
@@ -731,10 +728,7 @@ html.high-contrast [tabindex]:focus-visible {
 .button-group button,
 .cta-buttons button,
 .auth-buttons button,
-.footer-buttons button,
-.flex.gap-2 button,
-.flex.gap-3 button,
-.flex.gap-4 button {
+.footer-buttons button {
   position: relative !important;
   margin: 0 !important;
   flex: 0 1 auto !important;
@@ -746,10 +740,7 @@ html.high-contrast [tabindex]:focus-visible {
   .button-group,
   .cta-buttons,
   .auth-buttons,
-  .footer-buttons,
-  .flex.gap-2,
-  .flex.gap-3,
-  .flex.gap-4 {
+  .footer-buttons {
     flex-direction: column !important;
     gap: 12px !important;
     width: 100% !important;
@@ -758,10 +749,7 @@ html.high-contrast [tabindex]:focus-visible {
   .button-group button,
   .cta-buttons button,
   .auth-buttons button,
-  .footer-buttons button,
-  .flex.gap-2 button,
-  .flex.gap-3 button,
-  .flex.gap-4 button {
+  .footer-buttons button {
     width: 100% !important;
     max-width: 300px !important;
   }
