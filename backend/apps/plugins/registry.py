@@ -6,6 +6,7 @@ import sys
 
 from django.conf import settings
 
+from . import sandbox
 from .manifest import validate_manifest
 from .models import Plugin
 
@@ -110,29 +111,74 @@ class PluginRegistry:
             except Exception as e:
                 logger.error(f"Failed to load active plugin {record.name}: {e}")
 
-    def execute_hook(self, hook_name: str, *args, **kwargs):
-        """Executes a registered hook handler in all active plugins."""
+    @staticmethod
+    def _split_handler(manifest, handler_path: str):
+        module_path, func_name = handler_path.rsplit(".", 1)
+        # Prepend entry point module name if relative
+        if manifest.entry_point and not module_path.startswith(manifest.entry_point):
+            module_path = f"{manifest.entry_point}.{module_path}"
+        return module_path, func_name
+
+    def execute_hook_detailed(self, hook_name: str, *args, **kwargs):
+        """Runs a hook in every active plugin and returns a HookResult per plugin.
+
+        When ``PLUGIN_SANDBOX_ENABLED`` is true the handler runs in a
+        resource-limited subprocess (see ``sandbox.py``); otherwise it runs
+        in-process as before. Failures never raise.
+        """
         results = []
+        use_sandbox = sandbox.sandbox_enabled()
         for name, manifest in self.active_plugins.items():
-            if hook_name in manifest.hooks:
-                handler_path = manifest.hooks[hook_name]
-                try:
-                    # Import the handler function dynamically
-                    module_path, func_name = handler_path.rsplit(".", 1)
-                    # Prepend entry point module name if relative
-                    if manifest.entry_point and not module_path.startswith(
-                        manifest.entry_point
-                    ):
-                        module_path = f"{manifest.entry_point}.{module_path}"
+            if hook_name not in manifest.hooks:
+                continue
+            try:
+                module_path, func_name = self._split_handler(
+                    manifest, manifest.hooks[hook_name]
+                )
+                if use_sandbox:
+                    plugins_dir = getattr(
+                        settings,
+                        "PLUGINS_DIR",
+                        os.path.join(settings.BASE_DIR, "plugins"),
+                    )
+                    res = sandbox.run_hook_sandboxed(
+                        name,
+                        hook_name,
+                        module_path,
+                        func_name,
+                        args,
+                        kwargs,
+                        sys_path=[str(plugins_dir)],
+                    )
+                else:
                     module = importlib.import_module(module_path)
                     handler = getattr(module, func_name)
-                    res = handler(*args, **kwargs)
-                    results.append((name, res))
-                except Exception as e:
-                    logger.error(
-                        f"Error executing hook '{hook_name}' in plugin '{name}': {e}"
+                    res = sandbox.HookResult(
+                        name, hook_name, sandbox.STATUS_OK, handler(*args, **kwargs)
                     )
+            except Exception as e:
+                res = sandbox.HookResult(
+                    name, hook_name, sandbox.STATUS_ERROR, error=str(e)
+                )
+            if not res.ok:
+                logger.error(
+                    f"Error executing hook '{hook_name}' in plugin '{name}': "
+                    f"{res.status}: {res.error}"
+                )
+            results.append(res)
         return results
+
+    def execute_hook(self, hook_name: str, *args, **kwargs):
+        """Executes a registered hook handler in all active plugins.
+
+        Returns ``(plugin_name, value)`` for each handler that succeeded.
+        Use ``execute_hook_detailed`` to see timeouts and limit violations.
+        """
+        return [
+            (res.plugin, res.value)
+            for res in self.execute_hook_detailed(hook_name, *args, **kwargs)
+            if res.ok
+        ]
 
 
 # Global registry instance

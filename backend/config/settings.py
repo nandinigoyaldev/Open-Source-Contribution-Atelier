@@ -1529,3 +1529,22 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": 60.0,
     },
 }
+
+# Plugin hook sandbox (apps.plugins.sandbox). Off by default: hooks run
+# in-process. When enabled, hooks run in a subprocess with the limits below;
+# arguments and return values must be JSON serializable and Django is not
+# configured inside the worker. This is a resource guard, not a security boundary.
+PLUGIN_SANDBOX_ENABLED = os.environ.get("PLUGIN_SANDBOX_ENABLED", "").lower() in (
+    "1",
+    "true",
+    "yes",
+)
+PLUGIN_SANDBOX_DEFAULT_LIMITS = {
+    "timeout_seconds": 5,
+    "cpu_seconds": 5,
+    "memory_mb": 512,
+}
+# Per-plugin overrides, e.g. {"github_stats": {"timeout_seconds": 2, "memory_mb": 128}}
+PLUGIN_SANDBOX_LIMITS = {}
+PLUGIN_SANDBOX_CIRCUIT_THRESHOLD = 3  # consecutive violations before disabling
+PLUGIN_SANDBOX_CIRCUIT_COOLDOWN = 300  # seconds before a trial run is allowed
