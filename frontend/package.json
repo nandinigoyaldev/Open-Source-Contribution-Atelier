@@ -22,6 +22,7 @@
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
     "test:i18n-parity": "python ../scripts/ci/translation_key_parity_report.py",
+    "i18n:coverage": "node scripts/localization-coverage.mjs",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "type-check": "tsc --noEmit",
