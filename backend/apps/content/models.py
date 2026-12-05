@@ -3,6 +3,7 @@ from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
+from apps.content.validators import validate_lesson_slug
 from apps.core.models import AuditableModel, SoftDeleteModel
 from apps.search.mixins import SearchIndexMixin
 
@@ -18,7 +19,7 @@ class Lesson(AuditableModel, SearchIndexMixin):
     )
     difficulty = models.CharField(max_length=32)
     title = models.CharField(max_length=255)
-    slug = models.SlugField(unique=True)
+    slug = models.SlugField(unique=True, validators=[validate_lesson_slug])
     summary = models.TextField()
     content = models.TextField()
     learning_objectives = models.JSONField(default=list, blank=True)
@@ -670,4 +671,3 @@ class CurriculumMigrationAudit(models.Model):
 
     def __str__(self) -> str:
         return f"MigrationAudit({self.enrollment_id}: {self.source_release.version} -> {self.target_release.version})"
-
