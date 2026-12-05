@@ -82,7 +82,9 @@ export const LearningPathPage: React.FC = () => {
         >
           <ArrowLeft className="w-5 h-5" />
         </Link>
-        <h1 className="text-3xl font-black">Personalized Learning Path</h1>
+        <h1 className="learning-page-title">
+          Personalized Learning Path
+        </h1>
       </div>
 
       {driftReport && <CurriculumDriftSummaryBanner report={driftReport} />}
@@ -98,7 +100,7 @@ export const LearningPathPage: React.FC = () => {
           <span className="font-black text-xs bg-white text-black px-3 py-1 rounded-full border-2 border-black inline-block shadow-card-sm mb-4 dark:bg-[#151411] dark:text-[#f0ebe2] dark:border-[#2e2924]">
             SMART CURRICULUM RECOMMENDATION ✨
           </span>
-          <h2 className="text-3xl sm:text-4xl font-black text-black drop-shadow-[2px_2px_0_#fff] mb-4 dark:text-[#f0ebe2] dark:drop-shadow-none">
+          <h2 className="learning-section-title text-black drop-shadow-[2px_2px_0_#fff] mb-4 dark:text-[#f0ebe2] dark:drop-shadow-none">
             Your Tailored Route to Contribution Mastery
           </h2>
           <p className="text-base font-bold text-black bg-white/95 p-4 rounded-lg border-4 border-black shadow-card-sm leading-relaxed dark:bg-[#151411] dark:border-[#2e2924] dark:text-[#f0ebe2]">
@@ -119,9 +121,9 @@ export const LearningPathPage: React.FC = () => {
           <div className="flex items-center gap-3">
             <span className="text-3xl">🎯</span>
             <div>
-              <h3 className="font-black text-2xl uppercase tracking-tight">
+              <h2 className="learning-section-title uppercase">
                 Recommended Next Step
-              </h3>
+              </h2>
               <p className="text-xs text-muted dark:text-[#c4bbae] font-bold">
                 Highest recommendation score: {next_step.score} pts
               </p>
@@ -148,7 +150,7 @@ export const LearningPathPage: React.FC = () => {
                     {next_step.status}
                   </span>
                 </div>
-                <h4 className="text-2xl font-black mb-2">{next_step.title}</h4>
+                <h3 className="text-2xl font-black mb-2">{next_step.title}</h3>
                 <p className="font-bold text-sm text-muted dark:text-[#c4bbae]">
                   {next_step.description}
                 </p>
@@ -185,7 +187,7 @@ export const LearningPathPage: React.FC = () => {
               <div className="space-y-3">
                 <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
                   <Sparkles className="w-6 h-6 animate-pulse" />
-                  <h4 className="font-black text-lg">Why this next?</h4>
+                  <h3 className="font-black text-lg">Why this next?</h3>
                 </div>
                 <p className="font-bold text-sm text-black/90 dark:text-[#f0ebe2] leading-relaxed">
                   {next_step.explanation}
@@ -205,9 +207,9 @@ export const LearningPathPage: React.FC = () => {
 
       {/* Curriculum Module Cards Grid */}
       <section className="space-y-6">
-        <h3 className="text-2xl font-black flex items-center gap-2">
+        <h2 className="learning-section-title flex items-center gap-2">
           <span>📚</span> All Curriculum Modules ({modules.length})
-        </h3>
+        </h2>
 
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {modules.map((mod) => (
@@ -233,9 +235,9 @@ export const LearningPathPage: React.FC = () => {
                     {mod.status}
                   </span>
                 </div>
-                <h4 className="text-xl font-black mb-2 dark:text-[#f0ebe2]">
+                <h3 className="text-xl font-black mb-2 dark:text-[#f0ebe2]">
                   {mod.title}
-                </h4>
+                </h3>
                 <p className="text-xs font-bold text-muted mb-4 dark:text-[#c4bbae]">
                   {mod.description}
                 </p>
