@@ -103,3 +103,44 @@ jobs:
               });
               console.log(`Assigned users to PR #${pr.number}: ${assigneeList.join(', ')}`);
             }
+
+            // Mirror the PR's labels back to its linked issues. Events
+            // created with GITHUB_TOKEN do not start other workflows, so the
+            // separate label-sync workflow would not see the labels above.
+            if (issueMatches.size > 0) {
+              const { data: prLabels } = await github.rest.issues.listLabelsOnIssue({
+                owner,
+                repo,
+                issue_number: pr.number,
+                per_page: 100
+              });
+              const prLabelNames = prLabels.map(label => label.name);
+
+              if (prLabelNames.length > 0) {
+                for (const issueNum of issueMatches) {
+                  try {
+                    const { data: linkedIssue } = await github.rest.issues.get({
+                      owner,
+                      repo,
+                      issue_number: issueNum
+                    });
+                    if (linkedIssue.pull_request) continue;
+
+                    await github.rest.issues.addLabels({
+                      owner,
+                      repo,
+                      issue_number: issueNum,
+                      labels: prLabelNames
+                    });
+                    console.log(
+                      `Mirrored labels to issue #${issueNum}: ${prLabelNames.join(', ')}`
+                    );
+                  } catch (error) {
+                    console.warn(
+                      `Could not mirror labels to issue #${issueNum}:`,
+                      error.message
+                    );
+                  }
+                }
+              }
+            }
