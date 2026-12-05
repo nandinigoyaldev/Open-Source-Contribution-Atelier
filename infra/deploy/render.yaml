@@ -12,6 +12,8 @@ services:
       # Render routes traffic to this port; the Dockerfile binds to it.
       - key: PORT
         value: "10000"
+      - key: DATABASE_URL
+        sync: false
       - key: DJANGO_SETTINGS_MODULE
         value: config.settings
       - key: ALLOWED_HOSTS
@@ -19,6 +21,6 @@ services:
       - key: CORS_ALLOW_ALL_ORIGINS
         value: "False"
       - key: SECRET_KEY
-        value: lJ5d3ke8O2HyKD35WtQJ6hvuDWwUl9TCw-GdyO1F_sM_wnwBky7Wfl0q-w4r0Diz1cg
+        sync: false
       - key: FIELD_ENCRYPTION_KEY
-        value: 6lsX7camrNKsPueBKfs6zuZiwKKp9rVTo3mkJM3jHQI=
+        sync: false

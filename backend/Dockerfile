@@ -83,4 +83,4 @@ ENV PORT=10000
 EXPOSE 10000
 USER appuser
 
-CMD ["sh", "-c", "echo \"[startup] listening on 0.0.0.0:${PORT:-10000}\" && python manage.py migrate --noinput && python manage.py seed_lessons && exec daphne -b 0.0.0.0 -p \"${PORT:-10000}\" --proxy-headers config.asgi:application"]
+CMD ["sh", "-c", "echo '[startup] applying database migrations' && python manage.py migrate --noinput && echo '[startup] seeding lessons' && python manage.py seed_lessons && echo \"[startup] starting Daphne on 0.0.0.0:${PORT:-10000}\" && exec daphne -b 0.0.0.0 -p \"${PORT:-10000}\" --proxy-headers config.asgi:application"]

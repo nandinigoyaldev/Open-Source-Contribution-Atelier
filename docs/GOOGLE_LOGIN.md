@@ -40,6 +40,11 @@ VITE_GOOGLE_OAUTH_FLOW=implicit
 VITE_API_BASE_URL=http://localhost:8000/api
 ```
 
+For production, set `VITE_API_BASE_URL` in the frontend host (for example,
+Vercel) to the backend's HTTPS URL ending in `/api`, then redeploy the frontend.
+Do not use the database connection URL here: this value is an HTTP API address
+and is embedded in the frontend at build time.
+
 ### Backend (`backend/.env`)
 
 ```env
@@ -85,6 +90,7 @@ The backend returns a machine-readable `code` with every failure. The frontend t
 - [ ] `GOOGLE_CLIENT_SECRET` set if using `VITE_GOOGLE_OAUTH_FLOW=auth-code`.
 - [ ] Backend running and reachable at `VITE_API_BASE_URL` (or dev proxy active).
 - [ ] Test Google account is added as a Test User if the consent screen is in Testing mode.
+- [ ] In production, `VITE_API_BASE_URL` points to the deployed backend and the frontend has been rebuilt.
 
 ## 5) Related
 
