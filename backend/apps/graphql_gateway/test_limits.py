@@ -14,6 +14,7 @@ from rest_framework.test import APIClient, APITestCase
 from apps.graphql_gateway import gateway
 
 
+@override_settings(GRAPHQL_ALLOW_RAW_QUERIES=True)
 class GraphQLLimitsTest(APITestCase):
     def setUp(self):
         user = get_user_model().objects.create_user(

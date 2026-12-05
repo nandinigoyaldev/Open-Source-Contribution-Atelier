@@ -8,10 +8,12 @@ import requests
 from django.contrib.auth import get_user_model
 
 User = get_user_model()
+from django.test import override_settings
 from django.urls import reverse
 from rest_framework.test import APITestCase
 
 
+@override_settings(GRAPHQL_ALLOW_RAW_QUERIES=True)
 class GraphQLGatewayTest(APITestCase):
     """
     Test GraphQL federation gateway.

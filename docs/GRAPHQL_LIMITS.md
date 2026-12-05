@@ -36,3 +36,16 @@ Other codes: `BAD_VARIABLES` (variables are not a JSON object) and `FRAGMENT_CYC
 The response limit is applied after the subgraphs answer, so it protects clients, not the cost of producing the answer.
 
 These limits cover the federation gateway only, not `/api/graphql/legacy/`.
+
+## Persisted queries
+
+The gateway runs only allowlisted documents. A client sends `{"id": "<sha256 of the document>"}` (or Apollo's `extensions.persistedQuery.sha256Hash`) instead of `query`. The allowlist is the JSON file named by `GRAPHQL_PERSISTED_QUERIES_FILE`, built with:
+
+```bash
+python manage.py graphql_persisted_queries path/to/graphql/documents
+```
+
+- An id that is not in the allowlist returns `400` with `PERSISTED_QUERY_NOT_FOUND` and nothing is executed.
+- A raw `query` returns `400` with `PERSISTED_QUERY_REQUIRED` unless `GRAPHQL_ALLOW_RAW_QUERIES=true`. That flag defaults to `DEBUG`, so production stays locked down.
+- If an id is sent, the stored document wins over any `query` sent with it.
+- A missing or unreadable manifest means an empty allowlist, so the gateway fails closed.
