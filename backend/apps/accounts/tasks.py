@@ -1,11 +1,30 @@
 import logging
 from typing import Any
 
+from celery import shared_task
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.sessions.models import Session
 from django.core.mail import send_mail
+from django.utils import timezone
 
 logger = logging.getLogger(__name__)
+
+
+@shared_task(name="apps.accounts.tasks.cleanup_expired_sessions")
+def cleanup_expired_sessions(batch_size=500):
+    """Delete at most one batch, rechecking expiry in the delete statement."""
+    now = timezone.now()
+    expired = Session.objects.filter(expire_date__lt=now)
+    keys = expired.order_by("expire_date", "session_key").values("session_key")[
+        :batch_size
+    ]
+    # Session has no dependent rows or audit events; keep the expiry predicate
+    # in the DELETE even when global delete signals are registered.
+    batch = expired.filter(session_key__in=keys)
+    deleted = batch._raw_delete(batch.db)
+    logger.info("Deleted %d expired sessions", deleted)
+    return deleted
 
 
 def send_password_reset_email_task(user_email, user_username, reset_url, timeout):

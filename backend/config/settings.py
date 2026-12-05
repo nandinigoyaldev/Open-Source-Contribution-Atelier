@@ -1500,6 +1500,10 @@ if TESTING:
 from celery.schedules import crontab
 
 CELERY_BEAT_SCHEDULE = {
+    "cleanup-expired-sessions": {
+        "task": "apps.accounts.tasks.cleanup_expired_sessions",
+        "schedule": 300.0,
+    },
     "recover-stale-notification-deliveries": {
         "task": "apps.notifications.tasks.recover_stale_deliveries",
         "schedule": 300.0,

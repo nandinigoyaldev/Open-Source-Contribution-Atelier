@@ -52,11 +52,18 @@ class Command(BaseCommand):
         stale_magic_link_count = stale_magic_link.count()
 
         if not dry_run:
+            from apps.accounts.tasks import cleanup_expired_sessions
+
             # Perform deletions
             if expired_tokens_count > 0:
                 expired_tokens.delete()
             if expired_sessions_count > 0:
-                expired_sessions.delete()
+                expired_sessions_count = 0
+                while True:
+                    deleted = cleanup_expired_sessions()
+                    expired_sessions_count += deleted
+                    if not deleted:
+                        break
             if stale_password_reset_count > 0:
                 stale_password_reset.delete()
             if stale_otp_count > 0:
