@@ -1,15 +1,25 @@
 name: Sync Issue Labels to Linked PRs
 
-# When a label is added/removed on an issue, mirror it to every open PR
-# that links to that issue (Fixes #N, Closes #N, Resolves #N, or plain #N).
+# When a label is added/removed on an issue, mirror it to every PR that
+# links to that issue (Fixes #N, Closes #N, Resolves #N, or a plain #N
+# reference). Closed and merged PRs are included so historical PRs stay
+# consistent with their issue.
+#
+# The manual `workflow_dispatch` trigger backfills labels onto the given
+# PRs (open or closed) from the issues they link to.
 
 on:
   issues:
     types: [labeled, unlabeled]
+  workflow_dispatch:
+    inputs:
+      pr_numbers:
+        description: 'Comma-separated PR numbers to backfill from their linked issues'
+        required: true
 
 permissions:
   pull-requests: write
-  issues: read
+  issues: write
   contents: read
 
 jobs:
@@ -21,46 +31,138 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
+            const { owner, repo } = context.repo;
+
+            // Match `#123` without accidentally matching `#1234`.
+            const issueRef = (number) => new RegExp(`(^|[^0-9])#${number}(?![0-9])`);
+
+            function linkedIssueNumbers(body) {
+              const numbers = new Set();
+              const keywordRegex = /(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s*#(\d+)/gi;
+              let match;
+              while ((match = keywordRegex.exec(body || '')) !== null) {
+                numbers.add(Number(match[1]));
+              }
+              return numbers;
+            }
+
+            // Search both open and closed PRs. The REST search API defaults
+            // to open results, so query each state explicitly.
+            async function findLinkedPrs(issueNumber) {
+              const numbers = new Set();
+              const exactRef = issueRef(issueNumber);
+
+              for (const state of ['is:open', 'is:closed']) {
+                const q = `repo:${owner}/${repo} is:pr ${state} in:body "#${issueNumber}"`;
+                try {
+                  const items = await github.paginate(github.rest.search.issuesAndPullRequests, {
+                    q,
+                    per_page: 100
+                  });
+                  for (const item of items) {
+                    if (item.pull_request && exactRef.test(item.body || '')) {
+                      numbers.add(item.number);
+                    }
+                  }
+                } catch (error) {
+                  console.log(`Search failed for ${state}: ${error.message}`);
+                }
+              }
+
+              return [...numbers];
+            }
+
+            async function addLabel(prNumber, label) {
+              await github.rest.issues.addLabels({
+                owner, repo, issue_number: prNumber, labels: [label]
+              });
+              console.log(`Added "${label}" to PR #${prNumber}.`);
+            }
+
+            async function removeLabel(prNumber, label) {
+              try {
+                await github.rest.issues.removeLabel({
+                  owner, repo, issue_number: prNumber, name: label
+                });
+                console.log(`Removed "${label}" from PR #${prNumber}.`);
+              } catch (error) {
+                if (error.status !== 404) throw error;
+              }
+            }
+
+            async function backfillPr(prNumber) {
+              const { data: pr } = await github.rest.pulls.get({
+                owner, repo, pull_number: prNumber
+              });
+              const issueNumbers = linkedIssueNumbers(pr.body);
+              if (issueNumbers.size === 0) {
+                console.log(`PR #${prNumber} does not link an issue; skipping.`);
+                return;
+              }
+
+              const labels = new Set();
+              for (const issueNumber of issueNumbers) {
+                const { data: issue } = await github.rest.issues.get({
+                  owner, repo, issue_number: issueNumber
+                });
+                if (issue.pull_request) continue;
+                for (const label of issue.labels) {
+                  labels.add(typeof label === 'string' ? label : label.name);
+                }
+              }
+
+              if (labels.size > 0) {
+                await github.rest.issues.addLabels({
+                  owner, repo, issue_number: prNumber, labels: [...labels]
+                });
+                console.log(
+                  `Backfilled [${[...labels].join(', ')}] onto PR #${prNumber} from #${[...issueNumbers].join(', #')}.`
+                );
+              }
+            }
+
+            if (context.eventName === 'workflow_dispatch') {
+              const raw = (context.payload.inputs && context.payload.inputs.pr_numbers) || '';
+              const prNumbers = raw
+                .split(',')
+                .map(value => Number(value.trim()))
+                .filter(value => Number.isInteger(value) && value > 0);
+
+              if (prNumbers.length === 0) {
+                core.setFailed('No valid PR numbers were provided.');
+                return;
+              }
+
+              for (const prNumber of prNumbers) {
+                try {
+                  await backfillPr(prNumber);
+                } catch (error) {
+                  console.log(`Could not backfill PR #${prNumber}: ${error.message}`);
+                }
+              }
+              return;
+            }
+
             const issue = context.payload.issue;
-            const owner = context.repo.owner;
-            const repo = context.repo.repo;
-            const action = context.payload.action; // 'labeled' | 'unlabeled'
+            const action = context.payload.action; // labeled | unlabeled
             const changedLabel = context.payload.label?.name;
 
             if (!changedLabel) return;
 
-            // Find open PRs whose body references this issue number
-            const prs = await github.rest.search.issuesAndPullRequests({
-              q: `repo:${owner}/${repo} type:pr state:open "#${issue.number}" in:body`,
-              per_page: 100
-            });
+            const prNumbers = await findLinkedPrs(issue.number);
+            if (prNumbers.length === 0) {
+              console.log(`No PRs link to issue #${issue.number}.`);
+              return;
+            }
 
-            for (const pr of prs.data.items) {
-              const prNumber = pr.number;
-
-              const current = await github.rest.issues.listLabelsOnIssue({
-                owner, repo, issue_number: prNumber, per_page: 100
-              });
-              const currentLabels = new Set(current.data.map(l => l.name));
-
-              if (action === 'labeled') {
-                currentLabels.add(changedLabel);
-              } else {
-                currentLabels.delete(changedLabel);
-              }
-
-              const existing = new Set(pr.labels.map(l => l.name));
-              const toAdd = [...currentLabels].filter(l => !existing.has(l));
-              const toRemove = [...existing].filter(l => !currentLabels.has(l));
-
-              if (toAdd.length) {
-                await github.rest.issues.addLabels({
-                  owner, repo, issue_number: prNumber, labels: toAdd
-                });
-              }
-              for (const label of toRemove) {
-                await github.rest.issues.removeLabel({
-                  owner, repo, issue_number: prNumber, name: label
-                });
+            for (const prNumber of prNumbers) {
+              try {
+                if (action === 'labeled') {
+                  await addLabel(prNumber, changedLabel);
+                } else {
+                  await removeLabel(prNumber, changedLabel);
+                }
+              } catch (error) {
+                console.log(`Could not sync "${changedLabel}" to PR #${prNumber}: ${error.message}`);
               }
             }
