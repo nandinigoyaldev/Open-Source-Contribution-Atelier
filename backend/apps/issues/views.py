@@ -1,5 +1,10 @@
-from rest_framework import permissions, viewsets
+from typing import Any, Dict, cast
+
+from drf_spectacular.utils import extend_schema
+from rest_framework import permissions, status, viewsets
+from rest_framework.decorators import action
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.response import Response
 
 from apps.audit.admin_events import (
     ISSUE_DELETED,
@@ -7,8 +12,13 @@ from apps.audit.admin_events import (
     record_admin_event,
     target_type_for,
 )
+from apps.deduplication.issue_matcher import find_similar_issues
 from apps.issues.models import IssueReport
-from apps.issues.serializers import IssueReportSerializer
+from apps.issues.serializers import (
+    DuplicateCheckRequestSerializer,
+    DuplicateCheckResponseSerializer,
+    IssueReportSerializer,
+)
 
 # Fields whose old and new value are written to the audit event. Everything
 # else (description, url_path, image) is user supplied free text or a file, so
@@ -24,6 +34,14 @@ def _plain(value):
     return value
 
 
+def _is_truthy(value) -> bool:
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return False
+    return str(value).strip().lower() in {"1", "true", "yes", "on"}
+
+
 class IssueReportViewSet(viewsets.ModelViewSet):
     queryset = IssueReport.objects.all()
     serializer_class = IssueReportSerializer
@@ -37,6 +55,67 @@ class IssueReportViewSet(viewsets.ModelViewSet):
         if self.action in ["list", "retrieve", "update", "partial_update", "destroy"]:
             return [permissions.IsAdminUser()]
         return super().get_permissions()
+
+    @extend_schema(
+        request=DuplicateCheckRequestSerializer,
+        responses=DuplicateCheckResponseSerializer,
+    )
+    @action(
+        detail=False,
+        methods=["post"],
+        url_path="check-duplicates",
+        permission_classes=[permissions.AllowAny],
+    )
+    def check_duplicates(self, request):
+        serializer = DuplicateCheckRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        validated = cast(Dict[str, Any], serializer.validated_data)
+        title = validated.get("title", "")
+        description = validated.get("description") or validated.get("body") or ""
+        matches = find_similar_issues(title=title, body=description, limit=3)
+        return Response(
+            {
+                "has_duplicates": bool(matches),
+                "matches": matches,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        validated = cast(Dict[str, Any], serializer.validated_data)
+
+        check_duplicates = _is_truthy(
+            request.query_params.get("check_duplicates")
+            or request.data.get("check_duplicates")
+        )
+        confirm_distinct = _is_truthy(request.data.get("confirm_distinct"))
+
+        if check_duplicates and not confirm_distinct:
+            matches = find_similar_issues(
+                title=validated.get("title", ""),
+                body=validated.get("description", ""),
+                limit=3,
+            )
+            if matches:
+                return Response(
+                    {
+                        "detail": (
+                            "Similar open issues were found. "
+                            "Confirm your issue is distinct to continue."
+                        ),
+                        "requires_confirmation": True,
+                        "matches": matches,
+                    },
+                    status=status.HTTP_409_CONFLICT,
+                )
+
+        self.perform_create(serializer)
+        headers = self.get_success_headers(serializer.data)
+        return Response(
+            serializer.data, status=status.HTTP_201_CREATED, headers=headers
+        )
 
     def perform_create(self, serializer):
         instance = serializer.save()
@@ -103,9 +182,6 @@ class IssueReportViewSet(viewsets.ModelViewSet):
 
 from django.db import transaction
 from django_q.tasks import async_task
-from rest_framework import status
-from rest_framework.decorators import action
-from rest_framework.response import Response
 
 from apps.issues.models import Bounty, BountySubmission
 from apps.issues.serializers import BountySerializer, BountySubmissionSerializer
