@@ -1,4 +1,5 @@
 import logging
+import math
 
 logger = logging.getLogger(__name__)
 import base64
@@ -13,7 +14,8 @@ from urllib.parse import urlencode
 import requests as http_requests
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.core.cache import cache
+from django.core.cache import cache, caches
+from django.core.cache.backends.redis import RedisCache
 
 User = get_user_model()
 from django.core.mail import send_mail
@@ -21,6 +23,7 @@ from django.db import transaction
 from django.db.models import Sum
 from django.shortcuts import redirect
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 from django.utils.text import slugify
 from django_filters.rest_framework import DjangoFilterBackend
 from django_q.tasks import async_task
@@ -230,6 +233,10 @@ class VerifyEmailView(APIView):
         return Response({"status": "verified"})
 
 
+def _verification_cache_is_shared():
+    return isinstance(caches["default"], RedisCache)
+
+
 @extend_schema(
     request=ResendVerificationSerializer,
     responses=OpenApiResponse(description="Generic confirmation message."),
@@ -261,7 +268,49 @@ class ResendVerificationView(APIView):
         else:
             user = email_verification.user_for_expired_key(key)
 
-        if user and user.is_active and not email_verification.is_verified(user):
+        identity = (
+            email.strip().casefold()
+            if email
+            else (user.email.strip().casefold() if user else key)
+        )
+        digest = salted_hmac(
+            "accounts.verification_resend", identity, algorithm="sha256"
+        ).hexdigest()
+        address_key = f"verification-resend:email:{digest}"
+        cooldown = getattr(settings, "EMAIL_VERIFICATION_RESEND_COOLDOWN", 60)
+        now = time.time()
+        deadline = now + cooldown
+        if not _verification_cache_is_shared():
+            return Response(
+                {"message": "Verification is temporarily unavailable."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        try:
+            if not cache.add(address_key, deadline, timeout=cooldown):
+                blocked_until = cache.get(address_key, deadline)
+                return Response(
+                    {
+                        "message": "Please wait before requesting another verification link.",
+                        "retry_after": max(1, math.ceil(blocked_until - now)),
+                    },
+                    status=status.HTTP_429_TOO_MANY_REQUESTS,
+                )
+            user_allowed = not user or cache.add(
+                f"verification-resend:user:{user.pk}", deadline, timeout=cooldown
+            )
+        except Exception:
+            logger.exception("Verification cooldown cache unavailable")
+            return Response(
+                {"message": "Verification is temporarily unavailable."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        if (
+            user_allowed
+            and user
+            and user.is_active
+            and not email_verification.is_verified(user)
+        ):
             try:
                 send_verification_email(user)
             except Exception:
@@ -273,7 +322,8 @@ class ResendVerificationView(APIView):
 
         return Response(
             {
-                "message": "If that account still needs verifying, a new link is on its way."
+                "message": "If that account still needs verifying, a new link is on its way.",
+                "retry_after": cooldown,
             },
             status=status.HTTP_200_OK,
         )
