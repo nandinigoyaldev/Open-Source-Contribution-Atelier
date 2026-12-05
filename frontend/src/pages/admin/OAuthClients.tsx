@@ -466,12 +466,20 @@ export function OAuthClients() {
                 <Terminal className="w-5 h-5 text-blue-500" />
                 OAuth 2.0 PKCE Auth URL Tester
               </h3>
-              <button
-                onClick={() => setShowTestModal(null)}
-                className="text-xs text-gray-500 hover:text-gray-900 dark:hover:text-white"
-              >
-                Close
-              </button>
+              <div className="flex shrink-0 items-center gap-2">
+                <kbd
+                  title="Press Escape to close"
+                  className="rounded border border-gray-300 bg-gray-100 px-1.5 py-0.5 font-mono text-xs text-gray-700 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200"
+                >
+                  Esc
+                </kbd>
+                <button
+                  onClick={() => setShowTestModal(null)}
+                  className="text-xs text-gray-500 hover:text-gray-900 dark:hover:text-white"
+                >
+                  Close
+                </button>
+              </div>
             </div>
 
             <div className="flex flex-col gap-3 text-xs">

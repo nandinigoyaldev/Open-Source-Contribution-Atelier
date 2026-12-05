@@ -128,21 +128,29 @@ export function ContextualGitCheatSheet({
                   Git cheat sheet
                 </h2>
                 <p className="text-xs font-bold text-muted mt-1 dark:text-[#c4bbae]">
-                  {sourceLabel || "Loading…"} · Press Esc to close
+                  {sourceLabel || "Loading…"}
                 </p>
               </div>
-              <button
-                ref={closeRef}
-                type="button"
-                onClick={() => {
-                  setOpen(false);
-                  triggerRef.current?.focus();
-                }}
-                className="p-2 rounded-lg border-2 border-black hover:bg-surface-low dark:border-[#2e2924] dark:text-[#f0ebe2] dark:hover:bg-[#151411]"
-                aria-label="Close cheat sheet"
-              >
-                <X size={18} />
-              </button>
+              <div className="flex shrink-0 items-center gap-2">
+                <kbd
+                  title="Press Escape to close"
+                  className="rounded border border-gray-300 bg-gray-100 px-1.5 py-0.5 font-mono text-xs text-gray-700 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200"
+                >
+                  Esc
+                </kbd>
+                <button
+                  ref={closeRef}
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    triggerRef.current?.focus();
+                  }}
+                  className="p-2 rounded-lg border-2 border-black hover:bg-surface-low dark:border-[#2e2924] dark:text-[#f0ebe2] dark:hover:bg-[#151411]"
+                  aria-label="Close cheat sheet"
+                >
+                  <X size={18} />
+                </button>
+              </div>
             </div>
 
             <div className="overflow-y-auto p-4 space-y-3">

@@ -53,6 +53,14 @@ describe("ReportIssueModal", () => {
     expect(mockOnClose).toHaveBeenCalledTimes(1);
   });
 
+  it("shows the Escape hint and closes with Escape or the close button", () => {
+    render(<ReportIssueModal open={true} onClose={mockOnClose} />);
+    expect(screen.getByTitle("Press Escape to close")).toHaveTextContent("Esc");
+    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "✕" }));
+    expect(mockOnClose).toHaveBeenCalledTimes(2);
+  });
+
   it("submits the form with provided data", async () => {
     (api.post as any).mockResolvedValueOnce({ data: {} });
     render(

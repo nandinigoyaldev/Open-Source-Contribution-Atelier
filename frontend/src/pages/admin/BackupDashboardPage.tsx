@@ -226,12 +226,20 @@ export default function BackupDashboardPage() {
                 <Database className="w-5 h-5 text-blue-500" />
                 Backup Verification Inspection
               </h3>
-              <button
-                onClick={() => setSelectedBackup(null)}
-                className="text-gray-400 hover:text-white text-xs font-bold"
-              >
-                Close
-              </button>
+              <div className="flex shrink-0 items-center gap-2">
+                <kbd
+                  title="Press Escape to close"
+                  className="rounded border border-gray-600 bg-gray-800 px-1.5 py-0.5 font-mono text-xs text-gray-200"
+                >
+                  Esc
+                </kbd>
+                <button
+                  onClick={() => setSelectedBackup(null)}
+                  className="text-gray-400 hover:text-white text-xs font-bold"
+                >
+                  Close
+                </button>
+              </div>
             </div>
             <div className="space-y-3 font-mono text-xs text-gray-300">
               <div>

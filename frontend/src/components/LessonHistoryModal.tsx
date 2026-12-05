@@ -117,13 +117,21 @@ export function LessonHistoryModal({
               Content Version History
             </h2>
           </div>
-          <button
-            onClick={onClose}
-            aria-label="Close version history"
-            className="p-2 hover:bg-black/5 dark:hover:bg-white/10 rounded-lg transition-colors"
-          >
-            <X className="h-5 w-5" />
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <kbd
+              title="Press Escape to close"
+              className="rounded border border-gray-300 bg-gray-100 px-1.5 py-0.5 font-mono text-xs text-gray-700 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200"
+            >
+              Esc
+            </kbd>
+            <button
+              onClick={onClose}
+              aria-label="Close version history"
+              className="p-2 hover:bg-black/5 dark:hover:bg-white/10 rounded-lg transition-colors"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </div>
 
         <div className="flex flex-1 overflow-hidden">

@@ -827,14 +827,22 @@ export function GitStashManager() {
                     </p>
                   </div>
                 </div>
-                <button
-                  autoFocus
-                  onClick={() => setShowShortcutsModal(false)}
-                  className="p-1.5 hover:bg-black/10 dark:hover:bg-white/10 rounded-xl transition-colors"
-                  aria-label="Close shortcuts modal"
-                >
-                  <X className="w-5 h-5 text-text dark:text-[#f0ebe2]" />
-                </button>
+                <div className="flex shrink-0 items-center gap-2">
+                  <kbd
+                    title="Press Escape to close"
+                    className="rounded border border-gray-300 bg-gray-100 px-1.5 py-0.5 font-mono text-xs text-gray-700 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200"
+                  >
+                    Esc
+                  </kbd>
+                  <button
+                    autoFocus
+                    onClick={() => setShowShortcutsModal(false)}
+                    className="p-1.5 hover:bg-black/10 dark:hover:bg-white/10 rounded-xl transition-colors"
+                    aria-label="Close shortcuts modal"
+                  >
+                    <X className="w-5 h-5 text-text dark:text-[#f0ebe2]" />
+                  </button>
+                </div>
               </div>
 
               <div className="space-y-3 font-mono text-xs">
