@@ -66,3 +66,36 @@ class BountySubmissionSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = ["id", "user", "status", "created_at", "updated_at"]
+
+
+class DuplicateCheckRequestSerializer(serializers.Serializer):
+    title = serializers.CharField(required=False, allow_blank=True, default="")
+    description = serializers.CharField(required=False, allow_blank=True, default="")
+    body = serializers.CharField(required=False, allow_blank=True, default="")
+
+    def validate(self, attrs):
+        title = (attrs.get("title") or "").strip()
+        description = (attrs.get("description") or "").strip()
+        body = (attrs.get("body") or "").strip()
+        if not title and not description and not body:
+            raise serializers.ValidationError(
+                "Provide a title or description to check for duplicate issues."
+            )
+        return attrs
+
+
+class SimilarIssueMatchSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    title = serializers.CharField()
+    status = serializers.CharField()
+    issue_type = serializers.CharField()
+    url = serializers.CharField()
+    url_path = serializers.CharField(allow_blank=True)
+    similarity = serializers.FloatField()
+    matched_tokens = serializers.ListField(child=serializers.CharField())
+    created_at = serializers.DateTimeField(allow_null=True)
+
+
+class DuplicateCheckResponseSerializer(serializers.Serializer):
+    has_duplicates = serializers.BooleanField()
+    matches = SimilarIssueMatchSerializer(many=True)
