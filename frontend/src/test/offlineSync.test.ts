@@ -208,3 +208,137 @@ describe("OfflineQuizSync service", () => {
     freshEventBus.off("quiz-sync:failed", failedSpy);
   }, 60000);
 });
+
+describe("syncProgressBatch service", () => {
+  const fetchMock = vi.fn();
+
+  beforeEach(async () => {
+    localStorage.clear();
+    localStorage.setItem("accessToken", "bulk-jwt-token");
+    fetchMock.mockReset();
+    globalThis.fetch = fetchMock;
+    await loadModules();
+  });
+
+  it("returns an empty summary without calling fetch for an empty batch", async () => {
+    const result = await mod.syncProgressBatch([]);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      results: [],
+      summary: {
+        total: 0,
+        succeeded: 0,
+        created: 0,
+        updated: 0,
+        duplicate: 0,
+        failed: 0,
+        conflicts: 0,
+      },
+    });
+  });
+
+  it("splits large batches into bounded chunks and maps per-item partial failures", async () => {
+    const items = Array.from(
+      { length: mod.MAX_BULK_PROGRESS_BATCH_SIZE + 2 },
+      (_, idx) => ({
+        lesson_slug: `lesson-${idx}`,
+        score: 80,
+        completed: true,
+        idempotency_key: `key-${idx}`,
+      }),
+    );
+
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          results: items
+            .slice(0, mod.MAX_BULK_PROGRESS_BATCH_SIZE)
+            .map((item, i) => ({
+              index: i,
+              lesson_slug: item.lesson_slug,
+              status: i === 1 ? "error" : "created",
+              ok: i !== 1,
+              http_status: i === 1 ? 403 : 201,
+              code: i === 1 ? "lesson_not_accessible" : undefined,
+            })),
+          summary: {},
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          results: [
+            {
+              index: 0,
+              lesson_slug: `lesson-${mod.MAX_BULK_PROGRESS_BATCH_SIZE}`,
+              status: "duplicate",
+              ok: true,
+              http_status: 200,
+              idempotency_replay: true,
+            },
+            {
+              index: 1,
+              lesson_slug: `lesson-${mod.MAX_BULK_PROGRESS_BATCH_SIZE + 1}`,
+              status: "conflict",
+              ok: false,
+              http_status: 409,
+              code: "progress_version_conflict",
+            },
+          ],
+          summary: {},
+        }),
+      });
+
+    const res = await mod.syncProgressBatch(items, {
+      idempotencyKey: "batch-op",
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const firstCallBody = JSON.parse(fetchMock.mock.calls[0][1].body);
+    const secondCallBody = JSON.parse(fetchMock.mock.calls[1][1].body);
+    expect(firstCallBody.items).toHaveLength(mod.MAX_BULK_PROGRESS_BATCH_SIZE);
+    expect(secondCallBody.items).toHaveLength(2);
+    expect(fetchMock.mock.calls[0][0]).toContain("/progress/me/bulk/");
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe(
+      "Bearer bulk-jwt-token",
+    );
+    expect(fetchMock.mock.calls[0][1].headers["Idempotency-Key"]).toBe(
+      "batch-op:0",
+    );
+    expect(fetchMock.mock.calls[1][1].headers["Idempotency-Key"]).toBe(
+      "batch-op:1",
+    );
+
+    expect(res.results).toHaveLength(mod.MAX_BULK_PROGRESS_BATCH_SIZE + 2);
+    expect(res.results[mod.MAX_BULK_PROGRESS_BATCH_SIZE].index).toBe(
+      mod.MAX_BULK_PROGRESS_BATCH_SIZE,
+    );
+    expect(res.results[mod.MAX_BULK_PROGRESS_BATCH_SIZE + 1].index).toBe(
+      mod.MAX_BULK_PROGRESS_BATCH_SIZE + 1,
+    );
+    expect(res.summary).toEqual({
+      total: mod.MAX_BULK_PROGRESS_BATCH_SIZE + 2,
+      succeeded: mod.MAX_BULK_PROGRESS_BATCH_SIZE,
+      created: mod.MAX_BULK_PROGRESS_BATCH_SIZE - 1,
+      updated: 0,
+      duplicate: 1,
+      failed: 2,
+      conflicts: 1,
+    });
+  });
+
+  it("throws when the bulk endpoint responds with a non-OK status", async () => {
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      status: 503,
+      json: async () => ({}),
+    });
+
+    await expect(
+      mod.syncProgressBatch([{ lesson_slug: "lesson-1", score: 100 }]),
+    ).rejects.toThrow("Bulk progress sync failed with status 503");
+  });
+});

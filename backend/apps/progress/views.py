@@ -64,6 +64,7 @@ from .models import (
 from .serializers import (
     BadgeSerializer,
     BadgeVerificationSerializer,
+    BulkProgressMeSerializer,
     BulkSyncSerializer,
     CertificateVerificationSerializer,
     DailyProgressSerializer,
@@ -714,6 +715,41 @@ class BulkProgressUpdateView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+
+
+@extend_schema(
+    summary="Bulk upsert user lesson progress",
+    description=(
+        "Upserts a bounded batch of lesson progress records for the authenticated user "
+        "in a single transaction, validating ownership and lesson access per item and "
+        "returning per-item results without aborting the batch on partial failures."
+    ),
+    request=BulkProgressMeSerializer,
+    responses={
+        200: OpenApiResponse(
+            description="Per-item upsert results ({results, summary})."
+        ),
+        400: OpenApiResponse(
+            description="Invalid batch payload (missing items, empty batch, or exceeds max batch size)."
+        ),
+    },
+)
+class BulkProgressMeView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    @idempotent
+    def post(self, request):
+        serializer = BulkProgressMeSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        from apps.progress.services.progress_bulk_upsert_service import (
+            bulk_upsert_user_progress,
+        )
+
+        payload = bulk_upsert_user_progress(
+            request.user, serializer.validated_data["items"]
+        )
+        return Response(payload, status=status.HTTP_200_OK)
 
 
 class MergedSequence:
