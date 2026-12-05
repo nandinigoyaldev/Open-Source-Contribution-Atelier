@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { Check, AlertTriangle, GitMerge, XCircle } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useReducedMotionPreference } from "../../hooks/useReducedMotionPreference";
 
 export interface ConflictSandboxProps {
   baseBranchName?: string;
@@ -131,6 +132,7 @@ export function ConflictSandbox({
   initialContent,
   onResolved,
 }: ConflictSandboxProps) {
+  const reduceMotion = useReducedMotionPreference();
   const [blocks, setBlocks] = useState<Block[]>(() =>
     parseConflicts(initialContent),
   );
@@ -324,8 +326,9 @@ export function ConflictSandbox({
           return (
             <motion.div
               key={block.id}
-              initial={{ opacity: 0, y: 10 }}
+              initial={{ opacity: 0, y: reduceMotion ? 0 : 10 }}
               animate={{ opacity: 1, y: 0 }}
+              transition={reduceMotion ? { duration: 0.15, y: { duration: 0 } } : undefined}
               className={`my-4 border-4 rounded-lg overflow-hidden shadow-card-sm transition-all ${
                 isResolved
                   ? "border-green-500 shadow-[4px_4px_0_#22c55e]"
