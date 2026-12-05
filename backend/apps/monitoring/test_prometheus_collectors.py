@@ -119,6 +119,18 @@ def test_celery_metrics_collector_collect():
     assert "0.99" in quantiles
 
 
+def test_registering_collector_does_not_collect_metrics():
+    from prometheus_client import CollectorRegistry
+
+    collector = CeleryMetricsCollector()
+    registry = CollectorRegistry()
+
+    with patch.object(collector, "collect", wraps=collector.collect) as collect:
+        registry.register(collector)
+
+    collect.assert_not_called()
+
+
 def test_celery_metrics_collector_render_text():
     collector = CeleryMetricsCollector()
     text = collector.render_prometheus_text()

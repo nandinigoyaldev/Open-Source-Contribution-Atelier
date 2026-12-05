@@ -175,6 +175,40 @@ class CeleryMetricsCollector:
     - celery_worker_heartbeat_status
     """
 
+    def describe(self):
+        """Declare metric names without querying services during registration."""
+        if not _PROMETHEUS_AVAILABLE or GaugeMetricFamily is None:
+            return
+
+        yield GaugeMetricFamily(
+            "celery_queue_length",
+            "Redis queue length per priority queue",
+            labels=["queue"],
+        )
+        yield GaugeMetricFamily(
+            "celery_queue_size",
+            "Size of Celery queues (alias)",
+            labels=["queue_name"],
+        )
+        yield GaugeMetricFamily(
+            "celery_unacknowledged_tasks",
+            "Count of unacknowledged Celery tasks currently in-flight",
+        )
+        yield GaugeMetricFamily(
+            "celery_task_execution_duration_seconds",
+            "Worker task execution duration percentiles (P50, P95, P99)",
+            labels=["task_name", "quantile"],
+        )
+        yield GaugeMetricFamily(
+            "celery_active_workers",
+            "Number of active Celery workers responding to heartbeat/ping",
+        )
+        yield GaugeMetricFamily(
+            "celery_worker_heartbeat_status",
+            "Celery worker heartbeat health status (1 = healthy, 0 = down/degraded)",
+            labels=["status"],
+        )
+
     def collect(self):
         if not _PROMETHEUS_AVAILABLE or GaugeMetricFamily is None:
             return
