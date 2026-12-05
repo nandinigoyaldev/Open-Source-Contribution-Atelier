@@ -11,7 +11,6 @@ This module contains:
 """
 
 from django.core.cache import cache
-from django.db import models
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 
 # -- Tenant Isolation Permissions ---------------------------------------------
@@ -212,22 +211,12 @@ class HasPermission(BasePermission):
         if not self.required_permission:
             return True
 
-        from apps.rbac.models import UserRole
+        from apps.rbac.cache import get_user_permission_slugs
 
-        user_roles = UserRole.objects.filter(user=request.user).select_related("role")
         organization = getattr(request.user, "organization", None)
-        if organization is not None:
-            user_roles = user_roles.filter(
-                models.Q(organization=organization)
-                | models.Q(organization__isnull=True)
-            )
-        for user_role in user_roles:
-            if user_role.role.permissions.filter(
-                slug=self.required_permission
-            ).exists():
-                return True
-
-        return False
+        return self.required_permission in get_user_permission_slugs(
+            request.user, organization
+        )
 
 
 class HasRole(BasePermission):
@@ -244,11 +233,9 @@ class HasRole(BasePermission):
         if not self.required_role:
             return True
 
-        from apps.rbac.models import UserRole
+        from apps.rbac.cache import get_user_role_names
 
-        return UserRole.objects.filter(
-            user=request.user, role__name=self.required_role
-        ).exists()
+        return self.required_role in get_user_role_names(request.user)
 
 
 class HasAnyRole(BasePermission):
@@ -265,11 +252,9 @@ class HasAnyRole(BasePermission):
         if not self.required_roles:
             return True
 
-        from apps.rbac.models import UserRole
+        from apps.rbac.cache import get_user_role_names
 
-        return UserRole.objects.filter(
-            user=request.user, role__name__in=self.required_roles
-        ).exists()
+        return not get_user_role_names(request.user).isdisjoint(self.required_roles)
 
 
 class HasAnyPermission(BasePermission):
@@ -286,16 +271,10 @@ class HasAnyPermission(BasePermission):
         if not self.required_permissions:
             return True
 
-        from apps.rbac.models import UserRole
+        from apps.rbac.cache import get_user_permission_slugs
 
-        user_roles = UserRole.objects.filter(user=request.user).select_related("role")
-        for user_role in user_roles:
-            if user_role.role.permissions.filter(
-                slug__in=self.required_permissions
-            ).exists():
-                return True
-
-        return False
+        granted = get_user_permission_slugs(request.user)
+        return not granted.isdisjoint(self.required_permissions)
 
 
 # -- Accounts Role Permissions ------------------------------------------------
