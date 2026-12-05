@@ -1,9 +1,14 @@
 import base64
 import hashlib
+import logging
 import secrets
 from datetime import timedelta
+from typing import Any
 
 from django.conf import settings
+from django.core.exceptions import ObjectDoesNotExist
+from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework import permissions, status, views, viewsets
 from rest_framework.decorators import action
@@ -19,6 +24,153 @@ from .serializers import (
     TokenRequestSerializer,
     TokenRevocationSerializer,
 )
+
+logger = logging.getLogger(__name__)
+
+# A client that retries or fires parallel refreshes with the same refresh token
+# inside this window gets the already-issued successor back instead of being
+# treated as a replay attack (cf. OAuth 2.0 Security BCP, section 4.14).
+REFRESH_REUSE_GRACE_SECONDS = 10
+
+# django-stubs is not installed, so type-checkers cannot see model managers or
+# field values; these Any aliases keep the rotation code free of false errors.
+_TOKENS: Any = getattr(OAuthToken, "objects")
+_atomic: Any = transaction.atomic
+
+
+def _invalid_grant(description: str) -> Response:
+    return Response(
+        {"error": "invalid_grant", "error_description": description}, status=400
+    )
+
+
+def _token_response(token: Any, id_token: str = "") -> Response:
+    payload = {
+        "access_token": token.access_token,
+        "token_type": "Bearer",
+        "expires_in": max(
+            int((token.access_token_expires_at - timezone.now()).total_seconds()), 0
+        ),
+        "refresh_token": token.refresh_token,
+        "scope": token.scope,
+    }
+    if id_token:
+        payload["id_token"] = id_token
+    return Response(payload, status=200)
+
+
+def _id_token_for(token: Any) -> str:
+    if token.user and "openid" in token.scope.split():
+        issuer = getattr(settings, "OIDC_ISSUER", "http://localhost:8000")
+        return generate_id_token(
+            user=token.user,
+            client_id=token.client.client_id,
+            scope=token.scope,
+            issuer=issuer,
+        )
+    return ""
+
+
+def _rotate_refresh_token(rt_str: str) -> Response:
+    """Rotate a refresh token so that exactly one concurrent caller wins.
+
+    The claim is a single conditional UPDATE (``rotated_at IS NULL`` and not
+    revoked/expired). The database serialises writers on that row, so on both
+    PostgreSQL and SQLite only one caller sees ``rows == 1``; there is no
+    read-then-write gap to race through. The claim and the creation of the
+    successor commit together, so a crash cannot leave a revoked token without
+    a replacement.
+
+    Losers are classified by re-reading the row after the winner committed:
+    inside the grace window they receive the winner's successor (idempotent
+    retry); outside it, presenting an already-rotated token is treated as
+    token theft and the whole family is revoked.
+    """
+    now = timezone.now()
+    with _atomic():
+        claimed = (
+            _TOKENS.filter(
+                refresh_token=rt_str, is_revoked=False, rotated_at__isnull=True
+            )
+            .filter(
+                Q(refresh_token_expires_at__isnull=True)
+                | Q(refresh_token_expires_at__gt=now)
+            )
+            .update(is_revoked=True, rotated_at=now)
+        )
+
+        if claimed:
+            old_token = _TOKENS.select_related("client", "user").get(
+                refresh_token=rt_str
+            )
+            new_token = _TOKENS.create(
+                client=old_token.client,
+                user=old_token.user,
+                access_token=f"at_{secrets.token_urlsafe(32)}",
+                refresh_token=f"rt_{secrets.token_urlsafe(32)}",
+                scope=old_token.scope,
+                access_token_expires_at=now + timedelta(hours=1),
+                refresh_token_expires_at=now + timedelta(days=30),
+                family_id=old_token.family_id,
+            )
+            old_token.replaced_by = new_token
+            old_token.save(update_fields=["replaced_by"])
+            logger.info(
+                "oauth refresh token rotated",
+                extra={
+                    "client_id": old_token.client.client_id,
+                    "user_id": old_token.user_id,
+                    "family_id": str(old_token.family_id),
+                    "token_pk": old_token.pk,
+                },
+            )
+            return _token_response(new_token, _id_token_for(new_token))
+
+        try:
+            old_token = _TOKENS.select_related("client", "user").get(
+                refresh_token=rt_str
+            )
+        except ObjectDoesNotExist:
+            return _invalid_grant("Invalid refresh token")
+
+        if old_token.rotated_at is None:
+            # Revoked explicitly or expired, not rotated.
+            return _invalid_grant("Refresh token is expired or revoked")
+
+        successor = old_token.replaced_by
+        within_grace = (now - old_token.rotated_at) <= timedelta(
+            seconds=REFRESH_REUSE_GRACE_SECONDS
+        )
+        if within_grace and successor is not None and not successor.is_revoked:
+            logger.info(
+                "oauth refresh token reuse within grace window",
+                extra={
+                    "client_id": old_token.client.client_id,
+                    "user_id": old_token.user_id,
+                    "family_id": str(old_token.family_id),
+                    "token_pk": old_token.pk,
+                },
+            )
+            successor = _TOKENS.select_related("client", "user").get(pk=successor.pk)
+            return _token_response(successor, _id_token_for(successor))
+
+        if old_token.family_id is not None:
+            revoked = _TOKENS.filter(
+                family_id=old_token.family_id, is_revoked=False
+            ).update(is_revoked=True)
+        else:
+            revoked = 0
+        logger.warning(
+            "oauth refresh token replay detected, token family revoked",
+            extra={
+                "client_id": old_token.client.client_id,
+                "user_id": old_token.user_id,
+                "family_id": str(old_token.family_id),
+                "token_pk": old_token.pk,
+                "revoked_count": revoked,
+            },
+        )
+        return _invalid_grant("Refresh token is expired or revoked")
 
 
 def _verify_pkce(code_verifier: str, code_challenge: str, method: str = "S256") -> bool:
@@ -382,67 +534,7 @@ class TokenView(views.APIView):
                     status=400,
                 )
 
-            try:
-                old_token = OAuthToken.objects.select_related("client", "user").get(
-                    refresh_token=rt_str
-                )
-            except OAuthToken.DoesNotExist:
-                return Response(
-                    {
-                        "error": "invalid_grant",
-                        "error_description": "Invalid refresh token",
-                    },
-                    status=400,
-                )
-
-            if not old_token.is_refresh_token_valid():
-                return Response(
-                    {
-                        "error": "invalid_grant",
-                        "error_description": "Refresh token is expired or revoked",
-                    },
-                    status=400,
-                )
-
-            # Refresh Token Rotation: revoke old token set
-            old_token.is_revoked = True
-            old_token.save(update_fields=["is_revoked"])
-
-            # Issue new token set
-            new_access_token = f"at_{secrets.token_urlsafe(32)}"
-            new_refresh_token = f"rt_{secrets.token_urlsafe(32)}"
-            now = timezone.now()
-            at_expires = now + timedelta(hours=1)
-            rt_expires = now + timedelta(days=30)
-
-            new_token = OAuthToken.objects.create(
-                client=old_token.client,
-                user=old_token.user,
-                access_token=new_access_token,
-                refresh_token=new_refresh_token,
-                scope=old_token.scope,
-                access_token_expires_at=at_expires,
-                refresh_token_expires_at=rt_expires,
-            )
-
-            res_payload = {
-                "access_token": new_token.access_token,
-                "token_type": "Bearer",
-                "expires_in": 3600,
-                "refresh_token": new_token.refresh_token,
-                "scope": new_token.scope,
-            }
-
-            if old_token.user and "openid" in old_token.scope.split():
-                issuer = getattr(settings, "OIDC_ISSUER", "http://localhost:8000")
-                res_payload["id_token"] = generate_id_token(
-                    user=old_token.user,
-                    client_id=old_token.client.client_id,
-                    scope=old_token.scope,
-                    issuer=issuer,
-                )
-
-            return Response(res_payload, status=200)
+            return _rotate_refresh_token(rt_str)
 
         return Response({"error": "unsupported_grant_type"}, status=400)
 

@@ -290,7 +290,10 @@ def test_refresh_token_rotation(test_user, oauth_client_obj):
     rt2 = res_token2.json()["refresh_token"]
     assert rt2 != rt1
 
-    # Verify old refresh token is now invalid (rotation)
+    # Once the reuse grace window has passed the old refresh token is dead
+    old = getattr(OAuthToken, "objects").get(refresh_token=rt1)
+    old.rotated_at = timezone.now() - timedelta(minutes=5)
+    old.save(update_fields=["rotated_at"])
     res_fail = api_client.post(
         "/oauth/token/",
         {
@@ -652,3 +655,226 @@ def test_openid_discovery_has_pkce_methods():
     config = res.json()
     assert "code_challenge_methods_supported" in config
     assert config["code_challenge_methods_supported"] == ["S256"]
+
+
+# ---------------------------------------------------------------------------
+# Concurrent refresh-token rotation
+# ---------------------------------------------------------------------------
+
+import threading  # noqa: E402
+import time  # noqa: E402
+from typing import Any  # noqa: E402
+
+from django.db import OperationalError, connection  # noqa: E402
+
+from apps.oauth import views as oauth_views  # noqa: E402
+
+_T: Any = getattr(OAuthToken, "objects")
+
+
+def _issue_token(client, user, scope="lesson:read") -> Any:
+    now = timezone.now()
+    return _T.create(
+        client=client,
+        user=user,
+        access_token=f"at_seed_{_T.count()}",
+        refresh_token=f"rt_seed_{_T.count()}",
+        scope=scope,
+        access_token_expires_at=now + timedelta(hours=1),
+        refresh_token_expires_at=now + timedelta(days=30),
+    )
+
+
+def _refresh(rt) -> Any:
+    return APIClient().post(
+        "/oauth/token/",
+        {"grant_type": "refresh_token", "refresh_token": rt},
+        format="json",
+    )
+
+
+@pytest.fixture
+def no_throttle(settings):
+    """Lock-wait retries would otherwise trip the rate-limit middleware."""
+    settings.DISABLE_RATE_LIMITING = True
+
+
+def _refresh_waiting_for_lock(rt, attempts=300) -> Any:
+    """Refresh, retrying while SQLite's in-memory shared cache reports a lock.
+
+    That cache fails at once with "table is locked" (surfaced as a 500) instead
+    of waiting like a file database or PostgreSQL would. The transaction that
+    hit the lock is rolled back, so retrying stands in for the busy wait and
+    nothing is half applied. Any other outcome is returned unchanged.
+    """
+    res = None
+    for _ in range(attempts):
+        try:
+            res = _refresh(rt)
+        except OperationalError as exc:
+            if "locked" not in str(exc):
+                raise
+            res = None
+        else:
+            if res.status_code != 500:
+                return res
+        time.sleep(0.02)
+    raise AssertionError("refresh never got past the database lock")
+
+
+def _parallel_refresh(rt, workers=8):
+    barrier = threading.Barrier(workers)
+    results: list[Any] = [None] * workers
+
+    def run(i):
+        try:
+            barrier.wait(timeout=10)
+            results[i] = _refresh_waiting_for_lock(rt)
+        except Exception as exc:  # surfaced by the assertions below
+            results[i] = exc
+        finally:
+            connection.close()
+
+    threads = [threading.Thread(target=run, args=(i,)) for i in range(workers)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=60)
+    return results
+
+
+@pytest.mark.django_db(transaction=True)
+def test_parallel_refresh_rotates_exactly_once(
+    test_user, oauth_client_obj, no_throttle
+):
+    seed = _issue_token(oauth_client_obj, test_user)
+
+    results = _parallel_refresh(seed.refresh_token)
+
+    assert all(not isinstance(r, Exception) for r in results), results
+    assert all(r.status_code == 200 for r in results)
+    # Every caller is handed the single successor, not its own new pair.
+    refresh_tokens = {r.json()["refresh_token"] for r in results}
+    assert len(refresh_tokens) == 1
+    seed.refresh_from_db()
+    assert seed.rotated_at is not None and seed.is_revoked
+    assert _T.count() == 2
+    successor = _T.get(pk=seed.replaced_by_id)
+    assert successor.refresh_token == refresh_tokens.pop()
+    assert successor.family_id == seed.family_id
+    assert not successor.is_revoked
+
+
+@pytest.mark.django_db(transaction=True)
+def test_parallel_refresh_outside_grace_has_single_winner(
+    test_user, oauth_client_obj, monkeypatch, no_throttle
+):
+    monkeypatch.setattr(oauth_views, "REFRESH_REUSE_GRACE_SECONDS", -1)
+    seed = _issue_token(oauth_client_obj, test_user)
+
+    results = _parallel_refresh(seed.refresh_token)
+
+    assert all(not isinstance(r, Exception) for r in results), results
+    statuses = [r.status_code for r in results]
+    # A lock-wait retry can replay the winner after it committed (see the
+    # helper), so the status mix is checked loosely; the database is the proof.
+    assert statuses.count(200) <= 1
+    assert set(statuses) <= {200, 400}
+    # Losers raced the winner, which counts as reuse: the family is revoked.
+    assert not _T.filter(family_id=seed.family_id, is_revoked=False).exists()
+    assert _T.count() == 2
+
+
+@pytest.mark.django_db
+def test_reuse_within_grace_returns_same_successor(test_user, oauth_client_obj):
+    seed = _issue_token(oauth_client_obj, test_user)
+    first = _refresh(seed.refresh_token)
+    second = _refresh(seed.refresh_token)
+
+    assert first.status_code == second.status_code == 200
+    assert first.json()["refresh_token"] == second.json()["refresh_token"]
+    assert first.json()["access_token"] == second.json()["access_token"]
+    assert _T.count() == 2
+
+
+@pytest.mark.django_db
+def test_replay_after_grace_revokes_token_family(
+    test_user, oauth_client_obj, monkeypatch
+):
+    seed = _issue_token(oauth_client_obj, test_user)
+    first = _refresh(seed.refresh_token)
+    assert first.status_code == 200
+    successor_rt = first.json()["refresh_token"]
+
+    _T.filter(pk=seed.pk).update(rotated_at=timezone.now() - timedelta(seconds=60))
+    replay = _refresh(seed.refresh_token)
+    assert replay.status_code == 400
+    assert replay.json()["error"] == "invalid_grant"
+
+    # The legitimate successor is dead too, per the Security BCP.
+    assert _refresh(successor_rt).status_code == 400
+    assert not _T.filter(family_id=seed.family_id, is_revoked=False).exists()
+
+
+@pytest.mark.django_db
+def test_replay_does_not_touch_other_families(test_user, oauth_client_obj):
+    seed = _issue_token(oauth_client_obj, test_user)
+    other = _issue_token(oauth_client_obj, test_user)
+    _refresh(seed.refresh_token)
+    _T.filter(pk=seed.pk).update(rotated_at=timezone.now() - timedelta(seconds=60))
+    assert _refresh(seed.refresh_token).status_code == 400
+    other.refresh_from_db()
+    assert not other.is_revoked
+
+
+@pytest.mark.django_db
+def test_revoked_or_expired_refresh_token_is_rejected_without_family_revoke(
+    test_user, oauth_client_obj
+):
+    revoked = _issue_token(oauth_client_obj, test_user)
+    _T.filter(pk=revoked.pk).update(is_revoked=True)
+    expired = _issue_token(oauth_client_obj, test_user)
+    _T.filter(pk=expired.pk).update(
+        refresh_token_expires_at=timezone.now() - timedelta(seconds=1)
+    )
+
+    assert _refresh(revoked.refresh_token).status_code == 400
+    assert _refresh(expired.refresh_token).status_code == 400
+    assert _refresh("rt_does_not_exist").status_code == 400
+    assert _T.count() == 2
+
+
+@pytest.mark.django_db
+def test_failed_successor_creation_rolls_back_the_claim(
+    test_user, oauth_client_obj, monkeypatch
+):
+    seed = _issue_token(oauth_client_obj, test_user)
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(_T, "create", boom)
+    res: Any = APIClient(raise_request_exception=False).post(
+        "/oauth/token/",
+        {"grant_type": "refresh_token", "refresh_token": seed.refresh_token},
+        format="json",
+    )
+    assert res.status_code == 500
+
+    seed.refresh_from_db()
+    assert not seed.is_revoked and seed.rotated_at is None
+
+
+@pytest.mark.django_db
+def test_rotation_logs_do_not_contain_tokens(test_user, oauth_client_obj, monkeypatch):
+    from unittest import mock
+
+    seed = _issue_token(oauth_client_obj, test_user)
+    fake = mock.Mock()
+    monkeypatch.setattr(oauth_views, "logger", fake)
+    res = _refresh(seed.refresh_token)
+    assert fake.info.called
+    logged = repr(fake.info.call_args_list)
+    assert seed.refresh_token not in logged
+    assert res.json()["refresh_token"] not in logged
+    assert res.json()["access_token"] not in logged
