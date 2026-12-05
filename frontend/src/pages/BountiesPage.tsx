@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { fetchBounties, claimBounty, submitBounty, Bounty } from "../lib/api";
 import { useAuth } from "../features/auth/AuthContext";
 import { SectionCard } from "../components/ui/SectionCard";
-import { CheckCircle, Target, Loader2 } from "lucide-react";
+import { CheckCircle, Target, Loader2, XCircle } from "lucide-react";
 import { DataStateWrapper } from "../components/ui/DataStateWrapper";
+import { filterBounties } from "../lib/bountyFilters";
 
 export function BountiesPage() {
   const { user } = useAuth();
@@ -14,6 +15,23 @@ export function BountiesPage() {
   const [error, setError] = useState<string | null>(null);
   const [claimingId, setClaimingId] = useState<number | null>(null);
   const [submittingId, setSubmittingId] = useState<number | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const difficultyFilter = searchParams.get("difficulty") || "all";
+  const statusFilter = searchParams.get("status") || "all";
+
+  const setFilter = (key: string, value: string) => {
+    const newParams = new URLSearchParams(searchParams);
+    if (value === "all") newParams.delete(key);
+    else newParams.set(key, value);
+    setSearchParams(newParams);
+  };
+
+  const clearFilters = () => {
+    setSearchParams(new URLSearchParams());
+  };
+
+  const filteredBounties = filterBounties(bounties, statusFilter, difficultyFilter);
 
   const loadBounties = async () => {
     setLoading(true);
@@ -86,7 +104,7 @@ export function BountiesPage() {
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-5xl">
-      <div className="mb-8 flex items-center justify-between">
+      <div className="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-text dark:text-[#fff8ef]">
             Help Wanted Bounties
@@ -95,6 +113,31 @@ export function BountiesPage() {
             Claim open-source issues, fix them in the sandbox, and earn XP and
             badges!
           </p>
+        </div>
+        <div className="flex gap-2">
+          <select 
+            aria-label="Filter by difficulty"
+            value={difficultyFilter} 
+            onChange={(e) => setFilter("difficulty", e.target.value)}
+            className="px-3 py-2 rounded-lg border-2 border-black bg-white dark:bg-[#151411] dark:text-white"
+          >
+            <option value="all">All Difficulties</option>
+            <option value="beginner">Beginner</option>
+            <option value="intermediate">Intermediate</option>
+            <option value="advanced">Advanced</option>
+            <option value="expert">Expert</option>
+          </select>
+          <select 
+            aria-label="Filter by status"
+            value={statusFilter} 
+            onChange={(e) => setFilter("status", e.target.value)}
+            className="px-3 py-2 rounded-lg border-2 border-black bg-white dark:bg-[#151411] dark:text-white"
+          >
+            <option value="all">All Statuses</option>
+            <option value="open">Open</option>
+            <option value="claimed">Claimed</option>
+            <option value="completed">Completed</option>
+          </select>
         </div>
       </div>
 
@@ -108,8 +151,18 @@ export function BountiesPage() {
         emptyDescription="There are currently no active help wanted bounties. Check back soon for new opportunities!"
         emptyIcon={Target}
       >
-        <div className="grid gap-6 md:grid-cols-2">
-          {bounties.map((bounty) => (
+        {filteredBounties.length === 0 && !loading && !error && bounties.length > 0 ? (
+          <div className="flex flex-col items-center justify-center p-8 text-center bg-white dark:bg-[#151411] border-2 border-black/10 dark:border-[#2e2924] rounded-2xl">
+            <Target className="w-12 h-12 text-gray-400 mb-4" />
+            <h3 className="text-lg font-bold dark:text-white">No Bounties Found</h3>
+            <p className="text-muted dark:text-gray-400 mb-4">No bounties match your current filters.</p>
+            <button onClick={clearFilters} className="px-4 py-2 bg-primary text-black font-bold rounded-lg border-2 border-black flex items-center gap-2 hover:-translate-y-0.5 transition-all">
+              <XCircle size={18} /> Clear Filters
+            </button>
+          </div>
+        ) : (
+          <div className="grid gap-6 md:grid-cols-2">
+            {filteredBounties.map((bounty) => (
             <SectionCard key={bounty.id} className="flex flex-col h-full">
               <div className="flex-1">
                 <div className="flex items-center justify-between mb-4">
@@ -181,8 +234,9 @@ export function BountiesPage() {
                 )}
               </div>
             </SectionCard>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </DataStateWrapper>
     </div>
   );
