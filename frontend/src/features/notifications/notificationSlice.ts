@@ -44,6 +44,23 @@ export const fetchNotifications = createAsyncThunk(
   },
 );
 
+export const fetchUnreadCount = createAsyncThunk(
+  "notifications/fetchUnreadCount",
+  async (_, { rejectWithValue }) => {
+    try {
+      const data = await fetchApi<{ unread_count: number }>(
+        "/notifications/unread-count/",
+      );
+      return data.unread_count;
+    } catch (err: unknown) {
+      if (err instanceof Error) {
+        return rejectWithValue(err.message);
+      }
+      return rejectWithValue("Failed to fetch unread notification count");
+    }
+  },
+);
+
 export const notificationSlice = createSlice({
   name: "notifications",
   initialState,
@@ -107,6 +124,9 @@ export const notificationSlice = createSlice({
       .addCase(fetchNotifications.rejected, (state) => {
         state.isLoading = false;
       });
+    builder.addCase(fetchUnreadCount.fulfilled, (state, action) => {
+      state.wsUnreadCount = action.payload;
+    });
   },
 });
 

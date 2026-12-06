@@ -11,6 +11,7 @@ import {
   markAllReadLocally,
   addNotification,
   setWsUnreadCount,
+  fetchUnreadCount,
   fetchNotifications,
 } from "../features/notifications/notificationSlice";
 import { configureStore } from "@reduxjs/toolkit";
@@ -62,6 +63,32 @@ describe("notificationsApi (MSW)", () => {
 });
 
 describe("notificationSlice unread sync", () => {
+  it("updates unread count when fetchUnreadCount is fulfilled", () => {
+    const state = {
+      ...notificationSlice.getInitialState(),
+      wsUnreadCount: 2,
+    };
+    const next = notificationSlice.reducer(
+      state,
+      fetchUnreadCount.fulfilled(5, "requestId"),
+    );
+
+    expect(next.wsUnreadCount).toBe(5);
+  });
+
+  it("leaves unread count unchanged when fetchUnreadCount is rejected", () => {
+    const state = {
+      ...notificationSlice.getInitialState(),
+      wsUnreadCount: 2,
+    };
+    const next = notificationSlice.reducer(
+      state,
+      fetchUnreadCount.rejected(new Error("Request failed"), "requestId"),
+    );
+
+    expect(next.wsUnreadCount).toBe(2);
+  });
+
   it("decrements unread only once when marking read locally", () => {
     const state = {
       notifications: [
