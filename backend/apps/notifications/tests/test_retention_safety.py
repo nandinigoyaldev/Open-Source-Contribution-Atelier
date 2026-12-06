@@ -95,3 +95,15 @@ def test_delete_rechecks_status_after_selection(user):
 def test_invalid_budget_rejected(option):
     with pytest.raises(ValueError):
         purge_notification_ledger(**option)
+
+
+def test_cleanup_does_not_read_continuation_from_a_replica(user):
+    from django.db import router
+
+    old_delivery(user)
+    with patch.object(
+        router, "db_for_read", side_effect=AssertionError("Replica read")
+    ):
+        result = purge_notification_ledger(include_details=True)
+    assert result["deliveries"] == 1
+    assert result["details"]["has_more"] is False

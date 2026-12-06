@@ -19,7 +19,7 @@ from datetime import timedelta
 from typing import Any, ContextManager, cast
 
 from django.conf import settings
-from django.db import connection, transaction
+from django.db import connections, router, transaction
 from django.db.models import Exists, OuterRef
 from django.utils import timezone
 
@@ -65,12 +65,14 @@ def _delete_in_batches(
     The scan budget counts selected rows, including rows changed by another worker,
     so a live table cannot make one cleanup invocation run forever.
     """
+    queryset = queryset.using(router.db_for_write(queryset.model))
+    alias = queryset.db
     deleted = examined = 0
     while examined < max_rows:
-        with cast(ContextManager[None], transaction.atomic()):
+        with cast(ContextManager[None], transaction.atomic(using=alias)):
             locks = (
                 {"skip_locked": True}
-                if connection.features.has_select_for_update_skip_locked
+                if connections[alias].features.has_select_for_update_skip_locked
                 else {}
             )
             ids = list(
@@ -83,7 +85,7 @@ def _delete_in_batches(
             examined += len(ids)
             # Retain status/time/child predicates: deleting by pk alone loses them.
             _, per_model = queryset.filter(pk__in=ids).delete()
-            deleted += per_model.get(queryset.model._meta.label, 0)
+            deleted += per_model.get(cast(Any, queryset.model)._meta.label, 0)
             if details is not None:
                 details["examined"] += len(ids)
                 details["cascaded_attempts"] += (
@@ -173,7 +175,12 @@ def purge_notification_ledger(
 
     # Use the same eligibility definitions for preview and apply.
     plan = [
-        (name, _safe_deliveries(qs) if qs.model is NotificationDelivery else qs)
+        (
+            name,
+            (_safe_deliveries(qs) if qs.model is NotificationDelivery else qs).using(
+                router.db_for_write(qs.model)
+            ),
+        )
         for name, qs in plan
     ]
     counts: dict[str, Any] = {
@@ -196,7 +203,9 @@ def purge_notification_ledger(
             counts[name] = len(ids)
             details["examined"] += len(ids)
             if queryset.model is NotificationDelivery:
-                children = NotificationAttempt.objects.filter(delivery_id__in=ids)
+                children = NotificationAttempt.objects.using(queryset.db).filter(
+                    delivery_id__in=ids
+                )
                 if direct_attempt_ids is not None:
                     children = children.exclude(pk__in=direct_attempt_ids)
                 details["cascaded_attempts"] += children.count()
