@@ -16,5 +16,93 @@
     "error_login_failed": "Error al iniciar sesión",
     "error_google_auth_backend": "Error de autenticación de Google. Verifique el Backend.",
     "error_google_login_failed": "Inicio de sesión de Google fallido / cancelado."
+  },
+  "shop": {
+    "back": "Volver al panel",
+    "marketplace": "Mercado de XP de Atelier 🛍️",
+    "title": "Tienda de recompensas XP",
+    "intro": "Gana XP contribuyendo a incidencias y completando desafíos de aprendizaje; después canjea tus puntos por mejoras, insignias y artículos cosméticos.",
+    "balance": "XP disponibles (nivel {{level}})",
+    "store": "Catálogo de la tienda",
+    "vault": "Mi colección ({{count}})",
+    "empty": "No se encontraron artículos",
+    "emptyHint": "Prueba otra categoría o vuelve más tarde.",
+    "level": "Se desbloquea en el nivel {{level}}",
+    "requires": "Requiere {{cost}} XP",
+    "need": "Faltan {{count}} XP",
+    "needButton": "Faltan {{count}} XP",
+    "owned": "Desbloqueado y adquirido",
+    "locked": "Bloqueado",
+    "buy": "Comprar artículo",
+    "buyLabel": "Comprar {{name}}",
+    "vaultEmpty": "Tu colección está vacía",
+    "vaultHint": "Compra artículos en la tienda para añadirlos a tu inventario.",
+    "browse": "Explorar el catálogo",
+    "ownedItem": "Artículo adquirido",
+    "equipped": "Equipado",
+    "unequip": "Desequipar artículo",
+    "equip": "Equipar en el perfil",
+    "unlock": "¿Desbloquear {{name}}?",
+    "cancel": "Cancelar",
+    "confirm": "Confirmar desbloqueo",
+    "notFound": "Artículo no encontrado",
+    "insufficient": "¡XP insuficientes! Te faltan {{count}} XP.",
+    "insufficientPurchase": "¡XP insuficientes! Te faltan {{count}} XP para comprar este artículo.",
+    "success": "🎉 ¡{{name}} desbloqueado! Se añadió a tu colección.",
+    "failed": "No se pudo completar la compra.",
+    "unequippedToast": "Artículo desequipado.",
+    "equippedToast": "¡Artículo equipado en tu perfil!",
+    "item101": {
+      "name": "Protector de llama (congelación de racha)",
+      "description": "Protege tu racha de actividad diaria si pasas un día sin contribuir.",
+      "benefit": "Protección de racha de 1 día"
+    },
+    "item102": {
+      "name": "Multiplicador de XP x2 (24 horas)",
+      "description": "Duplica los XP obtenidos al completar lecciones, cuestionarios y solicitudes de extracción durante 24 horas.",
+      "benefit": "+100 % de XP extra"
+    },
+    "item103": {
+      "name": "Tema ciberpunk neobrutalista",
+      "description": "Desbloquea un tema oscuro ciberpunk de neón y alto contraste para toda la interfaz de Atelier.",
+      "benefit": "Tema exclusivo de interfaz"
+    },
+    "item105": {
+      "name": "Título: Maestro arquitecto 🛠️",
+      "description": "Añade un título personalizado junto a tu nombre de usuario en los debates de la comunidad.",
+      "benefit": "Título personalizado"
+    },
+    "item106": {
+      "name": "Pase de revisión prioritaria de PR 🚀",
+      "description": "Da prioridad a tu solicitud de extracción abierta en la cola de revisión de los mantenedores.",
+      "benefit": "Revisión prioritaria de PR"
+    },
+    "item107": {
+      "name": "Brillo dorado del cursor de terminal ✨",
+      "description": "Añade un efecto animado de brillo dorado al cursor del editor del entorno de pruebas.",
+      "benefit": "Efecto visual del editor"
+    },
+    "item108": {
+      "name": "Paquete oficial de pegatinas de colaborador 📦",
+      "description": "Desbloquea pegatinas SVG de alta resolución para tu README de GitHub y tu portafolio de desarrollador.",
+      "benefit": "Paquete de recursos digitales"
+    },
+    "category": {
+      "all": "Todos los artículos 🛍️",
+      "streak_freeze": "Racha 🛡️",
+      "xp_boost": "Mejoras ⚡",
+      "profile_theme": "Temas 🎨",
+      "badge_unlock": "Insignias 💎",
+      "custom_title": "Títulos 👑",
+      "perk": "Beneficios 🚀"
+    },
+    "rarity": {
+      "COMMON": "COMÚN",
+      "RARE": "RARO",
+      "EPIC": "ÉPICO",
+      "LEGENDARY": "LEGENDARIO",
+      "MYTHIC": "MÍTICO"
+    },
+    "deduct": "Se descontarán <amount>{{cost}} XP</amount> de tu saldo."
   }
 }
