@@ -16,5 +16,93 @@
     "error_login_failed": "Failed to login",
     "error_google_auth_backend": "Google Auth Failed. Check Backend.",
     "error_google_login_failed": "Google Login Failed / Cancelled."
+  },
+  "shop": {
+    "back": "Back to Dashboard",
+    "marketplace": "Atelier XP Marketplace 🛍️",
+    "title": "XP Rewards Store",
+    "intro": "Earn XP by contributing to issues and completing learning challenges, then redeem your points for power-ups, badges, and cosmetics!",
+    "balance": "Available XP (Level {{level}})",
+    "store": "Store Catalog",
+    "vault": "My Vault ({{count}})",
+    "empty": "No items found",
+    "emptyHint": "Try switching categories or check back later!",
+    "level": "Unlocks at Level {{level}}",
+    "requires": "Requires {{cost}} XP",
+    "need": "Need {{count}} more XP",
+    "needButton": "Need {{count}} More XP",
+    "owned": "Unlocked & Owned",
+    "locked": "Locked",
+    "buy": "Buy Item",
+    "buyLabel": "Buy {{name}}",
+    "vaultEmpty": "Your Vault is empty",
+    "vaultHint": "Purchase items from the store to add them to your inventory!",
+    "browse": "Browse Store Catalog",
+    "ownedItem": "Owned Item",
+    "equipped": "Equipped",
+    "unequip": "Unequip Item",
+    "equip": "Equip to Profile",
+    "unlock": "Unlock {{name}}?",
+    "cancel": "Cancel",
+    "confirm": "Confirm Unlock",
+    "notFound": "Item not found",
+    "insufficient": "Insufficient XP! You need {{count}} more XP.",
+    "insufficientPurchase": "Insufficient XP! You need {{count}} more XP to purchase this item.",
+    "success": "🎉 Unlocked {{name}}! Added to your inventory vault.",
+    "failed": "Failed to complete purchase.",
+    "unequippedToast": "Item unequipped.",
+    "equippedToast": "Item equipped to your profile!",
+    "item101": {
+      "name": "Flame Saver (Streak Freeze)",
+      "description": "Protects your daily activity streak from breaking if you miss 1 day of contributing.",
+      "benefit": "1 Day Streak Shield"
+    },
+    "item102": {
+      "name": "2x XP Multiplier Boost (24 Hours)",
+      "description": "Doubles all XP earned from completing lessons, quizzes, and pull requests for 24 hours.",
+      "benefit": "+100% Bonus XP"
+    },
+    "item103": {
+      "name": "Neobrutalist Cyberpunk Theme",
+      "description": "Unlocks an exclusive high-contrast Cyberpunk neon dark theme across your entire Atelier UI.",
+      "benefit": "Exclusive UI Theme"
+    },
+    "item105": {
+      "name": "Title: Master Architect 🛠️",
+      "description": "Equip a custom title next to your username in community discussions.",
+      "benefit": "Custom Name Title"
+    },
+    "item106": {
+      "name": "Fast-Track PR Review Ticket 🚀",
+      "description": "Grants priority maintainer review queue placement for your open Pull Request.",
+      "benefit": "Priority PR Review"
+    },
+    "item107": {
+      "name": "Golden Terminal Cursor Glow ✨",
+      "description": "Adds an animated glowing golden cursor effect inside the Contributor Sandbox code editor.",
+      "benefit": "Editor Visual FX"
+    },
+    "item108": {
+      "name": "Official Contributor Sticker Pack 📦",
+      "description": "Unlocks high-resolution SVG sticker assets for your GitHub README and developer portfolio.",
+      "benefit": "Digital Asset Pack"
+    },
+    "category": {
+      "all": "All Items 🛍️",
+      "streak_freeze": "Streak 🛡️",
+      "xp_boost": "Boosts ⚡",
+      "profile_theme": "Themes 🎨",
+      "badge_unlock": "Badges 💎",
+      "custom_title": "Titles 👑",
+      "perk": "Perks 🚀"
+    },
+    "rarity": {
+      "COMMON": "COMMON",
+      "RARE": "RARE",
+      "EPIC": "EPIC",
+      "LEGENDARY": "LEGENDARY",
+      "MYTHIC": "MYTHIC"
+    },
+    "deduct": "This will deduct <amount>{{cost}} XP</amount> from your balance."
   }
 }

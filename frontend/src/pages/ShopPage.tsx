@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fetchApi } from "../lib/api";
 import toast from "react-hot-toast";
@@ -49,108 +50,94 @@ export interface PurchaseResponse {
 const DEFAULT_SHOP_ITEMS: ShopItemData[] = [
   {
     id: 101,
-    name: "Flame Saver (Streak Freeze)",
-    description:
-      "Protects your daily activity streak from breaking if you miss 1 day of contributing.",
+    name: "item101.name",
+    description: "item101.description",
     item_type: "streak_freeze",
     cost: 150,
     icon_emoji: "🔥",
     is_limited: true,
     already_purchased: false,
     rarity: "EPIC",
-    benefit: "1 Day Streak Shield",
+    benefit: "item101.benefit",
     min_level: 1,
-    unlock_requirement: "Unlocks at Level 1",
   },
   {
     id: 102,
-    name: "2x XP Multiplier Boost (24 Hours)",
-    description:
-      "Doubles all XP earned from completing lessons, quizzes, and pull requests for 24 hours.",
+    name: "item102.name",
+    description: "item102.description",
     item_type: "xp_boost",
     cost: 300,
     icon_emoji: "⚡",
     is_limited: false,
     already_purchased: false,
     rarity: "RARE",
-    benefit: "+100% Bonus XP",
+    benefit: "item102.benefit",
     min_level: 2,
-    unlock_requirement: "Unlocks at Level 2",
   },
   {
     id: 103,
-    name: "Neobrutalist Cyberpunk Theme",
-    description:
-      "Unlocks an exclusive high-contrast Cyberpunk neon dark theme across your entire Atelier UI.",
+    name: "item103.name",
+    description: "item103.description",
     item_type: "profile_theme",
     cost: 500,
     icon_emoji: "🎨",
     is_limited: true,
     already_purchased: false,
     rarity: "LEGENDARY",
-    benefit: "Exclusive UI Theme",
+    benefit: "item103.benefit",
     min_level: 4,
-    unlock_requirement: "Unlocks at Level 4",
   },
   {
     id: 105,
-    name: "Title: Master Architect 🛠️",
-    description:
-      "Equip a custom title next to your username in community discussions.",
+    name: "item105.name",
+    description: "item105.description",
     item_type: "custom_title",
     cost: 250,
     icon_emoji: "👑",
     is_limited: false,
     already_purchased: false,
     rarity: "RARE",
-    benefit: "Custom Name Title",
+    benefit: "item105.benefit",
     min_level: 3,
-    unlock_requirement: "Unlocks at Level 3",
   },
   {
     id: 106,
-    name: "Fast-Track PR Review Ticket 🚀",
-    description:
-      "Grants priority maintainer review queue placement for your open Pull Request.",
+    name: "item106.name",
+    description: "item106.description",
     item_type: "perk",
     cost: 400,
     icon_emoji: "🚀",
     is_limited: true,
     already_purchased: false,
     rarity: "EPIC",
-    benefit: "Priority PR Review",
+    benefit: "item106.benefit",
     min_level: 3,
-    unlock_requirement: "Unlocks at Level 3",
   },
   {
     id: 107,
-    name: "Golden Terminal Cursor Glow ✨",
-    description:
-      "Adds an animated glowing golden cursor effect inside the Contributor Sandbox code editor.",
+    name: "item107.name",
+    description: "item107.description",
     item_type: "cosmetic",
     cost: 350,
     icon_emoji: "✨",
     is_limited: false,
     already_purchased: false,
     rarity: "RARE",
-    benefit: "Editor Visual FX",
+    benefit: "item107.benefit",
     min_level: 2,
-    unlock_requirement: "Unlocks at Level 2",
   },
   {
     id: 108,
-    name: "Official Contributor Sticker Pack 📦",
-    description:
-      "Unlocks high-resolution SVG sticker assets for your GitHub README and developer portfolio.",
+    name: "item108.name",
+    description: "item108.description",
     item_type: "perk",
     cost: 200,
     icon_emoji: "📦",
     is_limited: false,
     already_purchased: false,
     rarity: "COMMON",
-    benefit: "Digital Asset Pack",
+    benefit: "item108.benefit",
     min_level: 1,
-    unlock_requirement: "Unlocks at Level 1",
   },
 ];
 
@@ -163,16 +150,17 @@ const RARITY_BADGE_STYLES: Record<string, string> = {
 };
 
 const CATEGORIES = [
-  { id: "all", label: "All Items 🛍️" },
-  { id: "streak_freeze", label: "Streak 🛡️" },
-  { id: "xp_boost", label: "Boosts ⚡" },
-  { id: "profile_theme", label: "Themes 🎨" },
-  { id: "badge_unlock", label: "Badges 💎" },
-  { id: "custom_title", label: "Titles 👑" },
-  { id: "perk", label: "Perks 🚀" },
+  { id: "all", label: "shop.category.all" },
+  { id: "streak_freeze", label: "shop.category.streak_freeze" },
+  { id: "xp_boost", label: "shop.category.xp_boost" },
+  { id: "profile_theme", label: "shop.category.profile_theme" },
+  { id: "badge_unlock", label: "shop.category.badge_unlock" },
+  { id: "custom_title", label: "shop.category.custom_title" },
+  { id: "perk", label: "shop.category.perk" },
 ];
 
 export function ShopPage() {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<"store" | "vault">("store");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
@@ -239,11 +227,18 @@ export function ShopPage() {
     const items = apiItems || DEFAULT_SHOP_ITEMS;
     return items.map((item) => ({
       ...item,
+      ...(items === DEFAULT_SHOP_ITEMS
+        ? {
+            name: t(`shop.${item.name}`),
+            description: t(`shop.${item.description}`),
+            benefit: item.benefit ? t(`shop.${item.benefit}`) : undefined,
+          }
+        : {}),
       already_purchased:
         item.already_purchased || localInventory.includes(item.id),
       rarity: item.rarity || "RARE",
     }));
-  }, [apiItems, localInventory]);
+  }, [apiItems, localInventory, t]);
 
   const filteredItems = useMemo(() => {
     if (selectedCategory === "all") return catalogItems;
@@ -265,10 +260,10 @@ export function ShopPage() {
       } catch {
         // Fallback optimistic purchase
         const target = catalogItems.find((i) => i.id === itemId);
-        if (!target) throw new Error("Item not found");
+        if (!target) throw new Error(t("shop.notFound"));
         if (currentXp < target.cost) {
           throw new Error(
-            `Insufficient XP! You need ${target.cost - currentXp} more XP to purchase this item.`,
+            t("shop.insufficientPurchase", { count: target.cost - currentXp }),
           );
         }
         return {
@@ -293,22 +288,18 @@ export function ShopPage() {
       queryClient.invalidateQueries({ queryKey: ["myTotalXp"] });
       queryClient.invalidateQueries({ queryKey: ["contributorStats"] });
 
-      toast.success(
-        `🎉 Unlocked ${data.item || target?.name}! Added to your inventory vault.`,
-      );
+      toast.success(t("shop.success", { name: data.item || target?.name }));
       setConfirmItem(null);
     },
     onError: (err: Error) => {
-      toast.error(err.message || "Failed to complete purchase.");
+      toast.error(err.message || t("shop.failed"));
     },
     onSettled: () => setPurchasingId(null),
   });
 
   const handlePurchase = (item: ShopItemData) => {
     if (currentXp < item.cost) {
-      toast.error(
-        `Insufficient XP! You need ${item.cost - currentXp} more XP.`,
-      );
+      toast.error(t("shop.insufficient", { count: item.cost - currentXp }));
       return;
     }
     setConfirmItem(item);
@@ -324,10 +315,10 @@ export function ShopPage() {
     let next: number[];
     if (equippedItemIds.includes(id)) {
       next = equippedItemIds.filter((i) => i !== id);
-      toast("Item unequipped.", { icon: "🎒" });
+      toast(t("shop.unequippedToast"), { icon: "🎒" });
     } else {
       next = [...equippedItemIds, id];
-      toast.success("Item equipped to your profile!");
+      toast.success(t("shop.equippedToast"));
     }
     setEquippedItemIds(next);
     localStorage.setItem("equipped_shop_items", JSON.stringify(next));
@@ -342,7 +333,7 @@ export function ShopPage() {
           className="inline-flex items-center gap-2 rounded-full bg-white dark:bg-[#1f1c18] dark:text-[#f0ebe2] px-4 py-2 text-xs font-black border-2 border-black shadow-card-sm hover:bg-gray-100 transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
-          Back to Dashboard
+          {t("shop.back")}
         </Link>
       </div>
 
@@ -354,15 +345,13 @@ export function ShopPage() {
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-3 max-w-xl">
             <span className="font-black text-xs bg-white/90 text-black px-4 py-2 rounded-full border-2 border-black inline-block shadow-card-sm">
-              Atelier XP Marketplace 🛍️
+              {t("shop.marketplace")}
             </span>
             <h1 className="text-3xl sm:text-5xl font-black text-white drop-shadow-[2px_2px_0_rgba(0,0,0,0.3)] tracking-tight">
-              XP Rewards Store
+              {t("shop.title")}
             </h1>
             <p className="text-white/90 font-bold text-base sm:text-lg leading-relaxed">
-              Earn XP by contributing to issues and completing learning
-              challenges, then redeem your points for power-ups, badges, and
-              cosmetics!
+              {t("shop.intro")}
             </p>
           </div>
 
@@ -373,7 +362,7 @@ export function ShopPage() {
               {currentXp}
             </div>
             <p className="text-xs font-black uppercase tracking-widest text-gray-600">
-              Available XP (Level {currentLevel})
+              {t("shop.balance", { level: currentLevel })}
             </p>
           </div>
         </div>
@@ -391,7 +380,7 @@ export function ShopPage() {
             }`}
           >
             <ShoppingBag className="w-4 h-4 inline mr-2" />
-            Store Catalog
+            {t("shop.store")}
           </button>
 
           <button
@@ -403,7 +392,7 @@ export function ShopPage() {
             }`}
           >
             <Package className="w-4 h-4 inline mr-2" />
-            My Vault ({ownedItems.length})
+            {t("shop.vault", { count: ownedItems.length })}
           </button>
         </div>
 
@@ -420,7 +409,7 @@ export function ShopPage() {
                     : "bg-white text-black dark:bg-[#1f1c18] dark:text-[#c4bbae] dark:border-[#2e2924] hover:bg-gray-100"
                 }`}
               >
-                {cat.label}
+                {t(cat.label)}
               </button>
             ))}
           </div>
@@ -463,10 +452,10 @@ export function ShopPage() {
             <div className="rounded-[2rem] border-4 border-black bg-white dark:bg-[#1f1c18] dark:border-[#2e2924] p-12 text-center shadow-card space-y-3">
               <Gift className="w-12 h-12 mx-auto text-gray-400" />
               <h3 className="text-xl font-black dark:text-[#f0ebe2]">
-                No items found
+                {t("shop.empty")}
               </h3>
               <p className="text-xs font-bold text-gray-500">
-                Try switching categories or check back later!
+                {t("shop.emptyHint")}
               </p>
             </div>
           ) : (
@@ -485,16 +474,16 @@ export function ShopPage() {
                 if (item.unlock_requirement) {
                   reqParts.push(item.unlock_requirement);
                 } else if (item.min_level) {
-                  reqParts.push(`Unlocks at Level ${item.min_level}`);
+                  reqParts.push(t("shop.level", { level: item.min_level }));
                 }
-                reqParts.push(`Requires ${item.cost} XP`);
+                reqParts.push(t("shop.requires", { cost: item.cost }));
                 if (isXpLocked) {
                   const needed = item.cost - currentXp;
-                  reqParts.push(`Need ${needed} more XP`);
+                  reqParts.push(t("shop.need", { count: needed }));
                 }
 
                 const lockRequirementText = isOwned
-                  ? "Unlocked & Owned"
+                  ? t("shop.owned")
                   : reqParts.join(" • ");
 
                 return (
@@ -523,7 +512,7 @@ export function ShopPage() {
                               <span
                                 className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full border shadow-card-sm ${rarityStyle}`}
                               >
-                                {item.rarity || "RARE"}
+                                {t(`shop.rarity.${item.rarity || "RARE"}`)}
                               </span>
                               {isLocked && (
                                 <span
@@ -531,7 +520,7 @@ export function ShopPage() {
                                   title={lockRequirementText}
                                 >
                                   <Lock className="w-3 h-3" />
-                                  Locked
+                                  {t("shop.locked")}
                                 </span>
                               )}
                             </div>
@@ -567,8 +556,8 @@ export function ShopPage() {
                             <Lock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
                             <span>
                               {item.min_level
-                                ? `Unlocks at Level ${item.min_level}`
-                                : `Requires ${item.cost} XP`}
+                                ? t("shop.level", { level: item.min_level })
+                                : t("shop.requires", { cost: item.cost })}
                             </span>
                           </div>
                         )}
@@ -590,14 +579,17 @@ export function ShopPage() {
                       {isOwned ? (
                         <div className="w-full py-3 bg-green-400 text-black font-black text-xs rounded-2xl border-2 border-black shadow-card-sm flex items-center justify-center gap-2">
                           <CheckCircle2 className="w-4 h-4 text-black" />
-                          Unlocked & Owned
+                          {t("shop.owned")}
                         </div>
                       ) : (
                         <button
                           onClick={() => handlePurchase(item)}
                           disabled={!canAfford}
                           title={lockRequirementText}
-                          aria-label={lockRequirementText || `Buy ${item.name}`}
+                          aria-label={
+                            lockRequirementText ||
+                            t("shop.buyLabel", { name: item.name })
+                          }
                           className={`w-full py-3 px-5 font-black text-xs rounded-2xl border-2 border-black transition-colors flex items-center justify-center gap-2 shadow-card-sm ${
                             canAfford
                               ? "bg-black text-white dark:bg-white dark:text-black hover:bg-gray-800 dark:hover:bg-gray-200"
@@ -608,13 +600,15 @@ export function ShopPage() {
                             <>
                               <Lock className="w-4 h-4 text-amber-600 dark:text-amber-500" />
                               {isLevelLocked
-                                ? `Unlocks at Level ${item.min_level}`
-                                : `Need ${item.cost - currentXp} More XP`}
+                                ? t("shop.level", { level: item.min_level })
+                                : t("shop.needButton", {
+                                    count: item.cost - currentXp,
+                                  })}
                             </>
                           ) : (
                             <>
                               <ShoppingBag className="w-4 h-4" />
-                              Buy Item
+                              {t("shop.buy")}
                             </>
                           )}
                         </button>
@@ -635,16 +629,16 @@ export function ShopPage() {
             <div className="rounded-[2rem] border-4 border-black bg-white dark:bg-[#1f1c18] dark:border-[#2e2924] p-12 text-center shadow-card space-y-3">
               <Package className="w-12 h-12 mx-auto text-gray-400" />
               <h3 className="text-xl font-black dark:text-[#f0ebe2]">
-                Your Vault is empty
+                {t("shop.vaultEmpty")}
               </h3>
               <p className="text-xs font-bold text-gray-500">
-                Purchase items from the store to add them to your inventory!
+                {t("shop.vaultHint")}
               </p>
               <button
                 onClick={() => setActiveTab("store")}
                 className="mt-3 inline-flex items-center gap-2 px-5 py-2.5 bg-black text-white dark:bg-white dark:text-black font-black text-xs rounded-full border-2 border-black shadow-card-sm"
               >
-                Browse Store Catalog
+                {t("shop.browse")}
               </button>
             </div>
           ) : (
@@ -665,7 +659,7 @@ export function ShopPage() {
                           </div>
                           <div>
                             <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-green-400 text-black border border-black shadow-card-sm">
-                              Owned Item
+                              {t("shop.ownedItem")}
                             </span>
                             <h3 className="text-lg font-black dark:text-[#f0ebe2] mt-1">
                               {item.name}
@@ -674,7 +668,7 @@ export function ShopPage() {
                         </div>
                         {isEquipped && (
                           <span className="font-black text-xs bg-indigo-500 text-white px-3 py-1 rounded-full border-2 border-black shadow-card-sm">
-                            Equipped
+                            {t("shop.equipped")}
                           </span>
                         )}
                       </div>
@@ -696,7 +690,7 @@ export function ShopPage() {
                       ) : (
                         <Sparkles className="w-4 h-4" />
                       )}
-                      {isEquipped ? "Unequip Item" : "Equip to Profile"}
+                      {isEquipped ? t("shop.unequip") : t("shop.equip")}
                     </button>
                   </div>
                 );
@@ -715,14 +709,18 @@ export function ShopPage() {
                 {confirmItem.icon_emoji}
               </div>
               <h3 className="text-2xl font-black dark:text-[#f0ebe2]">
-                Unlock {confirmItem.name}?
+                {t("shop.unlock", { name: confirmItem.name })}
               </h3>
               <p className="text-xs font-bold text-gray-600 dark:text-[#c4bbae]">
-                This will deduct{" "}
-                <span className="font-black text-amber-600 dark:text-amber-400">
-                  {confirmItem.cost} XP
-                </span>{" "}
-                from your balance.
+                <Trans
+                  i18nKey="shop.deduct"
+                  values={{ cost: confirmItem.cost }}
+                  components={{
+                    amount: (
+                      <span className="font-black text-amber-600 dark:text-amber-400" />
+                    ),
+                  }}
+                />
               </p>
             </div>
 
@@ -731,7 +729,7 @@ export function ShopPage() {
                 onClick={() => setConfirmItem(null)}
                 className="flex-1 py-3 px-4 bg-gray-100 dark:bg-[#25211c] text-black dark:text-[#f0ebe2] font-black text-xs rounded-2xl border-2 border-black hover:bg-gray-200 transition-colors"
               >
-                Cancel
+                {t("shop.cancel")}
               </button>
               <button
                 onClick={executePurchase}
