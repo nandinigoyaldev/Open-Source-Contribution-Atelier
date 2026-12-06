@@ -12,11 +12,13 @@ from .views import (
     SubscribePushView,
     TrackClickView,
     TrackOpenView,
+    UnreadCountView,
     UnsubscribePushView,
 )
 
 urlpatterns = [
     path("", NotificationListView.as_view(), name="notification-list"),
+    path("unread-count/", UnreadCountView.as_view(), name="notification-unread-count"),
     path("digest/", DigestAPIView.as_view(), name="notification-digest"),
     path("digest/read/", DigestReadView.as_view(), name="notification-digest-read"),
     path("prefs/", NotificationPrefsView.as_view(), name="notification-prefs"),
