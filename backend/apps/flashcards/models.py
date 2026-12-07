@@ -14,6 +14,7 @@ import math
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models.functions import MD5
 from django.utils import timezone
 
 
@@ -137,6 +138,21 @@ class Flashcard(models.Model):
             models.Index(
                 fields=["deck", "is_suspended"],
                 name="idx_fc_deck_suspended",
+            ),
+        ]
+        constraints = [
+            # One card per (front, back) pair in a deck. The text columns are
+            # hashed because a plain unique index on long text can exceed
+            # PostgreSQL's btree row size limit; the same card in another deck
+            # is still allowed.
+            models.UniqueConstraint(
+                "deck",
+                MD5("front"),
+                MD5("back"),
+                name="uniq_fc_deck_front_back",
+                violation_error_message=(
+                    "This deck already has a card with the same front and back."
+                ),
             ),
         ]
 

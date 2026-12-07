@@ -210,8 +210,8 @@ class DueCardsViewTest(BaseFlashcardTest):
         self.assertEqual(response.data["count"], 1)
 
     def test_limit(self):
-        for _ in range(5):
-            card = Flashcard.objects.create(deck=self.deck, front="Q", back="A")
+        for i in range(5):
+            card = Flashcard.objects.create(deck=self.deck, front=f"Q{i}", back="A")
             ReviewSchedule.objects.create(
                 user=self.user,
                 flashcard=card,

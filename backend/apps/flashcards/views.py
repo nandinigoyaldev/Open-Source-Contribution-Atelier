@@ -4,10 +4,11 @@ DRF views for the Flashcards & Spaced Repetition app.
 
 from __future__ import annotations
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import F
 from django.utils import timezone
 from rest_framework import generics, permissions, status, views
+from rest_framework.exceptions import ValidationError
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 
@@ -33,8 +34,10 @@ from .serializers import (
     StudyStatsSerializer,
 )
 from .services import (
+    DUPLICATE_CARD_MESSAGE,
     clone_deck,
     create_deck_from_lesson,
+    find_duplicate_cards,
     get_deck_stats,
     get_due_cards,
     get_new_cards,
@@ -144,7 +147,12 @@ class FlashcardListCreateView(generics.ListCreateAPIView):
             id=self.kwargs["deck_id"],
             user=self.request.user,
         )
-        card = serializer.save(deck=deck)
+        try:
+            with transaction.atomic():
+                card = serializer.save(deck=deck)
+        except IntegrityError:
+            # Another request added the same card after validation ran.
+            raise ValidationError(DUPLICATE_CARD_MESSAGE)
         deck.recalculate_card_count()
         # Auto-create review schedule for the card
         ReviewSchedule.objects.get_or_create(
@@ -152,6 +160,17 @@ class FlashcardListCreateView(generics.ListCreateAPIView):
             flashcard=card,
             defaults={"next_review": timezone.now()},
         )
+
+
+def _duplicate_cards_response(duplicates, total):
+    """Build the 400 body that names every duplicate card in a bulk request."""
+    return {
+        "error": (
+            f"{len(duplicates)} of {total} cards already exist in this deck or "
+            "repeat another card in the request. Nothing was added."
+        ),
+        "duplicates": duplicates,
+    }
 
 
 class FlashcardBulkCreateView(views.APIView):
@@ -172,6 +191,17 @@ class FlashcardBulkCreateView(views.APIView):
         serializer.is_valid(raise_exception=True)
 
         cards_data = serializer.validated_data["cards"]
+
+        # A deck holds one card per front/back pair. Reject the whole batch
+        # rather than add some of it, so importing the same deck twice is a
+        # clear error and not a silent partial import.
+        duplicates = find_duplicate_cards(deck, cards_data)
+        if duplicates:
+            return Response(
+                _duplicate_cards_response(duplicates, len(cards_data)),
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         max_order = Flashcard.objects.filter(deck=deck).count()
         cards = []
         schedules = []
@@ -188,21 +218,29 @@ class FlashcardBulkCreateView(views.APIView):
             )
             cards.append(card)
 
-        Flashcard.objects.bulk_create(cards)
+        try:
+            with transaction.atomic():
+                Flashcard.objects.bulk_create(cards)
 
-        # Create review schedules for all new cards
-        created_cards = Flashcard.objects.filter(deck=deck).order_by("-id")[
-            : len(cards_data)
-        ]
-        for card in created_cards:
-            schedules.append(
-                ReviewSchedule(
-                    user=request.user,
-                    flashcard=card,
-                    next_review=timezone.now(),
-                )
+                # Create review schedules for all new cards
+                created_cards = Flashcard.objects.filter(deck=deck).order_by("-id")[
+                    : len(cards_data)
+                ]
+                for card in created_cards:
+                    schedules.append(
+                        ReviewSchedule(
+                            user=request.user,
+                            flashcard=card,
+                            next_review=timezone.now(),
+                        )
+                    )
+                ReviewSchedule.objects.bulk_create(schedules)
+        except IntegrityError:
+            # Another request added one of these cards after the check above.
+            return Response(
+                {"error": DUPLICATE_CARD_MESSAGE + " Nothing was added."},
+                status=status.HTTP_400_BAD_REQUEST,
             )
-        ReviewSchedule.objects.bulk_create(schedules)
 
         deck.recalculate_card_count()
 
@@ -225,6 +263,14 @@ class FlashcardDetailView(generics.RetrieveUpdateDestroyAPIView):
         return Flashcard.objects.filter(
             deck__user=self.request.user,
         )
+
+    def perform_update(self, serializer):
+        try:
+            with transaction.atomic():
+                serializer.save()
+        except IntegrityError:
+            # Another request created the same card after validation ran.
+            raise ValidationError(DUPLICATE_CARD_MESSAGE)
 
 
 # ---------------------------------------------------------------------------

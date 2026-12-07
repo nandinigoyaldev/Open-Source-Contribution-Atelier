@@ -13,6 +13,7 @@ from .models import (
     ReviewSchedule,
     StudySession,
 )
+from .services import DUPLICATE_CARD_MESSAGE
 
 
 class DeckSerializer(serializers.ModelSerializer):
@@ -86,6 +87,34 @@ class FlashcardSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
+
+    def validate(self, attrs):
+        """Reject a card whose front and back already exist in the same deck."""
+        front = attrs.get("front", getattr(self.instance, "front", None))
+        back = attrs.get("back", getattr(self.instance, "back", None))
+        if self.instance is not None:
+            deck_id = self.instance.deck_id
+        else:
+            view = self.context.get("view")
+            deck_id = getattr(view, "kwargs", {}).get("deck_id")
+        if front is None or back is None or deck_id is None:
+            return attrs
+
+        duplicates = Flashcard.objects.filter(deck_id=deck_id, front=front, back=back)
+        request = self.context.get("request")
+        if request is not None and request.user.is_authenticated:
+            # Only look inside decks the user owns, so this check cannot be
+            # used to probe somebody else's deck.
+            duplicates = duplicates.filter(deck__user=request.user)
+        if self.instance is not None:
+            duplicates = duplicates.exclude(pk=self.instance.pk)
+
+        existing = duplicates.order_by("id").first()
+        if existing is not None:
+            raise serializers.ValidationError(
+                f"{DUPLICATE_CARD_MESSAGE} (card id {existing.pk})"
+            )
+        return attrs
 
 
 class FlashcardCreateBulkSerializer(serializers.Serializer):
