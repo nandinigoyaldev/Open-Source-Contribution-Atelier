@@ -1,4 +1,14 @@
 {
+  "offlineQueue": {
+    "pending_one": "{{count}} acción pendiente.",
+    "pending_other": "{{count}} acciones pendientes.",
+    "oldest": "En cola desde: {{time}}.",
+    "retry": "Reintentar sincronización",
+    "retrying": "Reintentando…",
+    "success": "Sincronización completada.",
+    "failed": "No se pudieron sincronizar algunas acciones.",
+    "unavailable": "La sincronización no está disponible en este momento."
+  },
   "landing": {
     "authorized_access_only": "SOLO ACCESO AUTORIZADO 🔒",
     "contributor": "Colaborador",

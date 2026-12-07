@@ -159,6 +159,21 @@ describe("service worker offline quiz replay", () => {
     ]);
   });
 
+  it("preserves failed manual retries and reports partial failure", async () => {
+    queue("quiz-success", "q1");
+    queue("quiz-rejected", "q2");
+    fetchMock.mockResolvedValueOnce(status(400)).mockResolvedValueOnce(okResponse);
+    const reply = vi.fn();
+    const waits: Promise<unknown>[] = [];
+    for (const cb of swListeners["message"] || []) {
+      cb({ data: { type: "TRIGGER_QUIZ_SYNC", preserveFailed: true }, ports: [{ postMessage: reply }], waitUntil: (p: Promise<unknown>) => waits.push(p) });
+    }
+    await Promise.all(waits);
+    expect(store.has("quiz-rejected")).toBe(true);
+    expect(store.has("quiz-success")).toBe(false);
+    expect(reply).toHaveBeenCalledWith({ failed: true });
+  });
+
   it("replays in primary-key (id) order, not queuedAt order", async () => {
     // Queued first, but its id sorts last. sw.js does not sort: it sends the
     // records in the order getAll() returns them (key order in real IDB), so

@@ -1,4 +1,14 @@
 {
+  "offlineQueue": {
+    "pending_one": "{{count}} action pending.",
+    "pending_other": "{{count}} actions pending.",
+    "oldest": "Oldest queued: {{time}}.",
+    "retry": "Retry sync",
+    "retrying": "Retrying…",
+    "success": "Sync completed.",
+    "failed": "Some actions could not be synced.",
+    "unavailable": "Sync is unavailable right now."
+  },
   "landing": {
     "authorized_access_only": "AUTHORIZED ACCESS ONLY 🔒",
     "contributor": "Contributor",
