@@ -263,10 +263,11 @@ def execute_account_deletion(user):
     except Exception:
         pass
 
-    # 5. Mark deletion requests as completed
+    # 5. Clear password history and mark deletion requests as completed
     try:
-        from apps.accounts.models import AccountDeletionRequest
+        from apps.accounts.models import AccountDeletionRequest, PasswordHistory
 
+        PasswordHistory.objects.filter(user=user).delete()
         AccountDeletionRequest.objects.filter(
             user=user, status=AccountDeletionRequest.STATUS_PENDING
         ).update(
@@ -348,4 +349,3 @@ def process_scheduled_deletions(
             )
 
     return results
-
