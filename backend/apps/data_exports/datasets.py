@@ -19,6 +19,7 @@ from decimal import Decimal
 from typing import Callable, Iterable, Optional
 
 from django.apps import apps
+from django.conf import settings
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import models
 
@@ -51,7 +52,8 @@ class Dataset:
     def queryset(self, user):
         # _base_manager is the plain, unscoped manager. Isolation comes from the owner filter, so
         # a worker with no request (and no tenant context) still sees the user's own rows.
-        return self.model._base_manager.filter(**{self.owner_field: user})
+        owner = user.pk if self.owner_field == "pk" else user
+        return self.model._base_manager.filter(**{self.owner_field: owner})
 
 
 _REGISTRY: dict[str, Dataset] = {}
@@ -111,6 +113,39 @@ def register_default_datasets() -> None:
     register_dataset(
         "daily_activity", "Daily activity", "progress.DailyActivity", "user"
     )
+    # The account itself. ``pk`` is the owner field because the row is the user.
+    register_dataset(
+        "account",
+        "Account details",
+        settings.AUTH_USER_MODEL,
+        "pk",
+        exclude=("password", "is_superuser", "is_staff"),
+    )
+    register_dataset(
+        "profile",
+        "Profile",
+        "accounts.UserProfile",
+        "user",
+        exclude=(
+            "github_access_token",
+            "github_access_token_hash",
+            "google_oauth_token",
+            "google_oauth_token_hash",
+            "jwt_token_version",
+        ),
+    )
+    register_dataset(
+        "journal_entries",
+        "Learning journal entries",
+        "learning_journal.JournalEntry",
+        "user",
+    )
+    register_dataset(
+        "weekly_reflections",
+        "Weekly reflections",
+        "learning_journal.WeeklyReflection",
+        "user",
+    )
 
 
 def get_documented_exclusions() -> dict:
@@ -128,6 +163,12 @@ def get_documented_exclusions() -> dict:
             "tenant_organization_secrets",
         ],
         "dataset_exclusions": {
+            "account": [
+                "password hash, superuser and staff flags are excluded; only the requester's own row is read."
+            ],
+            "profile": [
+                "stored OAuth access tokens, their lookup hashes and the JWT version counter are excluded."
+            ],
             "notes": [
                 "iv (encryption initialization vector is excluded to preserve cryptographic confidentiality)"
             ],

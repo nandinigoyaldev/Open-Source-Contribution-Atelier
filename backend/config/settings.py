@@ -1516,6 +1516,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.notifications.tasks.purge_notification_ledger_task",
         "schedule": crontab(minute=30, hour=3),
     },
+    "process-scheduled-account-deletions": {
+        "task": "apps.accounts.tasks.process_scheduled_account_deletions",
+        "schedule": crontab(minute=15),
+    },
     "sweep-data-exports": {
         "task": "data_exports.sweep_exports",
         "schedule": 120.0,

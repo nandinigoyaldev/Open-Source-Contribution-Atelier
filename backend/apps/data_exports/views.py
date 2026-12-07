@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from . import datasets, runner
+from .audit import record_export_event
 from .models import ExportJob
 from .tasks import enqueue
 
@@ -158,6 +159,7 @@ class ExportListCreateView(APIView):
             file_format=file_format,
             total_rows=datasets.count_rows(dataset, request.user),
         )
+        record_export_event(job, "requested", total_rows=job.total_rows)
         enqueue(job.id)
         job.refresh_from_db()
         return Response(serialize(job, request), status=status.HTTP_202_ACCEPTED)
@@ -190,6 +192,7 @@ class ExportCancelView(APIView):
         )
         if cancelled:
             runner.remove_file(runner.part_path(job))
+            record_export_event(job, "cancelled")
         job.refresh_from_db()
         return Response(serialize(job, request), status=status.HTTP_202_ACCEPTED)
 
@@ -226,6 +229,9 @@ class ExportDownloadView(APIView):
         }
 
         spec = request.headers.get("Range")
+        if not spec or spec.strip().startswith("bytes=0-"):
+            # One event per download; later ranges of a resumed download are not new downloads.
+            record_export_event(job, "downloaded", bytes=size)
         if not spec:
             response = FileResponse(
                 open(path, "rb"),

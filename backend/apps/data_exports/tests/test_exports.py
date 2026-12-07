@@ -734,15 +734,16 @@ class TestApi:
 
     def test_a_user_can_only_have_a_few_exports_active(self, client, user, rows):
         with patch("apps.data_exports.views.enqueue"):
-            for _ in range(2):
+            # A repeat of the same dataset returns the running job (200), so use different ones.
+            for key in ("notifications", "lesson_progress"):
                 assert (
                     client.post(
-                        "/api/exports/", {"dataset": "notifications"}, format="json"
+                        "/api/exports/", {"dataset": key}, format="json"
                     ).status_code
                     == 202
                 )
             res = client.post(
-                "/api/exports/", {"dataset": "notifications"}, format="json"
+                "/api/exports/", {"dataset": "quiz_attempts"}, format="json"
             )
         assert (
             res.status_code == 429 and res.json()["error"] == "too_many_active_exports"

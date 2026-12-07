@@ -27,6 +27,24 @@ def cleanup_expired_sessions(batch_size=500):
     return deleted
 
 
+@shared_task(name="apps.accounts.tasks.process_scheduled_account_deletions")
+def process_scheduled_account_deletions(batch_size=50):
+    """
+    Purge accounts whose deletion grace period has ended. Run it on a schedule: without it a
+    scheduled deletion would never execute. Each run is idempotent, so a repeat or a retry is safe.
+    """
+    from apps.accounts.deletion_service import process_scheduled_deletions
+
+    results = process_scheduled_deletions(batch_size=batch_size)
+    logger.info(
+        "Scheduled account deletions: %d succeeded, %d failed, %d blocked",
+        results["succeeded"],
+        results["failed"],
+        results["blocked"],
+    )
+    return {k: results[k] for k in ("total", "succeeded", "failed", "blocked")}
+
+
 def send_password_reset_email_task(user_email, user_username, reset_url, timeout):
     """
     Sends a password reset email to the user asynchronously. (CRITICAL)

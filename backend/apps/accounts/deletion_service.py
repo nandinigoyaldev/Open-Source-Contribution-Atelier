@@ -3,6 +3,7 @@ Account deletion service with retention policy, dependency checks, and grace per
 """
 
 import logging
+import uuid
 from datetime import timedelta
 from typing import Any, Dict, List, Optional
 
@@ -15,6 +16,52 @@ logger = logging.getLogger(__name__)
 User = get_user_model()
 
 DEFAULT_GRACE_PERIOD_DAYS = 7
+
+AUDIT_SOURCE = "account_deletion"
+AUDIT_TARGET_TYPE = "account_deletion_request"
+
+
+def _audit(operation: str, request_id, **payload: Any) -> None:
+    """
+    Write one audit event for an account deletion step.
+
+    The event is deliberately free of personal data: no actor (the account is about to be
+    removed, and the audit row must outlive it without pointing back at the person), no email,
+    username or reason. It carries the deletion request id and counts only. A failure here is
+    logged and never blocks the deletion itself.
+    """
+    try:
+        from apps.audit.admin_events import write_event
+        from apps.audit.models import AuditEvent
+
+        write_event(
+            action=AuditEvent.ACTION_CREATED,
+            target_type=AUDIT_TARGET_TYPE,
+            target_id=request_id,
+            request_id="",
+            extra={"source": AUDIT_SOURCE, "operation": operation, "payload": payload},
+        )
+    except Exception:
+        logger.exception("Could not audit account deletion (%s)", operation)
+
+
+def purge_footprint(user) -> Dict[str, int]:
+    """
+    Rows that deleting ``user`` removes, by model, found by walking every foreign key that points
+    at the account (Django's own deletion collector, so a table added later is covered without
+    editing a list). Raises ``ProtectedError`` if a PROTECT relation would block the deletion.
+    """
+    from django.db import router
+    from django.db.models.deletion import Collector
+
+    collector = Collector(using=router.db_for_write(type(user), instance=user))
+    collector.collect([user])
+    counts: Dict[str, int] = {}
+    for model, instances in collector.data.items():
+        counts[model._meta.label] = len(instances)
+    for qs in collector.fast_deletes:
+        counts[qs.model._meta.label] = counts.get(qs.model._meta.label, 0) + qs.count()
+    return counts
 
 
 def get_retention_exceptions() -> List[Dict[str, str]]:
@@ -182,6 +229,11 @@ def schedule_account_deletion(
         scheduled_for=scheduled_for,
         reason=reason,
     )
+    _audit(
+        "scheduled",
+        deletion_request.id,
+        grace_period_days=grace_period_days,
+    )
     return deletion_request
 
 
@@ -191,9 +243,13 @@ def cancel_account_deletion(user) -> bool:
     """
     from apps.accounts.models import AccountDeletionRequest
 
-    updated = AccountDeletionRequest.objects.filter(
+    pending = AccountDeletionRequest.objects.filter(
         user=user, status=AccountDeletionRequest.STATUS_PENDING
-    ).update(status=AccountDeletionRequest.STATUS_CANCELLED)
+    )
+    ids = list(pending.values_list("id", flat=True))
+    updated = pending.update(status=AccountDeletionRequest.STATUS_CANCELLED)
+    for request_id in ids:
+        _audit("cancelled", request_id)
 
     return updated > 0
 
@@ -263,10 +319,22 @@ def execute_account_deletion(user):
     except Exception:
         pass
 
-    # 5. Mark deletion requests as completed
-    try:
-        from apps.accounts.models import AccountDeletionRequest
+    # 5. Audit the purge, then mark deletion requests as completed. The request row is removed
+    # with the account, so this audit event is the lasting record of the deletion.
+    from apps.accounts.models import AccountDeletionRequest
 
+    pending_ids = list(
+        user.account_deletion_requests.filter(
+            status=AccountDeletionRequest.STATUS_PENDING
+        ).values_list("id", flat=True)
+    )
+    _audit(
+        "purged",
+        pending_ids[0] if pending_ids else uuid.uuid4(),
+        purged_rows=purge_footprint(user),
+        via_grace_period=bool(pending_ids),
+    )
+    try:
         AccountDeletionRequest.objects.filter(
             user=user, status=AccountDeletionRequest.STATUS_PENDING
         ).update(
@@ -348,4 +416,3 @@ def process_scheduled_deletions(
             )
 
     return results
-
