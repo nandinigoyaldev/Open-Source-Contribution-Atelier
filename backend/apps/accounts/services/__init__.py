@@ -12,6 +12,7 @@ from typing import Any, Optional, Tuple
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.hashers import check_password
 from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
@@ -25,7 +26,7 @@ from apps.audit.models import AuditEvent
 from apps.audit.security_events import record_security_event
 from config.db_router import use_primary
 
-from ..models import PasswordResetToken, UserSession
+from ..models import PasswordHistory, PasswordResetToken, UserSession
 from ..throttles import _get_real_ip
 from ..token_rotation import publish_token_revoked
 
@@ -49,6 +50,41 @@ PASSWORD_RESET_RATE_LIMITED = "password_reset.rate_limited"
 
 # One audit row per address per stage in this window, however long a flood goes on.
 PASSWORD_RESET_RATE_LIMIT_AUDIT_SECONDS = 900
+PASSWORD_HISTORY_LIMIT = 3
+
+
+def is_password_reused(
+    user: Any,
+    raw_password: str,
+    limit: int = PASSWORD_HISTORY_LIMIT,
+) -> bool:
+    """Return True if ``raw_password`` matches the current or last ``limit`` hashes."""
+    if user.password and check_password(raw_password, user.password):
+        return True
+    recent_hashes = (
+        PasswordHistory._default_manager.filter(user=user)
+        .order_by("-created_at", "-id")
+        .values_list("password_hash", flat=True)[:limit]
+    )
+    return any(check_password(raw_password, stored) for stored in recent_hashes)
+
+
+def record_password_history(
+    user: Any,
+    password_hash: str,
+    limit: int = PASSWORD_HISTORY_LIMIT,
+) -> None:
+    """Record a previous password hash and keep at most ``limit`` history rows."""
+    if not password_hash:
+        return
+    PasswordHistory._default_manager.create(user=user, password_hash=password_hash)
+    stale_ids = list(
+        PasswordHistory._default_manager.filter(user=user)
+        .order_by("-created_at", "-id")
+        .values_list("id", flat=True)[limit:]
+    )
+    if stale_ids:
+        PasswordHistory._default_manager.filter(id__in=stale_ids).delete()
 
 
 def revoke_user_sessions(
@@ -354,6 +390,12 @@ def redeem_password_reset_token(
 
         user = User.objects.select_for_update().get(pk=reset_token.user_id)  # type: ignore[attr-defined]
 
+        if is_password_reused(user, new_password):
+            record_password_reset_failure(
+                "confirm", reset_token, "password_reused", client
+            )
+            return False, "password_reused"
+
         # Single use comes from this UPDATE, not from the read above: only one caller
         # can flip is_used, whatever the others saw. It holds where the row lock does
         # nothing (SQLite) and it means the loser of a race changes no password.
@@ -364,8 +406,10 @@ def redeem_password_reset_token(
             record_password_reset_failure("confirm", reset_token, "used", client)
             return False, "invalid_token"
 
+        previous_hash = user.password
         user.set_password(new_password)
         user.save()
+        record_password_history(user, previous_hash)
 
         # Mark all unused reset tokens for this user as redeemed
         PasswordResetToken._default_manager.filter(user=user, is_used=False).update(
