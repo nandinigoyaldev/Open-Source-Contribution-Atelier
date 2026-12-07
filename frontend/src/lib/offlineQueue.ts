@@ -184,7 +184,10 @@ function editQueued(
     const store = tx.objectStore("sync-queue");
     let changed = false;
     let record: QueuedAction | undefined;
-    tx.oncomplete = () => resolve({ changed, record });
+    tx.oncomplete = () => {
+      if (changed) eventBus.emit("offline-queue:changed");
+      resolve({ changed, record });
+    };
     tx.onerror = () => reject(tx.error ?? new Error("IndexedDB write failed"));
     tx.onabort = () => reject(tx.error ?? new Error("IndexedDB write aborted"));
     const read = store.get(id);
@@ -901,6 +904,7 @@ function settleResult(
   localData?: unknown,
   /** The sent revision was replaced by a newer one: that one's entry stays. */
   superseded = false,
+  preserveFailed = false,
 ) {
   // By id; only old progress entries saved without one fall back to the lesson slug
   const matches = (p: PendingSyncItem) =>
@@ -932,7 +936,7 @@ function settleResult(
       serverData: result.serverData,
       localData,
     });
-  } else if (result.retryable) {
+  } else if (result.retryable || preserveFailed) {
     updatePendingMirror(matches, { state: "failed" });
   } else {
     // The server rejected it for good, replaying would never succeed.
@@ -1035,7 +1039,7 @@ function entityKey(action: QueuedAction, slug: string): string {
     : action.id;
 }
 
-async function replayQueue(): Promise<SyncItemResult[]> {
+async function replayQueue(preserveFailed = false): Promise<SyncItemResult[]> {
   crdtSyncEngine.setSyncState("syncing");
   const db = await openDB();
   const actions = await loadQueue(db);
@@ -1206,7 +1210,7 @@ async function replayQueue(): Promise<SyncItemResult[]> {
             : null,
         );
         superseded = !sameRevision(record, action);
-      } else if (status !== "failed" || !retryable) {
+      } else if (status !== "failed" || (!retryable && !preserveFailed)) {
         const { record } = await editQueued(db, action.id, (stored) =>
           sameRevision(stored, action) ? { remove: true } : null,
         );
@@ -1227,7 +1231,7 @@ async function replayQueue(): Promise<SyncItemResult[]> {
       continue;
     }
     results.push(result);
-    settleResult(result, localData, superseded);
+    settleResult(result, localData, superseded, preserveFailed);
     if (status === "failed" && retryable) blocked.add(entity);
     // Signed out or the token is dead: everything after it would get a 401 too.
     if (response.status === 401) break;
@@ -1244,7 +1248,7 @@ async function replayQueue(): Promise<SyncItemResult[]> {
  * again to retry them), conflicts wait for the user and are skipped, and so is
  * anything queued after them for the same lesson.
  */
-export async function syncOfflineQueue(): Promise<SyncItemResult[]> {
+export async function syncOfflineQueue(options?: { preserveFailed?: boolean }): Promise<SyncItemResult[]> {
   if (!navigator.onLine) {
     crdtSyncEngine.setSyncState("offline-buffered");
     return [];
@@ -1252,7 +1256,7 @@ export async function syncOfflineQueue(): Promise<SyncItemResult[]> {
 
   crdtSyncEngine.setSyncState("syncing");
   if (!syncInFlight) {
-    syncInFlight = replayQueue()
+    syncInFlight = replayQueue(options?.preserveFailed)
       .catch((err) => {
         console.error("[OfflineQueue] Error during offline queue sync:", err);
         return [] as SyncItemResult[];
@@ -1305,6 +1309,9 @@ if (typeof window !== "undefined") {
     navigator.serviceWorker.addEventListener("message", (event) => {
       const data = event.data;
       if (!data) return;
+      if (["SYNC_SUCCESS", "SYNC_FAILED", "SYNC_CONFLICT", "QUIZ_SYNC_SUCCESS", "QUIZ_SYNC_FAILED"].includes(data.type)) {
+        eventBus.emit("offline-queue:changed");
+      }
       const handle = (apply: (superseded: boolean) => void) => {
         // Without a revision to compare there is nothing to look up, apply it now
         if (typeof data.idempotencyKey !== "string") return apply(false);

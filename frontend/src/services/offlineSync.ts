@@ -61,9 +61,11 @@ export async function queueQuizSubmission(
     const store = tx.objectStore(QUIZ_SYNC_STORE);
     await new Promise<void>((resolve, reject) => {
       const req = store.put(submission);
-      req.onsuccess = () => resolve();
+      tx.oncomplete = () => resolve();
       req.onerror = () => reject(req.error);
+      tx.onabort = () => reject(tx.error);
     });
+    eventBus.emit("offline-queue:changed");
     console.log(
       `[OfflineQuizSync] Queued quiz attempt ${submission.id} in IndexedDB`,
     );

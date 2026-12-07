@@ -54,8 +54,10 @@ const objectStoreMock = {
 };
 
 const mockIDBDatabase = {
-  transaction: vi.fn().mockReturnValue({
-    objectStore: vi.fn().mockReturnValue(objectStoreMock),
+  transaction: vi.fn().mockImplementation(() => {
+    const tx = { oncomplete: null as (() => void) | null, onabort: null, objectStore: vi.fn().mockReturnValue(objectStoreMock) };
+    queueMicrotask(() => queueMicrotask(() => tx.oncomplete?.()));
+    return tx;
   }),
 };
 
