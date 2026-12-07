@@ -6,7 +6,9 @@ Django setting, and the error returned to the client names the limit without
 echoing anything internal.
 """
 
+import hashlib
 import json
+import logging
 from typing import Any, Dict, Optional, Tuple
 
 from django.conf import settings
@@ -20,16 +22,23 @@ from graphql.language.ast import (
     VariableNode,
 )
 
+logger = logging.getLogger(__name__)
+
 DEFAULT_LIMITS = {
     "GRAPHQL_MAX_QUERY_LENGTH": 10_000,
     "GRAPHQL_MAX_DEPTH": 10,
     "GRAPHQL_MAX_COMPLEXITY": 1_000,
+    "GRAPHQL_MAX_INTROSPECTION_DEPTH": 20,
     "GRAPHQL_MAX_VARIABLES_BYTES": 16_384,
     "GRAPHQL_MAX_RESPONSE_BYTES": 1_048_576,
 }
 
 # Arguments that say how many items a field may return.
 PAGE_ARGUMENTS = ("first", "last", "limit")
+
+# Root fields of schema introspection. Everything under them is metadata, so it
+# is bounded by its own depth limit and does not use up the complexity budget.
+INTROSPECTION_FIELDS = ("__schema", "__type")
 
 
 class GraphQLLimitError(Exception):
@@ -46,6 +55,20 @@ class GraphQLLimitError(Exception):
         if self.limit is not None:
             extensions["limit"] = self.limit
         return {"errors": [{"message": self.message, "extensions": extensions}]}
+
+
+def log_rejected_query(query: str, error: GraphQLLimitError) -> None:
+    """
+    Record a rejected request so the limits can be tuned. The query text can
+    carry user data, so only its length and a short hash are logged.
+    """
+    logger.warning(
+        "GraphQL query rejected: code=%s limit=%s length=%d fingerprint=%s",
+        error.code,
+        error.limit,
+        len(query),
+        hashlib.sha256(query.encode("utf-8")).hexdigest()[:12],
+    )
 
 
 def get_limit(name: str) -> int:
@@ -88,8 +111,9 @@ def check_response(result: Dict[str, Any]) -> None:
 class _Analyzer:
     """
     Walks one operation, following fragments. A field costs 1, and the cost of
-    its children is multiplied by its page size argument. The walk stops at the
-    first limit it crosses.
+    its children is multiplied by its page size argument. Introspection fields
+    cost nothing and use ``GRAPHQL_MAX_INTROSPECTION_DEPTH`` instead of the
+    normal depth limit. The walk stops at the first limit it crosses.
     """
 
     def __init__(self, fragments, variables: Dict[str, Any]):
@@ -97,16 +121,19 @@ class _Analyzer:
         self.variables = variables
         self.max_depth = get_limit("GRAPHQL_MAX_DEPTH")
         self.max_complexity = get_limit("GRAPHQL_MAX_COMPLEXITY")
-        # Fragment name -> (levels, cost). Without this, fragments that spread
-        # each other several times take exponential time.
-        self.seen: Dict[str, Tuple[int, int]] = {}
+        self.max_introspection_depth = get_limit("GRAPHQL_MAX_INTROSPECTION_DEPTH")
+        # (Fragment name, inside introspection) -> (levels, cost). Without
+        # this, fragments that spread each other several times take
+        # exponential time.
+        self.seen: Dict[Tuple[str, bool], Tuple[int, int]] = {}
         self.open_fragments: set = set()
 
-    def too_deep(self) -> GraphQLLimitError:
+    def depth_limit(self, introspection: bool) -> int:
+        return self.max_introspection_depth if introspection else self.max_depth
+
+    def too_deep(self, limit: int) -> GraphQLLimitError:
         return GraphQLLimitError(
-            "QUERY_TOO_DEEP",
-            f"Query depth exceeds limit of {self.max_depth}",
-            self.max_depth,
+            "QUERY_TOO_DEEP", f"Query depth exceeds limit of {limit}", limit
         )
 
     def check_cost(self, cost: int) -> int:
@@ -132,10 +159,13 @@ class _Analyzer:
                 size = max(size, value)
         return size
 
-    def measure(self, selection_set, depth: int) -> Tuple[int, int]:
+    def measure(
+        self, selection_set, depth: int, introspection: bool = False
+    ) -> Tuple[int, int]:
         """
         Returns (field levels, cost) of a selection set whose parent sits at
-        ``depth``. The operation itself is depth 1.
+        ``depth``. The operation itself is depth 1. ``introspection`` is true
+        below a ``__schema`` or ``__type`` field.
         """
         levels = 0
         cost = 0
@@ -143,26 +173,37 @@ class _Analyzer:
             return levels, cost
         for selection in selection_set.selections:
             if isinstance(selection, FieldNode):
-                if depth + 1 > self.max_depth:
-                    raise self.too_deep()
-                below, child_cost = self.measure(selection.selection_set, depth + 1)
+                inside = introspection or selection.name.value in INTROSPECTION_FIELDS
+                if depth + 1 > self.depth_limit(inside):
+                    raise self.too_deep(self.depth_limit(inside))
+                below, child_cost = self.measure(
+                    selection.selection_set, depth + 1, inside
+                )
                 levels = max(levels, below + 1)
-                cost += 1 + self.page_size(selection) * child_cost
+                if not inside:
+                    cost += 1 + self.page_size(selection) * child_cost
             else:
                 if isinstance(selection, FragmentSpreadNode):
-                    below, child_cost = self.fragment(selection.name.value, depth)
+                    below, child_cost = self.fragment(
+                        selection.name.value, depth, introspection
+                    )
                 else:  # inline fragment
-                    below, child_cost = self.measure(selection.selection_set, depth)
+                    below, child_cost = self.measure(
+                        selection.selection_set, depth, introspection
+                    )
                 levels = max(levels, below)
                 cost += child_cost
             self.check_cost(cost)
         return levels, cost
 
-    def fragment(self, name: str, depth: int) -> Tuple[int, int]:
-        if name in self.seen:
-            levels, cost = self.seen[name]
-            if depth + levels > self.max_depth:
-                raise self.too_deep()
+    def fragment(
+        self, name: str, depth: int, introspection: bool = False
+    ) -> Tuple[int, int]:
+        key = (name, introspection)
+        if key in self.seen:
+            levels, cost = self.seen[key]
+            if depth + levels > self.depth_limit(introspection):
+                raise self.too_deep(self.depth_limit(introspection))
             return levels, cost
         if name in self.open_fragments:
             raise GraphQLLimitError("FRAGMENT_CYCLE", "Query fragments form a cycle")
@@ -170,9 +211,9 @@ class _Analyzer:
         if definition is None:
             return 0, 0  # Unknown fragment: the subgraph reports it.
         self.open_fragments.add(name)
-        result = self.measure(definition.selection_set, depth)
+        result = self.measure(definition.selection_set, depth, introspection)
         self.open_fragments.discard(name)
-        self.seen[name] = result
+        self.seen[key] = result
         return result
 
 

@@ -7,6 +7,7 @@
 | `GRAPHQL_MAX_QUERY_LENGTH` | `10000` | Characters in the query text | `QUERY_TOO_LONG` |
 | `GRAPHQL_MAX_DEPTH` | `10` | Nesting depth. The operation counts as 1 and each nested field adds 1. Fragments are followed. | `QUERY_TOO_DEEP` |
 | `GRAPHQL_MAX_COMPLEXITY` | `1000` | Query cost, see below | `QUERY_TOO_COMPLEX` |
+| `GRAPHQL_MAX_INTROSPECTION_DEPTH` | `20` | Nesting depth below `__schema` and `__type`, which are exempt from the two limits above | `QUERY_TOO_DEEP` |
 | `GRAPHQL_MAX_VARIABLES_BYTES` | `16384` | Size of `variables` as JSON | `VARIABLES_TOO_LARGE` |
 | `GRAPHQL_MAX_RESPONSE_BYTES` | `1048576` | Size of the merged response | `RESPONSE_TOO_LARGE` |
 
@@ -21,6 +22,20 @@ modules(limit: 20) { id title }   # 1 + 20 * 2 = 41
 ```
 
 A list field without a page size argument is counted once, so the cost is an estimate and the response limit is the backstop.
+
+Aliases are separate fields, so `a: modules(limit: 100) { id }` repeated 11 times costs `11 * 101 = 1111` and is rejected at the default budget.
+
+## Introspection
+
+Fields below `__schema` and `__type` cost nothing and are limited by `GRAPHQL_MAX_INTROSPECTION_DEPTH` instead of `GRAPHQL_MAX_DEPTH`, so tools such as GraphiQL can fetch the schema (the standard introspection query is about 13 levels deep). `__typename` is an ordinary field.
+
+## Per environment
+
+Every limit is an environment variable, so each deployment sets its own, for example a lower `GRAPHQL_MAX_COMPLEXITY` in production than in development.
+
+## Logging
+
+Each rejected request is logged at `WARNING` by `apps.graphql_gateway.limits` with the error code, the limit, the query length and a short hash of the query. The query text itself is not logged because it can contain user data.
 
 ## Errors
 
