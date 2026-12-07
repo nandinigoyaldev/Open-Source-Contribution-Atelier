@@ -85,8 +85,39 @@ register_dataset("my_things", "My things", "myapp.Thing", owner_field="user")
 
 The model needs an integer primary key and a field pointing at the owning user. Use `exclude=("secret_field",)` to leave columns out. Registration for the built-in datasets is in `register_default_datasets()`.
 
+## Datasets for a personal-data (GDPR) request
+
+A user can export their own data through `/api/exports/`, one dataset per job. Every dataset reads only rows owned by the requester, and secrets are never selected.
+
+| Dataset | What it holds | Left out |
+| --- | --- | --- |
+| `account` | the user row (username, name, email, dates) | password hash, `is_staff`, `is_superuser` |
+| `profile` | bio, links, timezone, avatar paths, preferences | stored GitHub/Google tokens, their lookup hashes, JWT version |
+| `lesson_progress`, `quiz_attempts`, `daily_activity`, `certificates` | progress | |
+| `notes` | notes (still encrypted as stored) | encryption IV |
+| `code_submissions`, `sandbox_logs` | submissions and runs | |
+| `journal_entries`, `weekly_reflections` | learning journal | |
+| `notifications`, `organizations` | notifications, the user's own memberships | other members |
+
+`GET /api/exports/documentation/` lists the exact columns and exclusions. Requests are idempotent (an active job for the same dataset and format is returned instead of a new one), limited by `EXPORT_MAX_ACTIVE_PER_USER`, size-capped by `EXPORT_MAX_BYTES`, and downloadable only by the owner until `expires_at` (24 hours).
+
+### Audit
+
+Each export writes `AuditEvent` rows (`resource_type="export_job"`, `extra.source="data_export"`) for `requested`, `completed`, `failed`, `cancelled` and `downloaded`. They hold the job id, dataset, format and counts, and no exported content, file names or contact details.
+
+## Account deletion and purge
+
+Deletion lives in `apps/accounts/deletion_service.py`.
+
+1. `POST /api/auth/me/delete/` schedules deletion after a grace period (`DEFAULT_GRACE_PERIOD_DAYS`, 7). The account stays usable. `GET /api/auth/me/delete/preview/` shows the pending request, blocking dependencies (sole organization owner, active subscription), what is erased and what is retained. `POST /api/auth/me/delete/cancel/` cancels it.
+2. The Celery beat entry `process-scheduled-account-deletions` (hourly) runs `process_scheduled_deletions`, which re-checks blocking dependencies and purges accounts whose grace period ended. It is idempotent, so a repeated or retried run is safe.
+3. The purge reassigns comments and chat messages to the inactive `anonymous_contributor` user, detaches the actor from audit events (the events are retained), deletes API tokens and then deletes the user. Every foreign key that points at the user is followed by Django's deletion collector, so notes, progress, submissions, journal entries, export jobs and other rows that cascade are removed with it. `purge_footprint(user)` reports the row counts per model, and a test fails if a PROTECT relation to the user is ever added.
+4. Audit: `scheduled`, `cancelled` and `purged` events are written with `resource_type="account_deletion_request"`. They have no actor, email, username or reason; they carry the request id and counts. The `purged` event is the lasting record, because the request row is removed with the account.
+
+Retained on purpose: audit events (actor detached) and financial records, as listed by `get_retention_exceptions()`.
+
 ## Limits
 
 * Files live on the local disk of the worker. With separate web and worker hosts, `EXPORT_ROOT` must be shared storage; an object-store backend is not included.
-* The ledger of an export is its row; there is no audit-log entry per download.
+* Exports are one file per dataset; there is no combined archive.
 * Tested on SQLite with a mocked queue. The worker-restart tests simulate a killed worker by raising `KeyboardInterrupt` inside the pipeline; they do not run a real Celery worker.
