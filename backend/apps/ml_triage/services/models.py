@@ -4,6 +4,9 @@ ML Model for issue triage and priority scoring.
 
 import logging
 import pickle
+import time
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FuturesTimeoutError
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
@@ -233,3 +236,147 @@ class MLModel:
         if self.category_model or self.priority_model:
             self.is_trained = True
             logger.info("ML models loaded from disk")
+
+    def triage_with_fallback(
+        self,
+        issue: Any,
+        *,
+        timeout_seconds: float = 1.5,
+        paths: Optional[List[str]] = None,
+    ) -> Dict[str, Any]:
+        """
+        Run ML triage within ``timeout_seconds`` and fall back to deterministic
+        keyword/path heuristics if the model is unavailable, errors, or times out.
+        """
+        started = time.monotonic()
+        title = getattr(issue, "title", "") or ""
+        body = getattr(issue, "body", "") or ""
+
+        if not self.is_trained or not self.category_model or not self.priority_model:
+            result = rule_based_triage(title, body, paths=paths)
+            result["source"] = "fallback"
+            result["fallback_reason"] = "model_unavailable"
+            result["latency_ms"] = round((time.monotonic() - started) * 1000, 2)
+            return result
+
+        def _predict() -> Tuple[str, float, str, float]:
+            category, cat_conf = self.predict_category(issue)
+            priority, prio_conf = self.predict_priority(issue)
+            return category, cat_conf, priority, prio_conf
+
+        executor = ThreadPoolExecutor(max_workers=1)
+        future = executor.submit(_predict)
+        try:
+            category, cat_conf, priority, prio_conf = future.result(
+                timeout=timeout_seconds
+            )
+            return {
+                "category": category,
+                "category_confidence": cat_conf,
+                "priority": priority,
+                "priority_confidence": prio_conf,
+                "labels": [f"type:{category}", f"priority:{priority}"],
+                "source": "model",
+                "fallback_reason": None,
+                "latency_ms": round((time.monotonic() - started) * 1000, 2),
+            }
+        except FuturesTimeoutError:
+            future.cancel()
+            reason = "timeout"
+            logger.warning(
+                "ML triage timed out after %.2fs; using deterministic fallback",
+                timeout_seconds,
+            )
+        except Exception as exc:
+            reason = "error"
+            logger.warning(
+                "ML triage failed (%s); using deterministic fallback",
+                exc,
+            )
+        finally:
+            executor.shutdown(wait=False, cancel_futures=True)
+
+        result = rule_based_triage(title, body, paths=paths)
+        result["source"] = "fallback"
+        result["fallback_reason"] = reason
+        result["latency_ms"] = round((time.monotonic() - started) * 1000, 2)
+        return result
+
+
+_CATEGORY_RULES: List[Tuple[str, Tuple[str, ...]]] = [
+    (
+        "security",
+        ("xss", "csrf", "sql injection", "auth bypass", "vulnerability", "cve"),
+    ),
+    ("bug", ("bug", "error", "exception", "crash", "traceback", "broken", "500")),
+    ("documentation", ("docs", "readme", "typo", "documentation", "guide")),
+    ("testing", ("test", "pytest", "vitest", "playwright", "coverage", "flaky")),
+    ("performance", ("slow", "latency", "memory leak", "n+1", "timeout", "optimize")),
+    ("enhancement", ("feature", "support", "add ", "implement", "enhancement")),
+]
+
+_PATH_CATEGORY_HINTS: Tuple[Tuple[str, str], ...] = (
+    ("docs/", "documentation"),
+    ("tests/", "testing"),
+    ("test_", "testing"),
+    ("security/", "security"),
+)
+
+_PRIORITY_RULES: List[Tuple[str, Tuple[str, ...]]] = [
+    (
+        "critical",
+        (
+            "production down",
+            "data loss",
+            "security",
+            "cve",
+            "auth bypass",
+            "sql injection",
+            "vulnerability",
+        ),
+    ),
+    ("high", ("crash", "500", "timeout", "blocker", "regression")),
+    ("low", ("typo", "readme", "nit", "docs", "cosmetic")),
+]
+
+
+def rule_based_triage(
+    title: str,
+    body: str = "",
+    paths: Optional[List[str]] = None,
+) -> Dict[str, Any]:
+    """Deterministic keyword and file-path heuristic triage classifier."""
+    text = f"{title}\n{body}".lower()
+    normalized_paths = [p.lower() for p in (paths or [])]
+
+    category = "other"
+    for candidate, keywords in _CATEGORY_RULES:
+        if any(kw in text for kw in keywords):
+            category = candidate
+            break
+
+    if category == "other":
+        for hint, hinted_category in _PATH_CATEGORY_HINTS:
+            if any(hint in path for path in normalized_paths):
+                category = hinted_category
+                break
+
+    priority = "medium"
+    for candidate, keywords in _PRIORITY_RULES:
+        if any(kw in text for kw in keywords):
+            priority = candidate
+            break
+
+    labels = [f"type:{category}", f"priority:{priority}"]
+    if any(p.startswith("backend/") for p in normalized_paths):
+        labels.append("area:backend")
+    if any(p.startswith("frontend/") for p in normalized_paths):
+        labels.append("area:frontend")
+
+    return {
+        "category": category,
+        "category_confidence": 0.6 if category != "other" else 0.3,
+        "priority": priority,
+        "priority_confidence": 0.6 if priority != "medium" else 0.4,
+        "labels": labels,
+    }
