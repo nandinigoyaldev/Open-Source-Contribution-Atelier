@@ -347,6 +347,25 @@ class RateLimitMiddleware(MiddlewareMixin):
         if not tier_allowed:
             return self._build_429_response(tier_limit, tier_reset_val, category=None)
 
+        # Optional per-organization tenant token-bucket enforcement
+        if getattr(settings, "ENABLE_TENANT_TOKEN_BUCKET_MIDDLEWARE", False):
+            from apps.core.throttling import OrganizationTierTokenBucketThrottle
+
+            tb_throttle = OrganizationTierTokenBucketThrottle()
+            if not tb_throttle.allow_request(request, None):
+                tb_res = tb_throttle.last_result
+                tb_limit = tb_res.limit if tb_res else 10
+                tb_reset = tb_res.reset_seconds if tb_res else 1
+                resp = self._build_429_response(
+                    tb_limit, tb_reset, category="tenant_token_bucket"
+                )
+                if tb_res:
+                    resp["X-RateLimit-Tier"] = tb_res.tier
+                    resp["X-RateLimit-Policy"] = (
+                        f"{tb_res.limit};w=60;burst={tb_res.limit};rate={tb_res.rate_per_minute}/min"
+                    )
+                return resp
+
         # Both allowed: store metadata for response headers
         request._rate_limit_info = {
             "limit": tier_limit,
@@ -433,6 +452,13 @@ class RateLimitMiddleware(MiddlewareMixin):
             response["X-RateLimit-Category"] = str(info["category"])
             response["X-RateLimit-Category-Limit"] = str(info["cat_limit"])
             response["X-RateLimit-Category-Remaining"] = str(info["cat_remaining"])
+
+        tb_res = getattr(request, "_token_bucket_result", None)
+        if tb_res is not None:
+            response["X-RateLimit-Tier"] = str(tb_res.tier)
+            response["X-RateLimit-Policy"] = (
+                f"{tb_res.limit};w=60;burst={tb_res.limit};rate={tb_res.rate_per_minute}/min"
+            )
 
         return response
 

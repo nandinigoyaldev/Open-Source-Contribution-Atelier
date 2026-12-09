@@ -95,3 +95,18 @@ X-AI-Token-Budget-Remaining: 0
 Usage comes from what the provider reports (OpenAI `usage`, also on streams; Anthropic `usage`; Gemini `usageMetadata`). When a provider reports nothing, both sides are estimated at 4 characters per token. A request that is let in with budget left is answered in full, so the last request of the day can go over the limit by up to one answer.
 
 With Redis, counters live in the cache and the Django-Q schedule `flush-ai-token-usage` copies them into `AITokenUsageLedger` every minute. The check reads both, so it does not wait for the flush. Without Redis the cache is a per-process LocMemCache that the flush worker cannot see, so each request writes its tokens straight to the ledger instead (`AI_TUTOR_TOKEN_LEDGER_WRITE_THROUGH`, default `None` = only for LocMemCache).
+
+## Organization Tenant Token-Bucket Burst Limiter
+
+`apps.core.throttling.OrganizationTierTokenBucketThrottle` (`TenantTokenBucketThrottle`) and `RedisTokenBucket` provide an atomic Redis Lua token-bucket limiter with continuous per-second refill and burst allowances scoped by organization tenant tier:
+
+| Tier | Sustained Rate | Refill Rate | Burst Capacity (`X-RateLimit-Limit`) |
+| :--- | :--- | :--- | :--- |
+| `free` | 60 req/min | 1.0 token/sec | 10 |
+| `pro` | 300 req/min | 5.0 tokens/sec | 30 |
+| `enterprise` | 1200 req/min | 20.0 tokens/sec | 100 |
+
+- **Atomicity**: A Redis Lua script updates `(tokens, last_refill)` in a single `EVALSHA` call so concurrent workers never race on burst token consumption. Falls back cleanly to a thread-safe in-memory bucket when Redis is unreachable.
+- **Headers**: Emits `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`, `X-RateLimit-Tier`, and `X-RateLimit-Policy` on responses (plus `Retry-After` on HTTP 429).
+- **Configuration**: Customizable via `ORGANIZATION_TOKEN_BUCKET_TIERS` and optionally enforced across all API routes via `ENABLE_TENANT_TOKEN_BUCKET_MIDDLEWARE=true`.
+
