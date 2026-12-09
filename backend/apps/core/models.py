@@ -370,3 +370,61 @@ class PerformanceSample(models.Model):
 
     def __str__(self):
         return f"{self.method} {self.view_name} - {self.duration_ms}ms"
+
+
+class FailedTaskLedger(models.Model):
+    """
+    Dead-letter queue (DLQ) ledger recording Celery tasks that exhausted max retries.
+
+    Arguments, keyword arguments, and exception tracebacks are sanitized before storage
+    to redact passwords, tokens, API keys, and other sensitive credentials.
+    """
+
+    STATUS_DEAD = "dead"
+    STATUS_REPLAYED = "replayed"
+    STATUS_PURGED = "purged"
+
+    STATUS_CHOICES = [
+        (STATUS_DEAD, "Dead"),
+        (STATUS_REPLAYED, "Replayed"),
+        (STATUS_PURGED, "Purged"),
+    ]
+
+    task_id = models.CharField(max_length=255, unique=True, db_index=True)
+    task_name = models.CharField(max_length=255, db_index=True)
+    args = models.JSONField(default=list, blank=True)
+    kwargs = models.JSONField(default=dict, blank=True)
+    exception_type = models.CharField(max_length=255, blank=True, default="")
+    exception_message = models.TextField(blank=True, default="")
+    traceback = models.TextField(blank=True, default="")
+    retry_count = models.PositiveIntegerField(default=0)
+    max_retries = models.PositiveIntegerField(default=0)
+    status = models.CharField(
+        max_length=20, choices=STATUS_CHOICES, default=STATUS_DEAD, db_index=True
+    )
+    replayed_count = models.PositiveIntegerField(default=0)
+    last_replayed_at = models.DateTimeField(null=True, blank=True)
+    replayed_task_id = models.CharField(max_length=255, blank=True, default="")
+    correlation_id = models.CharField(
+        max_length=255, blank=True, default="", db_index=True
+    )
+    failed_at = models.DateTimeField(default=timezone.now, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    objects = models.Manager()
+
+    class Meta:
+        ordering = ["-failed_at"]
+        indexes = [
+            models.Index(
+                fields=["task_name", "-failed_at"],
+                name="idx_dlq_task_name_failed",
+            ),
+            models.Index(
+                fields=["status", "-failed_at"],
+                name="idx_dlq_status_failed",
+            ),
+        ]
+
+    def __str__(self):
+        return f"DLQ {self.task_name}[{self.task_id}] ({self.status})"

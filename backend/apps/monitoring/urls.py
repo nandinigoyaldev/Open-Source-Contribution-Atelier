@@ -1,6 +1,7 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
+from apps.core.views import DLQListView, DLQPurgeView, DLQReplayView
 from apps.monitoring.exporters.prometheus_exporter import metrics_view
 from apps.monitoring.views import (
     BackupVerificationViewSet,
@@ -19,5 +20,8 @@ urlpatterns = [
     path("celery-stats/", CeleryStatsView.as_view(), name="celery-stats"),
     path("celery-task-stats/", TaskTypeStatsView.as_view(), name="celery-task-stats"),
     path("celery-trigger-task/", TriggerTaskView.as_view(), name="celery-trigger-task"),
+    path("dlq/", DLQListView.as_view(), name="admin-dlq-list"),
+    path("dlq/<str:task_id>/replay/", DLQReplayView.as_view(), name="admin-dlq-replay"),
+    path("dlq/<str:task_id>/purge/", DLQPurgeView.as_view(), name="admin-dlq-purge"),
     path("", include(router.urls)),
 ]
