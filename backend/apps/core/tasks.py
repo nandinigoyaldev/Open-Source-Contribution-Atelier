@@ -379,3 +379,26 @@ def tune_connection_pool_task():
         call_command("tune_connection_pool")
     except Exception as e:
         logger.error(f"Error executing tune_connection_pool task: {e}")
+
+
+@shared_task(name="core.rotate_monthly_partitions")
+@distributed_lock("db_partition_rotation", timeout=300, retry_count=1)
+def rotate_monthly_partitions(
+    retention_overrides: dict | None = None,
+    months_ahead: int | None = None,
+):
+    """
+    Periodic Celery maintenance task for zero-downtime monthly partition rotation.
+
+    Pre-creates upcoming monthly partitions for ``audit_auditevent`` and
+    ``learning_analytics_interaction`` and non-blockingly detaches partitions
+    older than the configured retention period.
+    """
+    from apps.core.partitioning import rotate_partitions_for_all_tables
+
+    result = rotate_partitions_for_all_tables(
+        retention_overrides=retention_overrides,
+        months_ahead=months_ahead,
+    )
+    logger.info("Monthly partition rotation completed: %s", result)
+    return result

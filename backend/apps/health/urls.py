@@ -15,6 +15,10 @@ urlpatterns = [
     path("failover/", views.failover_status_view, name="health-failover"),
     path("live/", views.health_live_view, name="health-live"),
     path("db/", views.db_health_view, name="health-db"),
+    path("db/partitions/", views.partition_health_view, name="health-db-partitions"),
+    path(
+        "db/partitions/", views.partition_health_view, name="health-db-partitions"
+    ),
     path(
         "db/replication-lag/", views.replication_lag_view, name="health-replication-lag"
     ),
