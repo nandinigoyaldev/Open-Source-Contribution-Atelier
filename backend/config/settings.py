@@ -216,6 +216,8 @@ CORS_EXPOSE_HEADERS = [
     "X-RateLimit-Limit",
     "X-RateLimit-Remaining",
     "X-RateLimit-Reset",
+    "X-RateLimit-Tier",
+    "X-RateLimit-Policy",
     "Retry-After",
     # AI tutor daily token budget (see docs/API/rate-limits.md).
     "X-AI-Token-Budget-Limit",
@@ -374,6 +376,24 @@ DISABLE_RATE_LIMITING = os.getenv("DISABLE_RATE_LIMITING", "False").lower() in (
     "1",
     "yes",
 )
+# Token-bucket burst limits per organization subscription tier (apps/core/throttling.py)
+ORGANIZATION_TOKEN_BUCKET_TIERS = {
+    "free": {
+        "rate_per_minute": int(os.getenv("RATE_LIMIT_ORG_FREE_PER_MIN", "60")),
+        "capacity": int(os.getenv("RATE_LIMIT_ORG_FREE_BURST", "10")),
+    },
+    "pro": {
+        "rate_per_minute": int(os.getenv("RATE_LIMIT_ORG_PRO_PER_MIN", "300")),
+        "capacity": int(os.getenv("RATE_LIMIT_ORG_PRO_BURST", "30")),
+    },
+    "enterprise": {
+        "rate_per_minute": int(os.getenv("RATE_LIMIT_ORG_ENTERPRISE_PER_MIN", "1200")),
+        "capacity": int(os.getenv("RATE_LIMIT_ORG_ENTERPRISE_BURST", "100")),
+    },
+}
+ENABLE_TENANT_TOKEN_BUCKET_MIDDLEWARE = os.getenv(
+    "ENABLE_TENANT_TOKEN_BUCKET_MIDDLEWARE", "false"
+).lower() in ("true", "1", "yes", "on")
 
 # Chat WebSocket Rate Limiting
 CHAT_WS_RATE_LIMIT_MAX_REQUESTS = int(
