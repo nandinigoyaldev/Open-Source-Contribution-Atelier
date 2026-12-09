@@ -84,6 +84,22 @@ export function RegexPlayground() {
     loadPreset(PRESETS[idx]);
   }, [loadPreset]);
 
+  const handleReset = useCallback(() => {
+    setPattern("");
+    setFlags({ g: true, i: false, m: false, s: false });
+    setTestString("");
+    setSelectedPreset(null);
+  }, []);
+
+  const isAtDefaults =
+    pattern === "" &&
+    testString === "" &&
+    flags.g === true &&
+    flags.i === false &&
+    flags.m === false &&
+    flags.s === false &&
+    selectedPreset === null;
+
   const flagStr = formatFlags(flags);
   const regexPreview = pattern ? `/${pattern}/${flagStr || ""}` : "/.../";
 
@@ -155,6 +171,8 @@ export function RegexPlayground() {
         error={error}
         onPatternChange={(p) => { setPattern(p); setSelectedPreset(null); }}
         onFlagToggle={toggleFlag}
+        onReset={handleReset}
+        isAtDefaults={isAtDefaults}
       />
 
       {/* Live preview */}
