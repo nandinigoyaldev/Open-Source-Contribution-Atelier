@@ -6,10 +6,17 @@ from .views import (
     ExportDocumentationView,
     ExportDownloadView,
     ExportListCreateView,
+    StreamingExportView,
 )
 
 urlpatterns = [
     path("", ExportListCreateView.as_view(), name="export-list"),
+    path("stream/", StreamingExportView.as_view(), name="export-stream"),
+    path(
+        "stream/<str:dataset_key>/",
+        StreamingExportView.as_view(),
+        name="export-stream-dataset",
+    ),
     path(
         "documentation/", ExportDocumentationView.as_view(), name="export-documentation"
     ),

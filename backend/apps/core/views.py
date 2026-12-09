@@ -160,7 +160,9 @@ class I18nTelemetryView(APIView):
                     requested_locale=locale, resolved_locale=resolved or "en"
                 ).inc(count)
             elif I18N_MISSING_KEYS_TOTAL:
-                I18N_MISSING_KEYS_TOTAL.labels(locale=locale, type=event_type).inc(count)
+                I18N_MISSING_KEYS_TOTAL.labels(locale=locale, type=event_type).inc(
+                    count
+                )
 
             # In-memory aggregate cache
             agg_key = f"{locale}:{key}"
@@ -224,9 +226,9 @@ class I18nTelemetrySummaryView(APIView):
 
         # Group by locale
         by_locale: Dict[str, int] = {}
-        top_keys = sorted(
-            aggregates.values(), key=lambda x: x["count"], reverse=True
-        )[:50]
+        top_keys = sorted(aggregates.values(), key=lambda x: x["count"], reverse=True)[
+            :50
+        ]
 
         for item in aggregates.values():
             loc = item["locale"]
@@ -308,4 +310,77 @@ class DbPoolStatusView(APIView):
                 "suggested_conn_max_age": suggested_age,
                 "current_conn_max_age": current_age,
             }
+        )
+
+
+class TelemetryStreamExportView(APIView):
+    """
+    GET /api/admin/core/telemetry/export/?format=csv|ndjson
+    GET /api/monitoring/telemetry/export/?format=csv|ndjson
+
+    Admin-only streaming export of raw ``PerformanceSample`` telemetry via Django's
+    ``.iterator(chunk_size=1000)``, supporting HTTP ``Range`` resume and SHA-256
+    checksums.
+    """
+
+    permission_classes = [IsAdminUser]
+
+    def get(self, request):
+        from apps.data_exports import streaming
+
+        try:
+            export_format, chunk_size, since, until, after_pk = (
+                streaming.parse_export_request_params(request, default_format="ndjson")
+            )
+        except ValueError as exc:
+            return Response(
+                {"error": "invalid_parameters", "detail": str(exc)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        queryset = PerformanceSample.objects.all()
+        view_name = request.query_params.get("view_name")
+        if view_name:
+            queryset = queryset.filter(view_name=view_name)
+        method = request.query_params.get("method")
+        if method:
+            queryset = queryset.filter(method__iexact=method)
+
+        try:
+            queryset = streaming.apply_stream_filters(
+                queryset,
+                time_field="timestamp",
+                since=since,
+                until=until,
+                after_pk=after_pk,
+            )
+        except ValueError as exc:
+            return Response(
+                {"error": "invalid_parameters", "detail": str(exc)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        columns = [
+            "id",
+            "view_name",
+            "method",
+            "duration_ms",
+            "db_query_count",
+            "db_duration_ms",
+            "cache_hits",
+            "cache_misses",
+            "serialization_ms",
+            "timestamp",
+            "user_id",
+        ]
+        queryset = queryset.order_by("timestamp", "id").values(*columns)
+        stamp = timezone.now().strftime("%Y%m%dT%H%M%SZ")
+        return streaming.streaming_queryset_response(
+            queryset,
+            request=request,
+            columns=columns,
+            export_format=export_format,
+            filename=f"raw_telemetry_{stamp}.{export_format}",
+            chunk_size=chunk_size,
+            extra_metadata={"dataset": "performance_samples"},
         )
