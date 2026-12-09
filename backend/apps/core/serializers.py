@@ -93,3 +93,32 @@ class RateLimitErrorSerializer(serializers.Serializer):
     retry_after = serializers.IntegerField(
         help_text="Number of seconds to wait before retrying the request"
     )
+
+
+class FailedTaskLedgerSerializer(serializers.ModelSerializer):
+    """Serializer for inspecting Celery Dead-Letter Queue (DLQ) entries."""
+
+    class Meta:
+        from apps.core.models import FailedTaskLedger
+
+        model = FailedTaskLedger
+        fields = [
+            "id",
+            "task_id",
+            "task_name",
+            "args",
+            "kwargs",
+            "exception_type",
+            "exception_message",
+            "traceback",
+            "retry_count",
+            "max_retries",
+            "status",
+            "replayed_count",
+            "last_replayed_at",
+            "replayed_task_id",
+            "correlation_id",
+            "failed_at",
+            "updated_at",
+        ]
+        read_only_fields = fields
