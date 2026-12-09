@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from apps.content.models import Lesson
+from apps.content.models import Lesson, Organization as ContentOrganization
 from apps.progress.models import LessonProgress, QuizAttempt
 
 User = get_user_model()
@@ -118,3 +118,91 @@ def test_skill_gap_rejects_unknown_role(learner):
     assert resp.status_code == status.HTTP_400_BAD_REQUEST
     assert resp.data["error"] == "invalid_role"
     assert "backend" in resp.data["available_roles"]
+
+
+@pytest.mark.django_db
+def test_skill_gap_maps_curriculum_categories_and_quiz_lessons(learner):
+    git_done = Lesson.objects.create(
+        title="Git Three Trees",
+        slug="level-2-git-three-trees-and-status",
+        summary="Git",
+        content="Content",
+        category="Level 2 — Git Fundamentals",
+        difficulty="beginner",
+    )
+    git_next = Lesson.objects.create(
+        title="Branching",
+        slug="level-2-branching-and-switching",
+        summary="Branches",
+        content="Content",
+        category="Level 2 — Git Fundamentals",
+        difficulty="beginner",
+    )
+    cicd_lesson = Lesson.objects.create(
+        title="Code Reviews & CI/CD",
+        slug="code-reviews-and-cicd",
+        summary="CI/CD",
+        content="Content",
+        category="CI-CD",
+        difficulty="intermediate",
+    )
+
+    LessonProgress.objects.create(
+        user=learner, lesson=git_done, completed=True, score=45
+    )
+    QuizAttempt.objects.create(
+        user=learner,
+        question_id="code-reviews-and-cicd-q0",
+        question_text="What is CI?",
+        selected_answer="A",
+        correct_answer="A",
+        is_correct=True,
+    )
+
+    client = APIClient()
+    client.force_authenticate(user=learner)
+    resp = client.get(SKILL_GAP_ME_URL, {"role": "open_source"})
+
+    assert resp.status_code == status.HTTP_200_OK
+    assert resp.data["proficiency"]["git"] == 45.0
+    assert resp.data["proficiency"]["ci_cd"] == 40.0
+    assert "code" not in resp.data["proficiency"]
+
+    git_gap = next(g for g in resp.data["gaps"] if g["skill"] == "git")
+    assert [l["id"] for l in git_gap["suggested_lessons"]] == [git_next.id]
+
+    cicd_gap = next(g for g in resp.data["gaps"] if g["skill"] == "ci_cd")
+    assert [l["id"] for l in cicd_gap["suggested_lessons"]] == [cicd_lesson.id]
+
+
+@pytest.mark.django_db
+def test_skill_gap_excludes_other_organization_lessons(learner):
+    other_org = ContentOrganization.objects.create(
+        name="Private Org",
+        slug="private-org",
+    )
+    public_lesson = Lesson.objects.create(
+        title="Public Python",
+        slug="public-python-gap",
+        summary="Public",
+        content="Content",
+        category="python",
+        difficulty="beginner",
+    )
+    Lesson.objects.create(
+        title="Private Python",
+        slug="private-python-gap",
+        summary="Private",
+        content="Content",
+        category="python",
+        difficulty="beginner",
+        organization=other_org,
+    )
+
+    client = APIClient()
+    client.force_authenticate(user=learner)
+    resp = client.get(SKILL_GAP_ME_URL, {"role": "backend"})
+
+    assert resp.status_code == status.HTTP_200_OK
+    python_gap = next(g for g in resp.data["gaps"] if g["skill"] == "python")
+    assert [l["id"] for l in python_gap["suggested_lessons"]] == [public_lesson.id]
