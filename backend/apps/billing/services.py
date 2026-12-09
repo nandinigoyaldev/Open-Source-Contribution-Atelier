@@ -150,10 +150,10 @@ def calculate_proration(
         Decimal("0.00") if cancel_immediately else Decimal(str(new_plan_price))
     )
 
-    unused_credit = (current_price * remaining_ratio).quantize(
+    unused_credit = (current_price * remaining_seconds / total_seconds).quantize(
         Decimal("0.01"), rounding=ROUND_HALF_UP
     )
-    new_charge = (target_price * remaining_ratio).quantize(
+    new_charge = (target_price * remaining_seconds / total_seconds).quantize(
         Decimal("0.01"), rounding=ROUND_HALF_UP
     )
     net_amount = (new_charge - unused_credit).quantize(

@@ -190,3 +190,16 @@ def test_calculate_proration_rejects_invalid_period():
     start = _utc(2026, 4, 15)
     with pytest.raises(ValueError, match="period_end must be after period_start"):
         calculate_proration(Decimal("10.00"), Decimal("20.00"), start, start)
+
+
+def test_calculate_proration_half_cent_tie_rounds_half_up():
+    result = calculate_proration(
+        Decimal("14.14"),
+        Decimal("28.00"),
+        _utc(2025, 2, 1),
+        _utc(2025, 3, 1),
+        change_at=_utc(2025, 2, 28),
+    )
+    assert result["unused_credit"] == Decimal("0.51")
+    assert result["new_charge"] == Decimal("1.00")
+    assert result["net_amount"] == Decimal("0.49")
