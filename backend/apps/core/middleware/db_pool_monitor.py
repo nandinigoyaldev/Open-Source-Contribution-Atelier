@@ -1,24 +1,47 @@
 import logging
+import threading
 import time
 from typing import Any, Dict, Tuple
 
 from django.conf import settings
 from django.core.cache import cache
-from django.db import connection, connections
+from django.db import close_old_connections, connection, connections
 
 logger = logging.getLogger(__name__)
 
 # Prometheus metrics setup (optional dependency / safe duplicate registration handling)
 try:
-    from prometheus_client import Gauge
+    from prometheus_client import Counter, Gauge
 
     DB_POOL_ACTIVE = Gauge("db_pool_active", "Active database connections")
     DB_POOL_IDLE = Gauge("db_pool_idle", "Idle database connections")
     DB_POOL_TOTAL = Gauge("db_pool_total", "Total database connections")
+    DB_POOL_WAITING = Gauge("db_pool_waiting", "Database connections waiting on events")
+    DB_POOL_IDLE_IN_TX = Gauge(
+        "db_pool_idle_in_transaction",
+        "PostgreSQL sessions stuck in idle in transaction",
+    )
+    DB_CONN_MAX_AGE_GAUGE = Gauge(
+        "db_conn_max_age_seconds", "Configured effective CONN_MAX_AGE in seconds"
+    )
+    DB_UNUSABLE_CONNECTIONS_CLOSED = Counter(
+        "db_unusable_connections_closed_total",
+        "Total unusable/zombie Django DB connections closed by the reaper",
+        ["alias"],
+    )
+    DB_ORPHAN_CONNECTIONS_REAPED = Counter(
+        "db_orphan_connections_reaped_total",
+        "Total orphaned PostgreSQL idle-in-transaction backends terminated",
+    )
 except Exception:
     DB_POOL_ACTIVE = None
     DB_POOL_IDLE = None
     DB_POOL_TOTAL = None
+    DB_POOL_WAITING = None
+    DB_POOL_IDLE_IN_TX = None
+    DB_CONN_MAX_AGE_GAUGE = None
+    DB_UNUSABLE_CONNECTIONS_CLOSED = None
+    DB_ORPHAN_CONNECTIONS_REAPED = None
 
 
 CACHE_KEY_HISTORY = "db_pool_metrics_history"
@@ -82,7 +105,13 @@ def fetch_postgres_pool_stats() -> Tuple[int, int, int, int]:
 
 
 def record_pool_metrics(
-    active: int, idle: int, total: int, wait_time_ms: float
+    active: int,
+    idle: int,
+    total: int,
+    wait_time_ms: float,
+    *,
+    waiting: int = 0,
+    idle_in_tx: int = 0,
 ) -> Dict[str, Any]:
     """Record metric snapshot to Prometheus gauges and Django cache history."""
     now = time.time()
@@ -91,6 +120,8 @@ def record_pool_metrics(
         "active": active,
         "idle": idle,
         "total": total,
+        "waiting": waiting,
+        "idle_in_transaction": idle_in_tx,
         "wait_time_ms": wait_time_ms,
     }
 
@@ -100,6 +131,12 @@ def record_pool_metrics(
             DB_POOL_ACTIVE.set(active)
             DB_POOL_IDLE.set(idle)
             DB_POOL_TOTAL.set(total)
+            if DB_POOL_WAITING is not None:
+                DB_POOL_WAITING.set(waiting)
+            if DB_POOL_IDLE_IN_TX is not None:
+                DB_POOL_IDLE_IN_TX.set(idle_in_tx)
+            if DB_CONN_MAX_AGE_GAUGE is not None:
+                DB_CONN_MAX_AGE_GAUGE.set(get_conn_max_age())
         except Exception:
             pass
 
@@ -149,7 +186,142 @@ class DatabasePoolMonitorMiddleware:
             wait_time_ms = float(simulated_wait)
 
         # Record end-of-request stats snapshot
-        active_end, idle_end, total_end, _ = fetch_postgres_pool_stats()
-        record_pool_metrics(active_end, idle_end, total_end, wait_time_ms)
+        active_end, idle_end, total_end, waiting_end = fetch_postgres_pool_stats()
+        record_pool_metrics(
+            active_end, idle_end, total_end, wait_time_ms, waiting=waiting_end
+        )
 
         return response
+
+
+def probe_and_reap_connections(
+    *,
+    idle_in_tx_seconds: int | None = None,
+    terminate_orphans: bool | None = None,
+) -> Dict[str, Any]:
+    """
+    Close expired Django connections, probe active connection handles for usability
+    (reaping broken/orphan sockets), and optionally terminate stale PostgreSQL
+    ``idle in transaction`` backends.
+    """
+    close_old_connections()
+    closed_aliases: list[str] = []
+
+    for conn in connections.all():
+        if conn.connection is None:
+            continue
+        try:
+            if not conn.is_usable():
+                conn.close()
+                closed_aliases.append(conn.alias)
+                if DB_UNUSABLE_CONNECTIONS_CLOSED is not None:
+                    DB_UNUSABLE_CONNECTIONS_CLOSED.labels(alias=conn.alias).inc()
+        except Exception as exc:
+            logger.warning("Closing unusable DB connection '%s': %s", conn.alias, exc)
+            try:
+                conn.close()
+            except Exception:
+                pass
+            closed_aliases.append(conn.alias)
+            if DB_UNUSABLE_CONNECTIONS_CLOSED is not None:
+                DB_UNUSABLE_CONNECTIONS_CLOSED.labels(alias=conn.alias).inc()
+
+    idle_timeout = (
+        idle_in_tx_seconds
+        if idle_in_tx_seconds is not None
+        else int(getattr(settings, "DB_IDLE_IN_TRANSACTION_TIMEOUT_SECONDS", 300))
+    )
+    should_terminate = (
+        terminate_orphans
+        if terminate_orphans is not None
+        else bool(getattr(settings, "DB_REAPER_TERMINATE_ORPHANS", False))
+    )
+
+    orphan_pids: list[int] = []
+    terminated_pids: list[int] = []
+
+    if connection.vendor == "postgresql":
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT pid
+                    FROM pg_stat_activity
+                    WHERE datname = current_database()
+                      AND pid <> pg_backend_pid()
+                      AND backend_type = 'client backend'
+                      AND state IN ('idle in transaction', 'idle in transaction (aborted)')
+                      AND state_change < NOW() - (%s * INTERVAL '1 second')
+                    """,
+                    [idle_timeout],
+                )
+                orphan_pids = [int(row[0]) for row in cursor.fetchall()]
+
+                if should_terminate and orphan_pids:
+                    for pid in orphan_pids:
+                        cursor.execute("SELECT pg_terminate_backend(%s)", [pid])
+                        res = cursor.fetchone()
+                        if res and res[0]:
+                            terminated_pids.append(pid)
+                    if terminated_pids and DB_ORPHAN_CONNECTIONS_REAPED is not None:
+                        DB_ORPHAN_CONNECTIONS_REAPED.inc(len(terminated_pids))
+        except Exception as exc:
+            logger.debug("PostgreSQL orphan connection probe skipped: %s", exc)
+
+    active, idle, total, waiting = fetch_postgres_pool_stats()
+    record_pool_metrics(
+        active,
+        idle,
+        total,
+        0.0,
+        waiting=waiting,
+        idle_in_tx=len(orphan_pids),
+    )
+
+    return {
+        "closed_unusable_aliases": closed_aliases,
+        "orphan_idle_in_tx_pids": orphan_pids,
+        "terminated_pids": terminated_pids,
+        "pool": {
+            "active": active,
+            "idle": idle,
+            "total": total,
+            "waiting": waiting,
+        },
+    }
+
+
+class DatabaseConnectionReaperMiddleware:
+    """
+    Lightweight connection reaper middleware that periodically probes Django DB
+    connections for stale/zombie sockets and updates Prometheus pool gauges.
+    """
+
+    _lock = threading.Lock()
+    _last_probe_monotonic: float = 0.0
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        interval = max(
+            1, int(getattr(settings, "DB_REAPER_PROBE_INTERVAL_SECONDS", 30))
+        )
+        now = time.monotonic()
+        should_probe = False
+        if now - DatabaseConnectionReaperMiddleware._last_probe_monotonic >= interval:
+            with DatabaseConnectionReaperMiddleware._lock:
+                if (
+                    now - DatabaseConnectionReaperMiddleware._last_probe_monotonic
+                    >= interval
+                ):
+                    DatabaseConnectionReaperMiddleware._last_probe_monotonic = now
+                    should_probe = True
+
+        if should_probe:
+            try:
+                probe_and_reap_connections()
+            except Exception as exc:
+                logger.debug("DatabaseConnectionReaperMiddleware probe failed: %s", exc)
+
+        return self.get_response(request)

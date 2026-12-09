@@ -379,3 +379,23 @@ def tune_connection_pool_task():
         call_command("tune_connection_pool")
     except Exception as e:
         logger.error(f"Error executing tune_connection_pool task: {e}")
+
+
+@shared_task(name="core.reap_orphan_db_connections")
+def reap_orphan_db_connections(
+    idle_in_tx_seconds: int | None = None,
+    terminate_orphans: bool | None = None,
+):
+    """
+    Periodic Celery probe that checks Django DB connections for stale/zombie
+    sockets, reaps orphaned connections, and updates Prometheus pool metrics.
+    """
+    from apps.core.middleware.db_pool_monitor import probe_and_reap_connections
+
+    result = probe_and_reap_connections(
+        idle_in_tx_seconds=idle_in_tx_seconds,
+        terminate_orphans=terminate_orphans,
+    )
+    if result["closed_unusable_aliases"] or result["terminated_pids"]:
+        logger.warning("Reaped stale/orphan DB connections: %s", result)
+    return result

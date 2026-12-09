@@ -425,6 +425,7 @@ MIDDLEWARE = [
     "apps.monitoring.middleware.tracing_middleware.TracingMiddleware",
     "apps.core.middleware.perf_tracking.PerformanceTrackingMiddleware",
     "apps.core.middleware.db_pool_monitor.DatabasePoolMonitorMiddleware",
+    "apps.core.middleware.db_pool_monitor.DatabaseConnectionReaperMiddleware",
     "apps.core.middleware.request_id.RequestIdMiddleware",
     "config.middleware.DatabaseConnectionGuardMiddleware",
     "corsheaders.middleware.CorsMiddleware",
@@ -492,6 +493,32 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
+# ── Database Connection Pooling & Keepalives ───────────────────────────────
+USE_PGBOUNCER = os.getenv("USE_PGBOUNCER", "false").lower() in (
+    "true",
+    "1",
+    "yes",
+    "on",
+)
+_default_conn_max_age = "0" if USE_PGBOUNCER else "60"
+CONN_MAX_AGE = int(os.getenv("CONN_MAX_AGE", _default_conn_max_age))
+CONN_HEALTH_CHECKS = os.getenv("CONN_HEALTH_CHECKS", "true").lower() in (
+    "true",
+    "1",
+    "yes",
+    "on",
+)
+DB_CONNECT_TIMEOUT = int(os.getenv("DB_CONNECT_TIMEOUT", "10"))
+DB_IDLE_IN_TRANSACTION_TIMEOUT_SECONDS = int(
+    os.getenv("DB_IDLE_IN_TRANSACTION_TIMEOUT_SECONDS", "300")
+)
+DB_REAPER_PROBE_INTERVAL_SECONDS = int(
+    os.getenv("DB_REAPER_PROBE_INTERVAL_SECONDS", "30")
+)
+DB_REAPER_TERMINATE_ORPHANS = os.getenv(
+    "DB_REAPER_TERMINATE_ORPHANS", "false"
+).lower() in ("true", "1", "yes", "on")
+
 if TESTING and not os.getenv("DATABASE_URL"):
     DATABASES = {
         "default": {
@@ -507,16 +534,14 @@ else:
     DATABASES = {
         "default": dj_database_url.config(
             default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
-            conn_max_age=int(
-                os.getenv("CONN_MAX_AGE", "0")
-            ),  # PgBouncer uses transaction pooling, so conn_max_age=0
-            conn_health_checks=True,
+            conn_max_age=CONN_MAX_AGE,
+            conn_health_checks=CONN_HEALTH_CHECKS,
         ),
         "replica": dj_database_url.config(
             env="REPLICA_DATABASE_URL",
             default=os.getenv("DATABASE_URL") or f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
-            conn_max_age=int(os.getenv("CONN_MAX_AGE", "0")),
-            conn_health_checks=True,
+            conn_max_age=CONN_MAX_AGE,
+            conn_health_checks=CONN_HEALTH_CHECKS,
         ),
     }
 
@@ -540,15 +565,32 @@ if _db_replica_host:
     DATABASES["read_replica"] = _read_replica
 
 for db_name, db_config in DATABASES.items():
-    if db_config.get("ENGINE") == "django.db.backends.postgresql":
+    db_config["CONN_MAX_AGE"] = CONN_MAX_AGE
+    db_config["CONN_HEALTH_CHECKS"] = CONN_HEALTH_CHECKS
+    if db_config.get("ENGINE") in (
+        "django.db.backends.postgresql",
+        "django_prometheus.db.backends.postgresql",
+    ):
         db_config["ENGINE"] = "django_prometheus.db.backends.postgresql"
         # Disable server-side cursors to avoid issues with PgBouncer transaction pooling
         db_config["DISABLE_SERVER_SIDE_CURSORS"] = True
+        opts = dict(db_config.get("OPTIONS") or {})
+        opts.setdefault("connect_timeout", DB_CONNECT_TIMEOUT)
+        opts.setdefault("keepalives", 1)
+        opts.setdefault(
+            "keepalives_idle", int(os.getenv("DB_TCP_KEEPALIVES_IDLE", "60"))
+        )
+        opts.setdefault(
+            "keepalives_interval", int(os.getenv("DB_TCP_KEEPALIVES_INTERVAL", "10"))
+        )
+        opts.setdefault(
+            "keepalives_count", int(os.getenv("DB_TCP_KEEPALIVES_COUNT", "5"))
+        )
+        db_config["OPTIONS"] = opts
     elif "sqlite3" in db_config.get("ENGINE", ""):
         db_config["ENGINE"] = "django_prometheus.db.backends.sqlite3"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
-CONN_MAX_AGE = int(os.getenv("CONN_MAX_AGE", "15"))
 DB_MAX_CONNECTIONS = int(os.getenv("DB_MAX_CONNECTIONS", "97"))
 
 DATABASE_ROUTERS = ["config.db_router.PrimaryReplicaRouter"]
@@ -1526,6 +1568,10 @@ CELERY_BEAT_SCHEDULE = {
     },
     "requeue-orphaned-task-runs": {
         "task": "monitoring.requeue_orphaned_runs",
+        "schedule": 60.0,
+    },
+    "reap-orphan-db-connections": {
+        "task": "core.reap_orphan_db_connections",
         "schedule": 60.0,
     },
 }
