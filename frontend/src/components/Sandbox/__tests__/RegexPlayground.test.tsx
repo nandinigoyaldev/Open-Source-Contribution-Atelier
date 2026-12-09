@@ -112,4 +112,37 @@ describe("RegexPlayground", () => {
     fireEvent.change(input, { target: { value: "[invalid" } });
     expect(screen.getByText(/Invalid/)).toBeInTheDocument();
   });
+
+  it("reset button is disabled when already at defaults", () => {
+    renderWithRouter(<RegexPlayground />);
+    expect(
+      screen.getByRole("button", { name: "Reset to defaults" })
+    ).toBeDisabled();
+  });
+
+  it("resets pattern, flags and test string to defaults when clicked", () => {
+    renderWithRouter(<RegexPlayground />);
+    const patternInput = screen.getByPlaceholderText("Enter regex pattern...");
+    const testStringInput = screen.getByPlaceholderText(
+      "Enter test string to match against..."
+    );
+    const flagI = screen.getByText("i");
+    const resetButton = screen.getByRole("button", {
+      name: "Reset to defaults",
+    });
+
+    // Change the pattern, a flag and the test string
+    fireEvent.change(patternInput, { target: { value: "hello" } });
+    fireEvent.click(flagI);
+    fireEvent.change(testStringInput, { target: { value: "hello world" } });
+    expect(resetButton).toBeEnabled();
+    expect(flagI.className).toContain("bg-primary");
+
+    // Reset and check the defaults are restored
+    fireEvent.click(resetButton);
+    expect(patternInput).toHaveValue("");
+    expect(testStringInput).toHaveValue("");
+    expect(flagI.className).not.toContain("bg-primary");
+    expect(resetButton).toBeDisabled();
+  });
 });
