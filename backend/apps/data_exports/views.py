@@ -275,3 +275,218 @@ class ExportDownloadView(APIView):
         response["Content-Length"] = str(length)
         response["Content-Disposition"] = f'attachment; filename="{filename}"'
         return response
+
+
+class StreamingExportView(APIView):
+    """
+    Direct streaming export endpoint for multi-gigabyte raw telemetry and event datasets.
+
+    GET /api/exports/stream/?dataset=<key>&format=csv|ndjson
+    GET /api/exports/stream/<dataset_key>/?format=csv|ndjson
+
+    Uses Django ``.iterator(chunk_size=1000)``, supports HTTP ``Range`` headers for
+    resumable multi-part downloads, and emits SHA-256 streaming checksums.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    _STREAM_SPECS = {
+        "domain_events": {
+            "aliases": ("events",),
+            "time_field": "occurred_at",
+            "order_fields": ("occurred_at", "pk"),
+            "columns": [
+                "id",
+                "event_type",
+                "event_name",
+                "version",
+                "status",
+                "priority",
+                "actor_id",
+                "content_type_id",
+                "object_id",
+                "data",
+                "metadata",
+                "occurred_at",
+                "processed_at",
+                "created_at",
+            ],
+        },
+        "performance_samples": {
+            "aliases": ("telemetry",),
+            "staff_only": True,
+            "time_field": "timestamp",
+            "order_fields": ("timestamp", "pk"),
+            "columns": [
+                "id",
+                "view_name",
+                "method",
+                "duration_ms",
+                "db_query_count",
+                "db_duration_ms",
+                "cache_hits",
+                "cache_misses",
+                "serialization_ms",
+                "timestamp",
+                "user_id",
+            ],
+        },
+        "execution_violations": {
+            "time_field": "timestamp",
+            "order_fields": ("timestamp", "pk"),
+            "columns": [
+                "id",
+                "user_id",
+                "user_identifier",
+                "violation_type",
+                "details",
+                "timestamp",
+            ],
+        },
+        "sandbox_logs": {
+            "time_field": "created_at",
+            "order_fields": ("created_at", "pk"),
+            "columns": [
+                "id",
+                "user_id",
+                "command",
+                "accepted",
+                "feedback",
+                "score_delta",
+                "created_at",
+            ],
+        },
+        "audit_events": {
+            "staff_only": True,
+            "time_field": "created_at",
+            "order_fields": ("created_at", "pk"),
+            "columns": [
+                "id",
+                "action",
+                "resource_type",
+                "resource_id",
+                "actor_id",
+                "correlation_id",
+                "ip_address",
+                "created_at",
+            ],
+        },
+    }
+
+    @classmethod
+    def _canonical_key(cls, raw_key: str) -> str:
+        for canonical, spec in cls._STREAM_SPECS.items():
+            if raw_key == canonical or raw_key in spec.get("aliases", ()):
+                return canonical
+        return raw_key
+
+    def _resolve_target(self, user, key: str):
+        """Return ``(queryset, columns, time_field, order_fields)`` or a ``Response`` error."""
+        canonical = self._canonical_key(key)
+        spec = self._STREAM_SPECS.get(canonical)
+        is_staff = bool(user.is_staff or user.is_superuser)
+
+        if spec is None:
+            try:
+                dataset = datasets.get_dataset(canonical)
+            except datasets.UnknownDataset:
+                return Response(
+                    {"error": "unknown_dataset", "dataset": key},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            return dataset.queryset(user), dataset.columns, "created_at", ("pk",)
+
+        if spec.get("staff_only") and not is_staff:
+            return Response(
+                {"error": "forbidden", "detail": "Admin/staff privileges required."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        if canonical == "domain_events":
+            from apps.events.views import _visible_events_queryset
+
+            qs = _visible_events_queryset(user)
+        elif canonical == "performance_samples":
+            from apps.core.models import PerformanceSample
+
+            qs = PerformanceSample.objects.all()
+        elif canonical == "execution_violations":
+            from apps.sandbox.models import ExecutionViolationLog
+
+            qs = (
+                ExecutionViolationLog.objects.all()
+                if is_staff
+                else ExecutionViolationLog.objects.filter(user=user)
+            )
+        elif canonical == "sandbox_logs":
+            from apps.sandbox.models import SandboxExecutionLog
+
+            qs = (
+                SandboxExecutionLog.objects.all()
+                if is_staff
+                else SandboxExecutionLog.objects.filter(user=user)
+            )
+        else:
+            from apps.audit.models import AuditEvent
+
+            qs = AuditEvent.objects.all()
+
+        return qs, spec["columns"], spec["time_field"], spec["order_fields"]
+
+    def get(self, request, dataset_key=None):
+        from . import streaming
+
+        key = (dataset_key or request.query_params.get("dataset") or "").strip().lower()
+        if not key:
+            return Response(
+                {
+                    "error": "missing_dataset",
+                    "stream_datasets": list(self._STREAM_SPECS.keys())
+                    + [d.key for d in datasets.all_datasets()],
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            export_format, chunk_size, since, until, after_pk = (
+                streaming.parse_export_request_params(request, default_format="ndjson")
+            )
+        except ValueError as exc:
+            return Response(
+                {"error": "invalid_parameters", "detail": str(exc)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        resolved = self._resolve_target(request.user, key)
+        if isinstance(resolved, Response):
+            return resolved
+        queryset, columns, time_field, order_fields = resolved
+
+        try:
+            queryset = streaming.apply_stream_filters(
+                queryset,
+                time_field=time_field,
+                since=since,
+                until=until,
+                after_pk=after_pk,
+            )
+        except ValueError as exc:
+            return Response(
+                {"error": "invalid_parameters", "detail": str(exc)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        queryset = queryset.order_by(*order_fields)
+        if columns:
+            queryset = queryset.values(*columns)
+
+        stamp = timezone.now().strftime("%Y%m%dT%H%M%SZ")
+        return streaming.streaming_queryset_response(
+            queryset,
+            request=request,
+            columns=columns,
+            export_format=export_format,
+            filename=f"{self._canonical_key(key)}_{stamp}.{export_format}",
+            chunk_size=chunk_size,
+            extra_metadata={"dataset": self._canonical_key(key)},
+        )

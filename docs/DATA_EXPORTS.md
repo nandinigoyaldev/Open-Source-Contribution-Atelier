@@ -90,3 +90,28 @@ The model needs an integer primary key and a field pointing at the owning user. 
 * Files live on the local disk of the worker. With separate web and worker hosts, `EXPORT_ROOT` must be shared storage; an object-store backend is not included.
 * The ledger of an export is its row; there is no audit-log entry per download.
 * Tested on SQLite with a mocked queue. The worker-restart tests simulate a killed worker by raising `KeyboardInterrupt` inside the pipeline; they do not run a real Celery worker.
+
+## Direct Streaming Raw Telemetry & Event Exports
+
+For multi-gigabyte raw telemetry and domain event exports without materializing intermediate files on disk (`backend/apps/data_exports/streaming.py`):
+
+| Endpoint | Scope | Formats |
+|---|---|---|
+| `GET /api/exports/stream/?dataset=<key>` | Authenticated (staff-only for platform telemetry & audit events; user-scoped otherwise) | `ndjson`, `csv` |
+| `GET /api/exports/stream/<dataset_key>/` | Same dataset scoping (`domain_events`, `performance_samples`, `sandbox_logs`, `execution_violations`, `audit_events`, and registered datasets) | `ndjson`, `csv` |
+| `GET /api/events/export/` | Domain events visible to the authenticated user | `ndjson`, `csv` |
+| `GET /api/monitoring/telemetry/export/` | Admin-only raw `PerformanceSample` endpoint telemetry | `ndjson`, `csv` |
+
+### Streaming Architecture
+
+1. **Lazy Cursor Evaluation**: Queries use Django's `.iterator(chunk_size=1000)` (`STREAMING_EXPORT_CHUNK_SIZE`) with deterministic ordering so memory usage remains flat across multi-gigabyte tables.
+2. **Chunked Formats via `StreamingHttpResponse`**:
+   - `text/csv; charset=utf-8`: Streams UTF-8 rows with formula-injection protection.
+   - `application/x-ndjson; charset=utf-8`: Streams deterministic newline-delimited JSON records.
+   - Under ASGI, synchronous generators are adapted asynchronously via `_iterate_async`.
+   - Headers disable buffering (`X-Accel-Buffering: no`) and advertise `Accept-Ranges: bytes` (which keeps `AdaptiveCompressionMiddleware` in identity mode so byte offsets stay invariant).
+3. **HTTP `Range` Resume Support**: Supports `Range: bytes=start-end`, `bytes=start-`, and suffix `bytes=-N` (`206 Partial Content` / `416 Range Not Satisfiable`), plus optional keyset cursor `after_pk` and `since`/`until` timestamp filters.
+4. **Streaming SHA-256 Checksum**: Incrementally digests streamed payload bytes and emits verification metadata both in the `Trailer` declaration (`X-Content-SHA256`, `X-Part-SHA256`, `X-Export-Byte-Count`, `X-Export-Row-Count`, plus `response.streaming_checksum`) and as a final metadata line:
+   - **NDJSON**: `{"_meta":true,"type":"export_checksum","algorithm":"sha256","sha256":"...","rows":...,"bytes":...,"completed_at":"..."}`
+   - **CSV**: `# checksum algorithm=sha256 sha256=... rows=... bytes=...`
+

@@ -1480,6 +1480,8 @@ EXPORT_MAX_BYTES = int(os.getenv("EXPORT_MAX_BYTES", str(512 * 1024 * 1024)))
 EXPORT_TTL_HOURS = int(os.getenv("EXPORT_TTL_HOURS", "24"))
 # Exports a user can have queued or running at once.
 EXPORT_MAX_ACTIVE_PER_USER = int(os.getenv("EXPORT_MAX_ACTIVE_PER_USER", "2"))
+# Default batch size for direct streaming queryset exports (.iterator(chunk_size=...)).
+STREAMING_EXPORT_CHUNK_SIZE = int(os.getenv("STREAMING_EXPORT_CHUNK_SIZE", "1000"))
 
 # ──────────────────────────────────────────
 # Certificate Signing (Ed25519)
