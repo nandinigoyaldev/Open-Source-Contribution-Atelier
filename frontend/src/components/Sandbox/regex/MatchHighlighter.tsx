@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import { FileText, Copy, Check } from "lucide-react";
+import CopyButton from "../../ui/CopyButton";
 import type { RegexMatch } from "./types";
 import { GROUP_COLORS } from "./patternLibrary";
 
@@ -43,6 +44,11 @@ export function MatchHighlighter({
     setTimeout(() => setCopied(false), 1500);
   };
 
+  const matchListText = useMemo(
+    () => matches.map((m) => m.text).join("\n"),
+    [matches],
+  );
+
   return (
     <div className="bg-surface-low dark:bg-[#151411] border-4 border-black dark:border-[#2e2924] rounded-2xl overflow-hidden shadow-card">
       <div className="flex items-center justify-between px-4 py-3 border-b-4 border-black dark:border-[#2e2924]">
@@ -62,6 +68,12 @@ export function MatchHighlighter({
           >
             {matches.length} match{matches.length !== 1 ? "es" : ""}
           </span>
+          <CopyButton
+            text={matchListText}
+            label="Copy matches"
+            copiedLabel="Matches copied!"
+            disabled={matches.length === 0}
+          />
           <button
             onClick={handleCopy}
             className="p-1 rounded hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
