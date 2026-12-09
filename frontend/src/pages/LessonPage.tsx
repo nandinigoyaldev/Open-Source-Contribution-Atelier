@@ -59,6 +59,7 @@ import { Breadcrumb, type BreadcrumbItem } from "../components/ui/Breadcrumb";
 
 const SESSION_KEY_RECENT = "recentlyViewedLessonsV1";
 const ZEN_MODE_STORAGE_KEY = "atelier:lesson-zen-mode";
+const SIDEBAR_COLLAPSED_STORAGE_KEY = "atelier:lesson-sidebar-collapsed";
 
 const MAX_RECENT_ITEMS = 3;
 
@@ -196,7 +197,13 @@ export function LessonPage() {
   );
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
+    try {
+      return window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === "true";
+    } catch {
+      return false;
+    }
+  });
   const [isZenMode, setIsZenMode] = useState(() => {
     try {
       return window.localStorage.getItem(ZEN_MODE_STORAGE_KEY) === "true";
@@ -204,6 +211,17 @@ export function LessonPage() {
       return false;
     }
   });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        SIDEBAR_COLLAPSED_STORAGE_KEY,
+        String(isSidebarCollapsed),
+      );
+    } catch {
+      // The sidebar remains usable when browser storage is unavailable.
+    }
+  }, [isSidebarCollapsed]);
 
   useEffect(() => {
     try {
@@ -1070,6 +1088,10 @@ export function LessonPage() {
                             key={les.slug}
                             to={`/lessons/${les.slug}`}
                             onClick={closeSidebar}
+                            aria-label={
+                              isSidebarCollapsed ? les.title : undefined
+                            }
+                            title={isSidebarCollapsed ? les.title : undefined}
                             className={`w-full flex items-center justify-between p-2.5 rounded-lg border-2 transition-all text-xs font-bold ${
                               active
                                 ? "bg-surface-low border-black shadow-card-sm text-text"
