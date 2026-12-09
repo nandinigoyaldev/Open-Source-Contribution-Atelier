@@ -311,6 +311,29 @@ class HealthChecker:
             logger.error(f"Notification delivery health check failed: {e}")
         return result
 
+    async def check_partitions(self) -> Dict[str, Any]:
+        """Verify monthly partition readiness for audit and analytics tables."""
+        from asgiref.sync import sync_to_async
+
+        from apps.core.partitioning import verify_partition_health
+
+        result: Dict[str, Any] = {
+            "name": "Database Partitions",
+            "status": "healthy",
+            "details": {},
+        }
+        try:
+            report = await sync_to_async(
+                verify_partition_health, thread_sensitive=True
+            )()
+            result["status"] = report.get("status", "healthy")
+            result["details"] = report
+        except Exception as e:
+            result["status"] = "unhealthy"
+            result["details"]["error"] = str(e)
+            logger.error("Database partition health check failed: %s", e)
+        return result
+
     async def run_checks(self) -> Dict[str, Any]:
         """Run all health checks asynchronously."""
         names = [
@@ -320,6 +343,7 @@ class HealthChecker:
             "WebSocket",
             "Meilisearch",
             "Notification Delivery",
+            "Database Partitions",
         ]
         tasks = [
             self.check_postgres(),
@@ -328,6 +352,7 @@ class HealthChecker:
             self.check_websocket(),
             self.check_meilisearch(),
             self.check_notification_delivery(),
+            self.check_partitions(),
         ]
         results = await asyncio.gather(*tasks, return_exceptions=True)
 
@@ -563,3 +588,28 @@ def failover_status_view(request):
     return JsonResponse(
         result, status=503 if result["status"] == failover.UNAVAILABLE else 200
     )
+
+
+@csrf_exempt
+@never_cache
+@require_http_methods(["GET", "HEAD"])
+def partition_health_view(request):
+    """
+    Verify PostgreSQL monthly partition state for ``audit_auditevent`` and
+    ``learning_analytics_interaction``.
+
+    GET /health/db/partitions/
+    """
+    from apps.core.partitioning import verify_partition_health
+
+    try:
+        report = verify_partition_health()
+    except Exception as exc:
+        logger.error("Partition health check failed: %s", exc)
+        return JsonResponse(
+            {"status": "unhealthy", "error": str(exc)},
+            status=503,
+        )
+
+    status_code = 503 if report.get("status") == "unhealthy" else 200
+    return JsonResponse(report, status=status_code)

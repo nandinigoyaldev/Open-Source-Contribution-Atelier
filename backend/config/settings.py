@@ -1528,4 +1528,17 @@ CELERY_BEAT_SCHEDULE = {
         "task": "monitoring.requeue_orphaned_runs",
         "schedule": 60.0,
     },
+    "rotate-monthly-partitions": {
+        "task": "core.rotate_monthly_partitions",
+        "schedule": crontab(minute=0, hour=2),
+    },
 }
+
+# ── Database Partitioning Retention (months) ───────────────────────────────
+PARTITION_RETENTION_MONTHS = int(os.getenv("PARTITION_RETENTION_MONTHS", "12"))
+AUDIT_PARTITION_RETENTION_MONTHS = int(
+    os.getenv("AUDIT_PARTITION_RETENTION_MONTHS", "12")
+)
+ANALYTICS_PARTITION_RETENTION_MONTHS = int(
+    os.getenv("ANALYTICS_PARTITION_RETENTION_MONTHS", "6")
+)
