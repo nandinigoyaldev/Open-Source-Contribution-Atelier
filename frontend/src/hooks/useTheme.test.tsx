@@ -119,6 +119,113 @@ describe("useTheme", () => {
     expect(localStorage.getItem("theme")).toBe("dark");
   });
 
+  it("should cycle from light to dark to system to light", () => {
+    const { result } = renderHook(() => useTheme(), { wrapper });
+    expect(result.current.theme).toBe("light");
+
+    act(() => {
+      result.current.toggleTheme();
+    });
+    expect(result.current.theme).toBe("dark");
+    expect(localStorage.getItem("theme")).toBe("dark");
+
+    act(() => {
+      result.current.toggleTheme();
+    });
+    expect(result.current.theme).toBe("system");
+    expect(localStorage.getItem("theme")).toBe("system");
+
+    act(() => {
+      result.current.toggleTheme();
+    });
+    expect(result.current.theme).toBe("light");
+    expect(localStorage.getItem("theme")).toBe("light");
+  });
+
+  it("should resolve system mode to dark when the OS prefers dark", () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockImplementation((query) => ({
+        matches: query === "(prefers-color-scheme: dark)",
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    );
+
+    localStorage.setItem("theme", "system");
+    const { result } = renderHook(() => useTheme(), { wrapper });
+    expect(result.current.theme).toBe("system");
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+    expect(document.documentElement.classList.contains("high-contrast")).toBe(
+      false,
+    );
+  });
+
+  it("should resolve system mode to light when the OS prefers light", () => {
+    localStorage.setItem("theme", "system");
+    const { result } = renderHook(() => useTheme(), { wrapper });
+    expect(result.current.theme).toBe("system");
+    expect(document.documentElement.classList.contains("dark")).toBe(false);
+    expect(document.documentElement.classList.contains("high-contrast")).toBe(
+      false,
+    );
+  });
+
+  it("should follow OS changes live in system mode", () => {
+    let osDark = false;
+    const changeListeners: Array<() => void> = [];
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockImplementation((query: string) => ({
+        matches:
+          query === "(prefers-color-scheme: dark)" ? osDark : false,
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn((_event: string, cb: () => void) => {
+          changeListeners.push(cb);
+        }),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    );
+
+    localStorage.setItem("theme", "system");
+    const { result } = renderHook(() => useTheme(), { wrapper });
+    expect(result.current.theme).toBe("system");
+    expect(document.documentElement.classList.contains("dark")).toBe(false);
+    expect(changeListeners.length).toBeGreaterThan(0);
+
+    // OS switches to dark
+    osDark = true;
+    act(() => {
+      changeListeners.forEach((cb) => cb());
+    });
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+
+    // OS switches back to light
+    osDark = false;
+    act(() => {
+      changeListeners.forEach((cb) => cb());
+    });
+    expect(document.documentElement.classList.contains("dark")).toBe(false);
+  });
+
+  it("should persist system selection to localStorage", () => {
+    const { result } = renderHook(() => useTheme(), { wrapper });
+    act(() => {
+      result.current.setTheme("system");
+    });
+    expect(result.current.theme).toBe("system");
+    expect(localStorage.getItem("theme")).toBe("system");
+  });
+
   it("should throw when useTheme is called outside ThemeProvider", () => {
     expect(() => {
       renderHook(() => useTheme());
