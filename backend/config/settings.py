@@ -223,8 +223,10 @@ CORS_EXPOSE_HEADERS = [
     "X-AI-Token-Budget-Reset",
     "X-AI-Token-Budget-Scope",
     "X-AI-Token-Budget-Warning",
+    # Version tag of a learning journal entry, for If-Match on the next save (issue #3734).
+    "ETag",
 ]
-CORS_ALLOW_HEADERS = [*default_cors_headers, "x-request-id"]
+CORS_ALLOW_HEADERS = [*default_cors_headers, "x-request-id", "if-match"]
 
 
 def _validate_cors_allowed_origins(origins: list[str]) -> list[str]:

@@ -55,6 +55,9 @@ class JournalEntrySerializer(serializers.ModelSerializer):
             "user",
             "word_count",
             "xp_earned",
+            # Bumped by the server on every edit; clients send the version they last
+            # read as a precondition, never a new value (issue #3734).
+            "version",
             "created_at",
             "updated_at",
         ]

@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import re
+from typing import Union
+
 from django.db import transaction
 from django.db.models import F
+from django.http import Http404
 from django.utils import timezone
 from rest_framework import generics, permissions, status, views
 from rest_framework.pagination import PageNumberPagination
@@ -78,8 +82,65 @@ class JournalEntryListCreateView(generics.ListCreateAPIView):
         compute_journal_streak(self.request.user)
 
 
+_ENTITY_TAG = re.compile(r'^(?:W/)?"(\d+)"$')
+
+
+def _etag(version: int) -> str:
+    """Entity tag of one entry version. Compression may send it weak (W/"3")."""
+    return f'"{version}"'
+
+
+def _requested_version(request) -> Union[int, Response]:
+    """
+    The entry version the client last read, or the error response to send instead.
+
+    Taken from ``If-Match`` when present (``"3"`` or ``W/"3"``), else from the body's
+    ``version`` (``expected_version`` is the older name). A request that names no
+    version gets 428: saving blindly is exactly how two tabs overwrite each other.
+    """
+    header = request.headers.get("If-Match")
+    if header is not None:
+        match = _ENTITY_TAG.match(header.strip())
+        if match is None:
+            return Response(
+                {
+                    "error": "invalid_precondition",
+                    "message": 'If-Match must be one entity tag such as "3", '
+                    "as sent in this entry's ETag.",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return int(match.group(1))
+
+    raw = request.data.get("version", request.data.get("expected_version"))
+    if raw is None or raw == "":
+        return Response(
+            {
+                "error": "precondition_required",
+                "message": "Send the version of the entry you last read, as an "
+                "If-Match header or a version field.",
+            },
+            status=status.HTTP_428_PRECONDITION_REQUIRED,
+        )
+    if isinstance(raw, bool) or not str(raw).isdigit() or int(raw) < 1:
+        return Response(
+            {
+                "error": "invalid_precondition",
+                "message": "version must be a positive integer.",
+            },
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    return int(raw)
+
+
 class JournalEntryDetailView(generics.RetrieveUpdateDestroyAPIView):
-    """Retrieve, update, or delete a journal entry."""
+    """
+    Retrieve, update, or delete a journal entry.
+
+    Updates use optimistic concurrency (issue #3734): GET returns the entry's
+    ``version`` and an ``ETag``; PUT/PATCH must send that version back and are
+    refused with 409 plus the current entry when someone saved in between.
+    """
 
     serializer_class = JournalEntrySerializer
     permission_classes = [permissions.IsAuthenticated]
@@ -87,29 +148,60 @@ class JournalEntryDetailView(generics.RetrieveUpdateDestroyAPIView):
     def get_queryset(self):
         return JournalEntry.objects.filter(user=self.request.user)
 
+    def retrieve(self, request, *args, **kwargs):
+        serializer = self.get_serializer(self.get_object())
+        return Response(
+            serializer.data, headers={"ETag": _etag(serializer.data["version"])}
+        )
+
     def update(self, request, *args, **kwargs):
         partial = kwargs.pop("partial", False)
         instance = self.get_object()
-        expected_version = request.data.get("expected_version") or request.data.get(
-            "version"
-        )
-        if expected_version is not None and int(expected_version) != instance.version:
-            return Response(
-                {
-                    "error": "conflict",
-                    "message": "Journal entry has been modified by another device or session.",
-                    "conflict_type": "version_mismatch",
-                    "server_version": instance.version,
-                    "server_data": self.get_serializer(instance).data,
-                    "server_updated_at": instance.updated_at.isoformat(),
-                },
-                status=status.HTTP_409_CONFLICT,
+        expected = _requested_version(request)
+        if isinstance(expected, Response):
+            return expected
+
+        with transaction.atomic():
+            # Compare-and-swap in a single UPDATE: of two writers holding the same
+            # version the database lets exactly one through, and the row stays
+            # locked until this transaction ends.
+            claimed = (
+                self.get_queryset()
+                .filter(pk=instance.pk, version=expected)
+                .update(version=expected + 1)
             )
-        serializer = self.get_serializer(instance, data=request.data, partial=partial)
-        serializer.is_valid(raise_exception=True)
-        instance.version += 1
-        self.perform_update(serializer)
-        return Response(serializer.data)
+            if not claimed:
+                current = self.get_queryset().filter(pk=instance.pk).first()
+                if current is None:  # deleted in another tab meanwhile
+                    raise Http404
+                return self._conflict(current, expected)
+
+            # Apply the edit to the row as it is now, not as it was read before the
+            # swap. A validation error rolls the version bump back.
+            instance.refresh_from_db()
+            serializer = self.get_serializer(
+                instance, data=request.data, partial=partial
+            )
+            serializer.is_valid(raise_exception=True)
+            self.perform_update(serializer)
+
+        return Response(serializer.data, headers={"ETag": _etag(instance.version)})
+
+    def _conflict(self, current: JournalEntry, client_version: int) -> Response:
+        """409 carrying the server's entry, so the editor can reload it or keep its own."""
+        return Response(
+            {
+                "error": "conflict",
+                "message": "Journal entry has been modified by another device or session.",
+                "conflict_type": "version_mismatch",
+                "client_version": client_version,
+                "server_version": current.version,
+                "server_data": self.get_serializer(current).data,
+                "server_updated_at": current.updated_at.isoformat(),
+            },
+            status=status.HTTP_409_CONFLICT,
+            headers={"ETag": _etag(current.version)},
+        )
 
 
 # ---------------------------------------------------------------------------
