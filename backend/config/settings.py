@@ -1290,6 +1290,20 @@ UPLOAD_ALLOWED_TYPES = (
 )
 UPLOAD_AVATAR_ALLOWED_TYPES = ("jpeg", "png", "webp", "gif", "svg")
 
+# Resumable (offset-tracked) chunked uploads; see apps/uploads/resumable.py.
+UPLOAD_RESUMABLE_CHUNK_SIZE = int(
+    os.getenv("UPLOAD_RESUMABLE_CHUNK_SIZE", str(5 * 1024 * 1024))
+)
+UPLOAD_RESUMABLE_MAX_CHUNK_SIZE = int(
+    os.getenv("UPLOAD_RESUMABLE_MAX_CHUNK_SIZE", str(8 * 1024 * 1024))
+)
+# A session with no accepted chunk for this long is expired and its data deleted
+# (apps.uploads.tasks.expire_resumable_uploads, a Django-Q schedule every 15 minutes).
+UPLOAD_RESUMABLE_TTL_HOURS = int(os.getenv("UPLOAD_RESUMABLE_TTL_HOURS", "24"))
+UPLOAD_RESUMABLE_MAX_ACTIVE_PER_USER = int(
+    os.getenv("UPLOAD_RESUMABLE_MAX_ACTIVE_PER_USER", "10")
+)
+
 CLAMAV_HOST = os.getenv("CLAMAV_HOST", "127.0.0.1")
 CLAMAV_PORT = int(os.getenv("CLAMAV_PORT", "3310"))
 CLAMAV_SOCKET = os.getenv("CLAMAV_SOCKET", "")
