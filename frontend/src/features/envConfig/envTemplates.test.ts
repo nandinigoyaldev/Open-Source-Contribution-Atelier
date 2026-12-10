@@ -140,4 +140,29 @@ describe("duplicate env keys", () => {
     expect(canDownloadEnv(content)).toBe(false);
     expect(appendCustomEnvVariables("PORT=8000\n", [])).toBe("PORT=8000\n");
   });
+
+  it("treats quoted names as the same variable as unquoted names", () => {
+    expect(
+      getDuplicateEnvKeys([
+        { key: "'DEBUG'", value: "False" },
+        { key: "DEBUG", value: "True" },
+      ]),
+    ).toEqual(["DEBUG"]);
+    expect(canDownloadEnv("DEBUG=True\n'DEBUG'=False\n")).toBe(false);
+    expect(
+      mergeDuplicateEnvRows([
+        { key: "'DEBUG'", value: "False" },
+        { key: "DEBUG", value: "True" },
+      ]),
+    ).toEqual([{ key: "DEBUG", value: "True" }]);
+  });
+
+  it("quotes custom values containing comment syntax", () => {
+    const content = appendCustomEnvVariables("PORT=8000\n", [
+      { key: "PASSWORD", value: "abc # comment" },
+      { key: "QUOTED", value: "'abc # comment'" },
+    ]);
+    expect(content).toContain("PASSWORD='abc # comment'");
+    expect(content).toContain("QUOTED='abc # comment'");
+  });
 });

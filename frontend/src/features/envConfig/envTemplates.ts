@@ -295,6 +295,25 @@ export interface EnvVariableRow {
   value: string;
 }
 
+/** Backend loaders (python-dotenv) strip matching quotes around a name, so
+ * compare the unquoted name: `'DEBUG'` and `DEBUG` are the same variable. */
+export function normalizeEnvKey(key: string): string {
+  const trimmed = key.trim();
+  const quoted = trimmed.match(/^(['"])(.*)\1$/);
+  return quoted ? quoted[2].trim() : trimmed;
+}
+
+/** Quote values that would otherwise be truncated at comment syntax or
+ * split on whitespace when the backend loader parses the file. Values the
+ * user already quoted are left untouched. */
+export function serializeEnvValue(value: string): string {
+  if (!/[\s#]/.test(value)) return value;
+  const trimmed = value.trim();
+  if (/^'[^']*'$/.test(trimmed) || /^"[^"]*"$/.test(trimmed)) return value;
+  if (!value.includes("'")) return `'${value}'`;
+  return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+}
+
 /**
  * Keys that appear more than once, compared case-sensitively so `API_KEY`
  * and `api_key` are treated as different variables. Blank keys are ignored
@@ -304,7 +323,7 @@ export function getDuplicateEnvKeys(rows: readonly EnvVariableRow[]): string[] {
   const seen = new Set<string>();
   const duplicates = new Set<string>();
   for (const row of rows) {
-    const key = row.key.trim();
+    const key = normalizeEnvKey(row.key);
     if (!key) continue;
     if (seen.has(key)) duplicates.add(key);
     else seen.add(key);
@@ -322,7 +341,7 @@ export function mergeDuplicateEnvRows(
   const merged: EnvVariableRow[] = [];
   const indexByKey = new Map<string, number>();
   for (const row of rows) {
-    const key = row.key.trim();
+    const key = normalizeEnvKey(row.key);
     if (!key) {
       merged.push(row);
       continue;
@@ -345,7 +364,7 @@ export function getEnvContentKeys(content: string): string[] {
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith("#")) continue;
     const match = trimmed.match(/^(?:export\s+)?([^=\s]+)\s*=/);
-    if (match) keys.push(match[1]);
+    if (match) keys.push(normalizeEnvKey(match[1]));
   }
   return keys;
 }
@@ -365,8 +384,10 @@ export function appendCustomEnvVariables(
   content: string,
   rows: readonly EnvVariableRow[],
 ): string {
-  const variables = rows.filter((row) => row.key.trim());
+  const variables = rows.filter((row) => normalizeEnvKey(row.key));
   if (variables.length === 0) return content;
-  const lines = variables.map((row) => `${row.key.trim()}=${row.value}`);
+  const lines = variables.map(
+    (row) => `${normalizeEnvKey(row.key)}=${serializeEnvValue(row.value)}`,
+  );
   return `${content.replace(/\n*$/, "\n")}\n# Custom variables\n${lines.join("\n")}\n`;
 }

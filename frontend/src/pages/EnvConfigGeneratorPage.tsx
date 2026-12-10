@@ -96,7 +96,14 @@ export function EnvConfigGeneratorPage() {
     toast.success(`Downloaded ${filename}`);
   };
 
+  const canDownloadBoth =
+    canDownloadEnv(backendEnv) && canDownloadEnv(frontendEnv);
+  const combinedDuplicateKeys = [
+    ...new Set([...backendDuplicateKeys, ...frontendDuplicateKeys]),
+  ];
+
   const handleDownloadBoth = () => {
+    if (!canDownloadBoth) return;
     handleDownload("backend");
     setTimeout(() => handleDownload("frontend"), 300);
   };
@@ -125,6 +132,12 @@ export function EnvConfigGeneratorPage() {
 
         <div className="flex items-center gap-2 flex-wrap">
           <button
+            disabled={!canDownloadBoth}
+            title={
+              canDownloadBoth
+                ? undefined
+                : `Download blocked: duplicate key(s) ${combinedDuplicateKeys.join(", ")}. Rename or remove duplicate rows first.`
+            }
             onClick={handleDownloadBoth}
             className="flex items-center gap-2 px-4 py-2.5 bg-accent text-white font-bold text-xs rounded-xl hover:bg-accent/90 transition-all shadow-card-sm"
           >
@@ -163,6 +176,7 @@ export function EnvConfigGeneratorPage() {
           quoteIssues={quoteIssues}
           backendDuplicateKeys={backendDuplicateKeys}
           frontendDuplicateKeys={frontendDuplicateKeys}
+          canMergeDuplicates={customDuplicateKeys.length > 0}
           activeTab={activeTab}
           onTabChange={setActiveTab}
           backendEnv={backendEnv}

@@ -1,4 +1,5 @@
 import type { EnvVariableRow } from "../envTemplates";
+import { normalizeEnvKey } from "../envTemplates";
 
 interface CustomVariablesSectionProps {
   rows: EnvVariableRow[];
@@ -37,7 +38,7 @@ export function CustomVariablesSection({
 
       <div className="mt-4 space-y-3">
         {rows.map((row, index) => {
-          const isDuplicate = duplicateSet.has(row.key.trim());
+          const isDuplicate = duplicateSet.has(normalizeEnvKey(row.key));
           return (
             <div
               key={index}
@@ -79,8 +80,12 @@ export function CustomVariablesSection({
               </button>
               {isDuplicate && (
                 <p className="w-full text-sm text-red-700 dark:text-red-300">
-                  Duplicate key: {row.key.trim()} is already defined. Rename it,
-                  remove a row, or merge duplicates before downloading.
+                  Duplicate key: {normalizeEnvKey(row.key)} is already defined.
+                  Rename it
+                  {canMergeDuplicates
+                    ? ", remove a row, or merge duplicates"
+                    : " or remove a row"}{" "}
+                  before downloading.
                 </p>
               )}
             </div>

@@ -1,4 +1,5 @@
 import { AlertTriangle, Check, Copy, Download, FileCode } from "lucide-react";
+import { normalizeEnvKey } from "../envTemplates";
 import type { EnvTarget } from "../config";
 
 interface PreviewPanelProps {
@@ -6,6 +7,7 @@ interface PreviewPanelProps {
   quoteIssues: string[];
   backendDuplicateKeys: string[];
   frontendDuplicateKeys: string[];
+  canMergeDuplicates?: boolean;
   activeTab: EnvTarget;
   onTabChange: (tab: EnvTarget) => void;
   backendEnv: string;
@@ -21,6 +23,7 @@ export function PreviewPanel({
   quoteIssues,
   backendDuplicateKeys,
   frontendDuplicateKeys,
+  canMergeDuplicates = false,
   activeTab,
   onTabChange,
   backendEnv,
@@ -60,8 +63,10 @@ export function PreviewPanel({
           </span>
           <p className="text-[11px] opacity-90 font-medium">
             Download is blocked because a later value would silently override an
-            earlier one. Rename or remove a highlighted row, or merge duplicates
-            into one row.
+            earlier one.{" "}
+            {canMergeDuplicates && activeTab === "backend"
+              ? "Rename or remove a highlighted row, or merge duplicates into one row."
+              : "Rename or remove a highlighted row."}
           </p>
         </div>
       )}
@@ -124,15 +129,16 @@ export function PreviewPanel({
               )}
             </button>
             <button
+              aria-label="Download File"
               onClick={() => onDownload(activeTab)}
               disabled={duplicateKeys.length > 0}
               title={
                 duplicateKeys.length > 0
-                  ? `Download blocked: duplicate key(s) ${duplicateKeys.join(", ")}. Rename, remove, or merge duplicate rows first.`
+                  ? `Download blocked: duplicate key(s) ${duplicateKeys.join(", ")}. Rename, remove${canMergeDuplicates && activeTab === "backend" ? ", or merge duplicate rows" : ""} first.`
                   : undefined
               }
               className="p-1.5 text-muted hover:text-text rounded-lg hover:bg-black/5 dark:hover:bg-white/5 transition-all"
-                >
+            >
               <Download className="w-4 h-4" />
             </button>
           </div>
@@ -148,7 +154,7 @@ export function PreviewPanel({
                   .trim()
                   .match(/^(?:export\s+)?([^=\s]+)\s*=/)?.[1];
                 const isDuplicate =
-                  key !== undefined && duplicateKeys.includes(key);
+                  key !== undefined && duplicateKeys.includes(normalizeEnvKey(key));
                 return (
                   <span
                     key={index}
@@ -178,7 +184,7 @@ export function PreviewPanel({
             disabled={duplicateKeys.length > 0}
             title={
               duplicateKeys.length > 0
-                ? `Download blocked: duplicate key(s) ${duplicateKeys.join(", ")}. Rename, remove, or merge duplicate rows first.`
+                ? `Download blocked: duplicate key(s) ${duplicateKeys.join(", ")}. Rename, remove${canMergeDuplicates && activeTab === "backend" ? ", or merge duplicate rows" : ""} first.`
                 : undefined
             }
             className="flex items-center justify-center gap-2 py-2 px-3 bg-accent text-white rounded-xl text-xs font-bold hover:bg-accent/90 transition-all shadow-card-sm"
