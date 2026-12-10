@@ -6,6 +6,11 @@ import {
   generateSecretKey,
   getPlaceholderWarnings,
   getQuoteIssues,
+  appendCustomEnvVariables,
+  canDownloadEnv,
+  getDuplicateEnvKeys,
+  getDuplicateEnvKeysInContent,
+  mergeDuplicateEnvRows,
 } from "./envTemplates";
 
 const config = (overrides: Partial<ConfigState> = {}): ConfigState => ({
@@ -86,5 +91,53 @@ describe("generateSecretKey", () => {
 
     expect(key).toHaveLength(48);
     expect(key).not.toMatch(/["'\s]/);
+  });
+});
+
+describe("duplicate env keys", () => {
+  it("detects duplicates case-sensitively and ignores blank keys", () => {
+    expect(
+      getDuplicateEnvKeys([
+        { key: "API_KEY", value: "one" },
+        { key: "api_key", value: "two" },
+        { key: " API_KEY ", value: "three" },
+        { key: "", value: "blank" },
+        { key: "  ", value: "also blank" },
+      ]),
+    ).toEqual(["API_KEY"]);
+  });
+
+  it("merges duplicates into a single row keeping the last value", () => {
+    expect(
+      mergeDuplicateEnvRows([
+        { key: "API_KEY", value: "one" },
+        { key: "PORT", value: "8000" },
+        { key: "API_KEY", value: "two" },
+        { key: "api_key", value: "lower" },
+      ]),
+    ).toEqual([
+      { key: "API_KEY", value: "two" },
+      { key: "PORT", value: "8000" },
+      { key: "api_key", value: "lower" },
+    ]);
+  });
+
+  it("blocks download while generated content has duplicate keys", () => {
+    const duplicated = "PORT=8000\n# comment\nPORT=9000\nport=7000\n";
+    expect(getDuplicateEnvKeysInContent(duplicated)).toEqual(["PORT"]);
+    expect(canDownloadEnv(duplicated)).toBe(false);
+    expect(canDownloadEnv("PORT=8000\nport=7000\n")).toBe(true);
+  });
+
+  it("appends custom variables and then gates on their duplicates", () => {
+    const content = appendCustomEnvVariables("PORT=8000\n", [
+      { key: "FEATURE_FLAG", value: "on" },
+      { key: "PORT", value: "9000" },
+      { key: "", value: "ignored" },
+    ]);
+    expect(content).toContain("# Custom variables");
+    expect(content).toContain("FEATURE_FLAG=on");
+    expect(canDownloadEnv(content)).toBe(false);
+    expect(appendCustomEnvVariables("PORT=8000\n", [])).toBe("PORT=8000\n");
   });
 });

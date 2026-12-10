@@ -289,3 +289,84 @@ export function getQuoteIssues(config: ConfigState): string[] {
     .filter((f) => f.active && containsQuote(f.value))
     .map((f) => f.label);
 }
+
+export interface EnvVariableRow {
+  key: string;
+  value: string;
+}
+
+/**
+ * Keys that appear more than once, compared case-sensitively so `API_KEY`
+ * and `api_key` are treated as different variables. Blank keys are ignored
+ * while a row is still being typed.
+ */
+export function getDuplicateEnvKeys(rows: readonly EnvVariableRow[]): string[] {
+  const seen = new Set<string>();
+  const duplicates = new Set<string>();
+  for (const row of rows) {
+    const key = row.key.trim();
+    if (!key) continue;
+    if (seen.has(key)) duplicates.add(key);
+    else seen.add(key);
+  }
+  return [...duplicates];
+}
+
+/**
+ * Collapses duplicate rows into a single row at the first occurrence,
+ * keeping the last value typed (the value a .env loader would end up using).
+ */
+export function mergeDuplicateEnvRows(
+  rows: readonly EnvVariableRow[],
+): EnvVariableRow[] {
+  const merged: EnvVariableRow[] = [];
+  const indexByKey = new Map<string, number>();
+  for (const row of rows) {
+    const key = row.key.trim();
+    if (!key) {
+      merged.push(row);
+      continue;
+    }
+    const existing = indexByKey.get(key);
+    if (existing === undefined) {
+      indexByKey.set(key, merged.length);
+      merged.push({ key, value: row.value });
+    } else {
+      merged[existing] = { key, value: row.value };
+    }
+  }
+  return merged;
+}
+
+/** Variable names assigned in generated .env content, in order. */
+export function getEnvContentKeys(content: string): string[] {
+  const keys: string[] = [];
+  for (const line of content.split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const match = trimmed.match(/^(?:export\s+)?([^=\s]+)\s*=/);
+    if (match) keys.push(match[1]);
+  }
+  return keys;
+}
+
+export function getDuplicateEnvKeysInContent(content: string): string[] {
+  return getDuplicateEnvKeys(
+    getEnvContentKeys(content).map((key) => ({ key, value: "" })),
+  );
+}
+
+/** Downloading is blocked while any key is defined more than once. */
+export function canDownloadEnv(content: string): boolean {
+  return getDuplicateEnvKeysInContent(content).length === 0;
+}
+
+export function appendCustomEnvVariables(
+  content: string,
+  rows: readonly EnvVariableRow[],
+): string {
+  const variables = rows.filter((row) => row.key.trim());
+  if (variables.length === 0) return content;
+  const lines = variables.map((row) => `${row.key.trim()}=${row.value}`);
+  return `${content.replace(/\n*$/, "\n")}\n# Custom variables\n${lines.join("\n")}\n`;
+}
