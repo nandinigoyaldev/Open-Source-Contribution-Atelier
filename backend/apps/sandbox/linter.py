@@ -25,6 +25,18 @@ COMMAND_RULES: Dict[str, Dict[str, Any]] = {
     "clone": {"requires_args": True},
     "remote": {"subcommands": ["add", "remove", "set-url", "rename"]},
     "log": {},
+    # Simulated history rewrite for purging secrets (#3551); only the options
+    # the simulator implements are accepted.
+    "filter-repo": {
+        "requires_args": True,
+        "allowed_flags": [
+            "--invert-paths",
+            "--path",
+            "--path-glob",
+            "--replace-text",
+            "--replace-message",
+        ],
+    },
 }
 
 # Regex to catch shell metacharacters and prevent injection chaining
@@ -42,6 +54,7 @@ def get_hint(subcommand: str) -> str:
         "switch": "Example: git switch <branch-name>.",
         "merge": "Example: git merge <branch-name>.",
         "remote": "To add a remote: git remote add origin <url>.",
+        "filter-repo": "Example: git filter-repo --invert-paths --path .env.",
     }
     return hints.get(subcommand, f"Check the usage for 'git {subcommand}'.")
 
@@ -117,6 +130,16 @@ def lint_command(command: str) -> LintResult:
             is_valid=False,
             message=f"The '{sub_command}' command requires additional arguments. {get_hint(sub_command)}",
         )
+
+    # Only the listed options, for subcommands that declare them
+    allowed_flags = rule.get("allowed_flags")
+    if allowed_flags is not None:
+        for arg in args:
+            if arg.startswith("-") and arg.split("=", 1)[0] not in allowed_flags:
+                return LintResult(
+                    is_valid=False,
+                    message=f"'git {sub_command}' does not support '{arg}' in this sandbox. {get_hint(sub_command)}",
+                )
 
     # Specific check for commit message
     if rule.get("requires_message"):

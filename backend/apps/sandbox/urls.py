@@ -29,6 +29,7 @@ from .views import (
     TriageIssueViewSet,
     WorkspaceSnapshotViewSet,
 )
+from .views.secret_views import FilterRepoSimulatorView, SecretScanView
 
 # ============================================================
 # Router Configuration
@@ -78,5 +79,11 @@ urlpatterns = [
     path("execution-status/", ExecutionStatusView.as_view(), name="execution-status"),
     path("clear-execution/", ClearExecutionView.as_view(), name="clear-execution"),
     path("quotas/", SessionQuotaView.as_view(), name="sandbox-quotas"),
+    path("secret-scan/", SecretScanView.as_view(), name="sandbox-secret-scan"),
+    path(
+        "filter-repo/",
+        FilterRepoSimulatorView.as_view(),
+        name="sandbox-filter-repo",
+    ),
     path("", include(router.urls)),
 ]

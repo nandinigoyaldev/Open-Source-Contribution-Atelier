@@ -262,20 +262,38 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
         import os
 
+        entries = []
+        for file in files:
+            # Sanitize path to prevent Zip Slip (Directory Traversal)
+            raw_path = (file.path or "").replace("\\", "/").lstrip("/")
+            clean_path = os.path.normpath(raw_path).replace("\\", "/")
+            if (
+                clean_path in ("", ".", "..")
+                or clean_path.startswith("../")
+                or ":" in clean_path.split("/", 1)[0]
+            ):
+                continue  # Skip paths that could escape the archive root
+            entries.append((clean_path, file.content))
+
+        # An exported ZIP gets shared: refuse to package credentials (#3551).
+        from ..services.secret_scanner import default_scanner
+
+        report = default_scanner.scan_files(entries)
+        if report.blocked:
+            return Response(
+                {
+                    "detail": "Export blocked: the project contains secrets.",
+                    "code": "secrets_detected",
+                    **report.as_dict(),
+                },
+                status=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            )
+
         # Create ZIP in memory
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zip_file:
-            for file in files:
-                # Sanitize path to prevent Zip Slip (Directory Traversal)
-                raw_path = (file.path or "").replace("\\", "/").lstrip("/")
-                clean_path = os.path.normpath(raw_path).replace("\\", "/")
-                if (
-                    clean_path in ("", ".", "..")
-                    or clean_path.startswith("../")
-                    or ":" in clean_path.split("/", 1)[0]
-                ):
-                    continue  # Skip paths that could escape the archive root
-                zip_file.writestr(clean_path, file.content)
+            for clean_path, content in entries:
+                zip_file.writestr(clean_path, content)
 
             # Add a README file
             readme_content = f"""# {project.name}
