@@ -1,10 +1,10 @@
 import type { EnvVariableRow } from "../envTemplates";
-import { normalizeEnvKey } from "../envTemplates";
+import { normalizeEnvKey, partitionDuplicateEnvKeys } from "../envTemplates";
 
 interface CustomVariablesSectionProps {
   rows: EnvVariableRow[];
   duplicateKeys: string[];
-  canMergeDuplicates: boolean;
+  customDuplicateKeys: string[];
   onChange: (rows: EnvVariableRow[]) => void;
   onMergeDuplicates: () => void;
 }
@@ -16,11 +16,16 @@ interface CustomVariablesSectionProps {
 export function CustomVariablesSection({
   rows,
   duplicateKeys,
-  canMergeDuplicates,
+  customDuplicateKeys,
   onChange,
   onMergeDuplicates,
 }: CustomVariablesSectionProps) {
   const duplicateSet = new Set(duplicateKeys);
+  const { mergeableKeys } = partitionDuplicateEnvKeys(
+    duplicateKeys,
+    customDuplicateKeys,
+  );
+  const mergeableSet = new Set(mergeableKeys);
 
   const updateRow = (index: number, patch: Partial<EnvVariableRow>) => {
     onChange(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
@@ -82,7 +87,7 @@ export function CustomVariablesSection({
                 <p className="w-full text-sm text-red-700 dark:text-red-300">
                   Duplicate key: {normalizeEnvKey(row.key)} is already defined.
                   Rename it
-                  {canMergeDuplicates
+                  {mergeableSet.has(normalizeEnvKey(row.key))
                     ? ", remove a row, or merge duplicates"
                     : " or remove a row"}{" "}
                   before downloading.
@@ -101,7 +106,7 @@ export function CustomVariablesSection({
         >
           Add variable
         </button>
-        {canMergeDuplicates && (
+        {mergeableKeys.length > 0 && (
           <button
             type="button"
             className="rounded-md bg-red-600 px-3 py-2 text-sm font-medium text-white hover:bg-red-700"

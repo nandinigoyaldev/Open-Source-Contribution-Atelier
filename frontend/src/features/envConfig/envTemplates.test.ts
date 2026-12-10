@@ -11,6 +11,7 @@ import {
   getDuplicateEnvKeys,
   getDuplicateEnvKeysInContent,
   mergeDuplicateEnvRows,
+  partitionDuplicateEnvKeys,
 } from "./envTemplates";
 
 const config = (overrides: Partial<ConfigState> = {}): ConfigState => ({
@@ -164,5 +165,28 @@ describe("duplicate env keys", () => {
     ]);
     expect(content).toContain("PASSWORD='abc # comment'");
     expect(content).toContain("QUOTED='abc # comment'");
+  });
+
+  it("escapes backslashes when single-quoting custom values", () => {
+    const content = appendCustomEnvVariables("A=1", [
+      { key: "SHARE", value: "\\\\server\\shared files" },
+      { key: "WIN_PATH", value: "C:\\my files" },
+    ]);
+    expect(content).toContain("SHARE='\\\\\\\\server\\\\shared files'");
+    expect(content).toContain("WIN_PATH='C:\\\\my files'");
+  });
+
+  it("separates mergeable duplicates from template collisions", () => {
+    expect(
+      partitionDuplicateEnvKeys(["DEBUG", "API_KEY"], ["API_KEY"]),
+    ).toEqual({ mergeableKeys: ["API_KEY"], renameOnlyKeys: ["DEBUG"] });
+    expect(partitionDuplicateEnvKeys(["DEBUG"], ["API_KEY"])).toEqual({
+      mergeableKeys: [],
+      renameOnlyKeys: ["DEBUG"],
+    });
+    expect(partitionDuplicateEnvKeys(["API_KEY"], ["API_KEY"])).toEqual({
+      mergeableKeys: ["API_KEY"],
+      renameOnlyKeys: [],
+    });
   });
 });

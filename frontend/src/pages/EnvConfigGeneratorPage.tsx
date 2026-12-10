@@ -162,7 +162,7 @@ export function EnvConfigGeneratorPage() {
           <CustomVariablesSection
             rows={customRows}
             duplicateKeys={backendDuplicateKeys}
-            canMergeDuplicates={customDuplicateKeys.length > 0}
+            customDuplicateKeys={customDuplicateKeys}
             onChange={setCustomRows}
             onMergeDuplicates={() =>
               setCustomRows((rows) => mergeDuplicateEnvRows(rows))
@@ -176,7 +176,7 @@ export function EnvConfigGeneratorPage() {
           quoteIssues={quoteIssues}
           backendDuplicateKeys={backendDuplicateKeys}
           frontendDuplicateKeys={frontendDuplicateKeys}
-          canMergeDuplicates={customDuplicateKeys.length > 0}
+          customDuplicateKeys={customDuplicateKeys}
           activeTab={activeTab}
           onTabChange={setActiveTab}
           backendEnv={backendEnv}

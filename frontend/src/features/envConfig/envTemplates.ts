@@ -305,12 +305,15 @@ export function normalizeEnvKey(key: string): string {
 
 /** Quote values that would otherwise be truncated at comment syntax or
  * split on whitespace when the backend loader parses the file. Values the
- * user already quoted are left untouched. */
+ * user already quoted are left untouched. Backslashes are escaped inside
+ * the added quotes so loaders do not drop them (e.g. a UNC path). */
 export function serializeEnvValue(value: string): string {
   if (!/[\s#]/.test(value)) return value;
   const trimmed = value.trim();
   if (/^'[^']*'$/.test(trimmed) || /^"[^"]*"$/.test(trimmed)) return value;
-  if (!value.includes("'")) return `'${value}'`;
+  if (!value.includes("'")) {
+    return `'${value.replace(/\\/g, "\\\\")}'`;
+  }
   return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 }
 
@@ -329,6 +332,23 @@ export function getDuplicateEnvKeys(rows: readonly EnvVariableRow[]): string[] {
     else seen.add(key);
   }
   return [...duplicates];
+}
+
+/**
+ * Splits duplicate keys by the guidance that can resolve each one. Only
+ * keys duplicated among the custom rows can be merged; a key that collides
+ * with a generated template line must be renamed or removed, even when
+ * another duplicate key is mergeable.
+ */
+export function partitionDuplicateEnvKeys(
+  duplicateKeys: readonly string[],
+  customDuplicateKeys: readonly string[],
+): { mergeableKeys: string[]; renameOnlyKeys: string[] } {
+  const customDuplicates = new Set(customDuplicateKeys);
+  return {
+    mergeableKeys: duplicateKeys.filter((key) => customDuplicates.has(key)),
+    renameOnlyKeys: duplicateKeys.filter((key) => !customDuplicates.has(key)),
+  };
 }
 
 /**
