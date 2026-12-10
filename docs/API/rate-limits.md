@@ -45,7 +45,7 @@ The values come from the configured rates (`REST_FRAMEWORK["DEFAULT_THROTTLE_RAT
 | Writes (`POST`, `PUT`, `PATCH`, `DELETE`) | 20/minute (x5 for premium) |
 | Auth endpoints | 5/minute |
 
-Individual endpoints can have their own, usually lower, limit (for example `auth_login` 5/minute, `ai_tutor` 10/minute, `events_list` 60/minute).
+Individual endpoints can have their own, usually lower, limit (for example `auth_login` 5/minute, `ai_tutor` 10/minute, `events_list` 60/minute, `webhook_replay` 10/minute).
 
 The older `X-RateLimit-Category`, `X-RateLimit-Category-Limit` and `X-RateLimit-Category-Remaining` headers are still sent on requests that went through the endpoint category limit.
 

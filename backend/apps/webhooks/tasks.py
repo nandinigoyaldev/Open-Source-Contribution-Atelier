@@ -11,6 +11,7 @@ from .models import (
     WebhookDeliveryLog,
     WebhookEndpoint,
 )
+from .replay import replay_delivery_later
 from .security import build_signature_headers, compute_signature, serialize_payload
 from .services.safe_client import SafeHTTPClient, SSRFProtectionError
 
@@ -168,6 +169,11 @@ def deliver_webhook(delivery_id, attempt=1):
         # can use it to drop duplicates.
         "X-Webhook-Delivery-Id": str(delivery.id),
     }
+    if delivery.replay_count:
+        # A replay is the same event again. Say so, so a consumer that already
+        # handled this delivery id can tell it from a first send and drop it.
+        headers["X-Webhook-Replay"] = "true"
+        headers["X-Webhook-Replay-Count"] = str(delivery.replay_count)
     headers.update(build_signature_headers(endpoint.secret, body))
 
     delivery.attempt_count = attempt
@@ -300,31 +306,40 @@ def deliver_webhook(delivery_id, attempt=1):
             )
 
 
-def replay_delivery(dlq_entry_id: int) -> None:
+def enqueue_delivery(delivery_id: int) -> None:
+    """Queue the first attempt of a delivery on the task queue."""
+    async_task("apps.webhooks.tasks.deliver_webhook", delivery_id, attempt=1)
+
+
+def replay_delivery(dlq_entry_id: int, actor=None) -> bool:
     """
     Requeue a dead-lettered webhook delivery for a fresh attempt.
     Called by the replay_dead_webhooks management command or admin action.
+
+    Follows the same rules as every other replay (see ``apps.webhooks.replay``):
+    only a failed or dead delivery is sent again, so an entry whose delivery
+    has succeeded since is skipped, and the replay is marked for the consumer.
+    Returns True if the delivery was queued.
     """
     try:
-        dlq = DeadLetterWebhook.objects.select_related("delivery").get(id=dlq_entry_id)
+        dlq = DeadLetterWebhook.objects.select_related("delivery__endpoint").get(
+            id=dlq_entry_id
+        )
     except DeadLetterWebhook.DoesNotExist:
         logger.error("replay_delivery: DLQ entry %s not found.", dlq_entry_id)
-        return
+        return False
 
     delivery = dlq.delivery
-    # Reset for a fresh delivery cycle
-    delivery.status = "pending"
-    delivery.attempt_count = 0
-    delivery.next_retry_at = None
-    delivery.save(
-        update_fields=["status", "attempt_count", "next_retry_at", "updated_at"]
-    )
-
-    dlq.replayed = True
-    dlq.replayed_at = timezone.now()
-    dlq.save(update_fields=["replayed", "replayed_at"])
-
-    async_task("apps.webhooks.tasks.deliver_webhook", delivery.id, attempt=1)
+    skipped = replay_delivery_later(delivery, actor=actor, enqueue=enqueue_delivery)
+    if skipped:
+        logger.info(
+            "replay_delivery: DLQ entry %s (delivery %s) not replayed: %s.",
+            dlq_entry_id,
+            delivery.id,
+            skipped,
+        )
+        return False
     logger.info(
         "Queued replay for DLQ entry %s (delivery %s).", dlq_entry_id, delivery.id
     )
+    return True
