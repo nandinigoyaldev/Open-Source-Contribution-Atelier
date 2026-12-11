@@ -468,6 +468,62 @@ def calculate_session_xp(
 
 
 # ---------------------------------------------------------------------------
+#  Duplicate Detection
+# ---------------------------------------------------------------------------
+
+DUPLICATE_CARD_MESSAGE = "This deck already has a card with the same front and back."
+
+
+def find_duplicate_cards(deck, cards_data) -> list[dict[str, Any]]:
+    """Report which of the cards about to be added to ``deck`` are duplicates.
+
+    A deck holds one card per exact front/back pair. Each returned entry has
+    the index of the offending card in ``cards_data``, its front text and a
+    ``reason``: ``already_in_deck`` (an existing card matches, ``existing_id``
+    says which) or ``repeated_in_request`` (an earlier card in the same
+    request matches, ``duplicate_of`` is its index). An empty list means every
+    card can be added.
+    """
+    from .models import Flashcard
+
+    pairs = [(str(card["front"]), str(card["back"])) for card in cards_data]
+
+    existing = {
+        (front, back): card_id
+        for card_id, front, back in Flashcard.objects.filter(  # pyright: ignore[reportAttributeAccessIssue]
+            deck=deck, front__in={front for front, _ in pairs}
+        )
+        .order_by("-id")
+        .values_list("id", "front", "back")
+    }
+
+    first_seen: dict[tuple[str, str], int] = {}
+    duplicates: list[dict[str, Any]] = []
+    for index, pair in enumerate(pairs):
+        if pair in existing:
+            duplicates.append(
+                {
+                    "index": index,
+                    "front": pair[0],
+                    "reason": "already_in_deck",
+                    "existing_id": existing[pair],
+                }
+            )
+        elif pair in first_seen:
+            duplicates.append(
+                {
+                    "index": index,
+                    "front": pair[0],
+                    "reason": "repeated_in_request",
+                    "duplicate_of": first_seen[pair],
+                }
+            )
+        else:
+            first_seen[pair] = index
+    return duplicates
+
+
+# ---------------------------------------------------------------------------
 #  Deck Creation Helpers
 # ---------------------------------------------------------------------------
 
@@ -486,11 +542,20 @@ def create_deck_from_lesson(user, lesson) -> "Deck":
 
     # Generate cards from learning objectives
     objectives = lesson.learning_objectives or []
+    seen_pairs: set[tuple[str, str]] = set()
     for i, obj in enumerate(objectives):
+        front = obj.get("question", obj) if isinstance(obj, dict) else str(obj)
+        back = obj.get("answer", "") if isinstance(obj, dict) else ""
+        # A deck holds one card per front/back pair, so a repeated objective
+        # is skipped instead of failing the whole deck.
+        pair = (str(front), str(back))
+        if pair in seen_pairs:
+            continue
+        seen_pairs.add(pair)
         card = Flashcard.objects.create(
             deck=deck,
-            front=obj.get("question", obj) if isinstance(obj, dict) else str(obj),
-            back=obj.get("answer", "") if isinstance(obj, dict) else "",
+            front=front,
+            back=back,
             order=i,
             difficulty="medium",
         )

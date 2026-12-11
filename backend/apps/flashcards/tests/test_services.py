@@ -215,7 +215,11 @@ class GetDueCardsTest(TestCase):
         self.deck = Deck.objects.create(user=self.user, title="Deck")
 
     def _make_card(self, due=True, new=True):
-        card = Flashcard.objects.create(deck=self.deck, front="Q", back="A")
+        # Each card needs its own front: a deck holds one card per front/back pair.
+        self._cards_made = getattr(self, "_cards_made", 0) + 1
+        card = Flashcard.objects.create(
+            deck=self.deck, front=f"Q{self._cards_made}", back="A"
+        )
         sched = ReviewSchedule.objects.create(
             user=self.user,
             flashcard=card,
