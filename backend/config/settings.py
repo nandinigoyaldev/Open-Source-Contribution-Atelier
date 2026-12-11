@@ -67,6 +67,16 @@ else:
             "FIELD_ENCRYPTION_KEY environment variable is not set"
         )
 
+ENCRYPTION_MASTER_KEY_VERSION = os.getenv("ENCRYPTION_MASTER_KEY_VERSION", "v1")
+_raw_master_keys = os.getenv("ENCRYPTION_MASTER_KEYS", "").strip()
+ENCRYPTION_MASTER_KEYS = {}
+if _raw_master_keys:
+    for _entry in _raw_master_keys.split(","):
+        _entry = _entry.strip()
+        if ":" in _entry:
+            _ver, _key = _entry.split(":", 1)
+            ENCRYPTION_MASTER_KEYS[_ver.strip()] = _key.strip()
+
 # Master keys for tenant-scoped encryption (see docs/TENANT_ENCRYPTION.md): "id:key,id:key" where
 # each key is a urlsafe-base64 32-byte key (the same format as FIELD_ENCRYPTION_KEY), and the id of
 # the one that encrypts. Left unset, the feature raises when used and nothing else is affected.
