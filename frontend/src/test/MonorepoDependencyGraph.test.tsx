@@ -300,3 +300,101 @@ describe("editing the manifest", () => {
     expect(nodes().length).toBeGreaterThan(3);
   });
 });
+
+describe("pan, fit and keyboard zoom", () => {
+  const viewport = () => screen.getByRole("group", { name: /graph viewport/i });
+  const zoom = () =>
+    screen.getByRole("status", { name: "Zoom level" }).textContent;
+
+  it("fits the whole graph back into view", () => {
+    render(<MonorepoDependencyGraph />);
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    expect(zoom()).toBe("130%");
+    fireEvent.click(screen.getByRole("button", { name: "Fit graph to view" }));
+    expect(zoom()).toBe("100%");
+    expect(graph().style.transform).toContain("translate(0px, 0px)");
+  });
+
+  it("zooms with + and -, and resets with 0", () => {
+    render(<MonorepoDependencyGraph />);
+    fireEvent.keyDown(viewport(), { key: "+" });
+    expect(zoom()).toBe("115%");
+    fireEvent.keyDown(viewport(), { key: "=" });
+    expect(zoom()).toBe("130%");
+    fireEvent.keyDown(viewport(), { key: "-" });
+    expect(zoom()).toBe("115%");
+    fireEvent.keyDown(viewport(), { key: "0" });
+    expect(zoom()).toBe("100%");
+  });
+
+  it("pans by dragging with the mouse", () => {
+    render(<MonorepoDependencyGraph />);
+    fireEvent.pointerDown(viewport(), {
+      pointerId: 1,
+      pointerType: "mouse",
+      button: 0,
+      clientX: 100,
+      clientY: 100,
+    });
+    fireEvent.pointerMove(viewport(), {
+      pointerId: 1,
+      clientX: 140,
+      clientY: 125,
+    });
+    fireEvent.pointerUp(viewport(), { pointerId: 1 });
+    expect(graph().style.transform).toContain("translate(40px, 25px)");
+  });
+
+  it("pans by dragging with touch", () => {
+    render(<MonorepoDependencyGraph />);
+    fireEvent.pointerDown(viewport(), {
+      pointerId: 2,
+      pointerType: "touch",
+      clientX: 200,
+      clientY: 200,
+    });
+    fireEvent.pointerMove(viewport(), {
+      pointerId: 2,
+      clientX: 170,
+      clientY: 230,
+    });
+    fireEvent.pointerUp(viewport(), { pointerId: 2 });
+    expect(graph().style.transform).toContain("translate(-30px, 30px)");
+  });
+
+  it("does not select a package when the pointer drags across it", () => {
+    render(<MonorepoDependencyGraph />);
+    const frontend = nodeNamed("@atelier/frontend");
+    fireEvent.pointerDown(frontend, {
+      pointerId: 1,
+      pointerType: "mouse",
+      button: 0,
+      clientX: 100,
+      clientY: 100,
+    });
+    fireEvent.pointerMove(viewport(), {
+      pointerId: 1,
+      clientX: 160,
+      clientY: 100,
+    });
+    fireEvent.pointerUp(viewport(), { pointerId: 1 });
+    fireEvent.click(frontend);
+    expect(nodeNamed("@atelier/frontend")).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    fireEvent.click(nodeNamed("@atelier/frontend"));
+    expect(nodeNamed("@atelier/frontend")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("only animates the transform when motion is allowed", () => {
+    render(<MonorepoDependencyGraph />);
+    expect(graph().getAttribute("class")).toContain(
+      "motion-safe:transition-transform",
+    );
+  });
+});
