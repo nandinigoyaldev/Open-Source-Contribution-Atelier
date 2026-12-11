@@ -17,6 +17,10 @@ from django.db import models
 from django.db.models.functions import MD5
 from django.utils import timezone
 
+# Name of the constraint that keeps one card per front/back pair in a deck.
+# Views match it in an IntegrityError to tell a duplicate from any other failure.
+DUPLICATE_CARD_CONSTRAINT = "uniq_fc_deck_front_back"
+
 
 class Deck(models.Model):
     """A collection of flashcards, optionally linked to a Lesson or SkillTag."""
@@ -149,7 +153,7 @@ class Flashcard(models.Model):
                 "deck",
                 MD5("front"),
                 MD5("back"),
-                name="uniq_fc_deck_front_back",
+                name=DUPLICATE_CARD_CONSTRAINT,
                 violation_error_message=(
                     "This deck already has a card with the same front and back."
                 ),

@@ -1,3 +1,4 @@
+# pyright: reportAttributeAccessIssue=false, reportGeneralTypeIssues=false
 """
 Tests for the one-card-per-front/back-pair rule in a deck (#3746).
 """
@@ -18,6 +19,7 @@ from rest_framework.test import APIClient
 from apps.flashcards.models import Deck, Flashcard, ReviewSchedule
 from apps.flashcards.serializers import FlashcardSerializer
 from apps.flashcards.services import create_deck_from_lesson, find_duplicate_cards
+from apps.flashcards.views import _is_duplicate_card_error
 
 CONSTRAINT_NAME = "uniq_fc_deck_front_back"
 
@@ -313,6 +315,22 @@ class FlashcardBulkCreateDuplicateApiTest(DuplicateCardTestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
 
+    def test_a_null_front_or_back_is_rejected_as_such_and_adds_nothing(self):
+        for field, cards in (
+            ("front", [{"front": None, "back": "A"}]),
+            ("back", [{"front": "Q", "back": None}]),
+        ):
+            with self.subTest(field=field):
+                response = self.client.post(
+                    self.bulk_url(), {"cards": cards}, format="json"
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                body = response.content.decode()
+                self.assertIn(f"null '{field}'", body)
+                self.assertNotIn("already has a card", body)
+                self.assertEqual(Flashcard.objects.filter(deck=self.deck).count(), 0)
+
     def test_find_duplicate_cards_returns_nothing_for_new_cards(self):
         self.assertEqual(find_duplicate_cards(self.deck, self.cards), [])
 
@@ -376,6 +394,112 @@ class ConcurrentDuplicateTest(DuplicateCardTestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         second.refresh_from_db()
         self.assertEqual((second.front, second.back), ("Q2", "A2"))
+
+    def test_the_bulk_error_still_names_the_card_that_won_the_race(self):
+        existing = self.add_card(front="Q2", back="A2")
+        cards = [{"front": "Q1", "back": "A1"}, {"front": "Q2", "back": "A2"}]
+        calls = []
+
+        def pass_the_first_check_only(deck, cards_data):
+            calls.append(1)
+            return [] if len(calls) == 1 else find_duplicate_cards(deck, cards_data)
+
+        with patch(
+            "apps.flashcards.views.find_duplicate_cards",
+            side_effect=pass_the_first_check_only,
+        ):
+            response = self.client.post(
+                reverse("flashcards:card-bulk-create", args=[self.deck.id]),
+                {"cards": cards},
+                format="json",
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.data["duplicates"],
+            [
+                {
+                    "index": 1,
+                    "front": "Q2",
+                    "reason": "already_in_deck",
+                    "existing_id": existing.id,
+                }
+            ],
+        )
+        self.assertEqual(Flashcard.objects.filter(deck=self.deck).count(), 1)
+
+    def test_the_create_error_names_the_card_that_won_the_race(self):
+        existing = self.add_card()
+
+        with patch.object(FlashcardSerializer, "validate", lambda self, attrs: attrs):
+            response = self.client.post(
+                reverse("flashcards:card-list", args=[self.deck.id]),
+                {"front": existing.front, "back": existing.back},
+                format="json",
+            )
+
+        self.assertIn(f"(card id {existing.id})", response.content.decode())
+
+    def test_the_edit_error_names_the_other_card_not_the_one_being_edited(self):
+        first = self.add_card(front="Q1", back="A1")
+        second = self.add_card(front="Q2", back="A2")
+
+        with patch.object(FlashcardSerializer, "validate", lambda self, attrs: attrs):
+            response = self.client.patch(
+                reverse("flashcards:card-detail", args=[second.id]),
+                {"front": first.front, "back": first.back},
+                format="json",
+            )
+
+        self.assertIn(f"(card id {first.id})", response.content.decode())
+        self.assertNotIn(f"(card id {second.id})", response.content.decode())
+
+    def test_the_real_constraint_error_is_recognised_as_a_duplicate(self):
+        self.add_card()
+
+        with self.assertRaises(IntegrityError) as caught:
+            with transaction.atomic():
+                self.add_card()
+
+        self.assertTrue(_is_duplicate_card_error(caught.exception))
+
+    def test_other_integrity_errors_are_not_reported_as_duplicates(self):
+        not_null = IntegrityError(
+            "NOT NULL constraint failed: flashcards_flashcard.front"
+        )
+        self.assertFalse(_is_duplicate_card_error(not_null))
+
+        card = self.add_card(front="Q1", back="A1")
+        with patch.object(FlashcardSerializer, "save", side_effect=not_null):
+            created = self.client.post(
+                reverse("flashcards:card-list", args=[self.deck.id]),
+                {"front": "Q2", "back": "A2"},
+                format="json",
+            )
+            edited = self.client.patch(
+                reverse("flashcards:card-detail", args=[card.id]),
+                {"front": "Q3"},
+                format="json",
+            )
+        with patch.object(Flashcard.objects, "bulk_create", side_effect=not_null):
+            imported = self.client.post(
+                reverse("flashcards:card-bulk-create", args=[self.deck.id]),
+                {"cards": [{"front": "Q4", "back": "A4"}]},
+                format="json",
+            )
+
+        for name, response in (
+            ("create", created),
+            ("edit", edited),
+            ("bulk create", imported),
+        ):
+            with self.subTest(request=name):
+                # An unexpected failure stays a server error; it is not
+                # relabelled as a duplicate card.
+                self.assertEqual(
+                    response.status_code, status.HTTP_500_INTERNAL_SERVER_ERROR
+                )
+                self.assertNotIn("already has a card", response.content.decode())
 
 
 class LessonDeckDuplicateObjectivesTest(DuplicateCardTestCase):

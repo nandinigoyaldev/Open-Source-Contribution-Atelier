@@ -490,7 +490,7 @@ def find_duplicate_cards(deck, cards_data) -> list[dict[str, Any]]:
 
     existing = {
         (front, back): card_id
-        for card_id, front, back in Flashcard.objects.filter(
+        for card_id, front, back in Flashcard.objects.filter(  # pyright: ignore[reportAttributeAccessIssue]
             deck=deck, front__in={front for front, _ in pairs}
         )
         .order_by("-id")

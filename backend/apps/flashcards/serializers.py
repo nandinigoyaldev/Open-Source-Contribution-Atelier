@@ -100,7 +100,11 @@ class FlashcardSerializer(serializers.ModelSerializer):
         if front is None or back is None or deck_id is None:
             return attrs
 
-        duplicates = Flashcard.objects.filter(deck_id=deck_id, front=front, back=back)
+        duplicates = (
+            Flashcard.objects.filter(  # pyright: ignore[reportAttributeAccessIssue]
+                deck_id=deck_id, front=front, back=back
+            )
+        )
         request = self.context.get("request")
         if request is not None and request.user.is_authenticated:
             # Only look inside decks the user owns, so this check cannot be
@@ -136,6 +140,13 @@ class FlashcardCreateBulkSerializer(serializers.Serializer):
                 raise serializers.ValidationError(
                     f"Card at index {i} missing 'back' field."
                 )
+            # A null would fail the NOT NULL column at insert time, long after
+            # the duplicate check, so reject it here with the right message.
+            for field in ("front", "back"):
+                if card[field] is None:
+                    raise serializers.ValidationError(
+                        f"Card at index {i} has a null '{field}' field."
+                    )
         return value
 
 
