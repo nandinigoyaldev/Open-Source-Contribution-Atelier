@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import resumable, views
 
 app_name = "uploads"
 
@@ -12,6 +12,21 @@ urlpatterns = [
         name="presigned_upload_url",
     ),
     path("start/", views.StartUploadView.as_view(), name="start_upload"),
+    path(
+        "resumable/",
+        resumable.ResumableUploadCreateView.as_view(),
+        name="resumable_create",
+    ),
+    path(
+        "resumable/<uuid:session_id>/",
+        resumable.ResumableUploadDetailView.as_view(),
+        name="resumable_detail",
+    ),
+    path(
+        "resumable/<uuid:session_id>/finalize/",
+        resumable.ResumableUploadFinalizeView.as_view(),
+        name="resumable_finalize",
+    ),
     path(
         "chunk/<uuid:session_id>/", views.UploadChunkView.as_view(), name="upload_chunk"
     ),
