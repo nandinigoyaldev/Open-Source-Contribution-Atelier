@@ -14,6 +14,11 @@ from typing import Any, Dict, Generator, List, Optional
 import requests
 from django.conf import settings
 
+from apps.core.resilience import (
+    ServiceTemporarilyUnavailableError,
+    call_with_circuit_breaker,
+)
+
 from .base import (
     BaseLLMProvider,
     LLMClientError,
@@ -81,12 +86,17 @@ class OpenAIProvider(BaseLLMProvider):
             if api_key:
                 openai.api_key = api_key
 
-            response = openai.chat.completions.create(
-                model=active_model,
-                messages=messages,
-                max_tokens=kwargs.get("max_tokens", 400),
-                temperature=kwargs.get("temperature", 0.6),
-                timeout=self.timeout,
+            def _call_openai():
+                return openai.chat.completions.create(
+                    model=active_model,
+                    messages=messages,
+                    max_tokens=kwargs.get("max_tokens", 400),
+                    temperature=kwargs.get("temperature", 0.6),
+                    timeout=self.timeout,
+                )
+
+            response = call_with_circuit_breaker(
+                "openai", _call_openai, exclude=(LLMClientError,)
             )
             content = response.choices[0].message.content.strip()
             duration_ms = (time.perf_counter() - start_time) * 1000

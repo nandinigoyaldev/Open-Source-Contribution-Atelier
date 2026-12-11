@@ -7,6 +7,12 @@ from typing import Any
 import requests
 from django.conf import settings
 
+from apps.core.resilience import (
+    ServiceTemporarilyUnavailableError,
+    call_with_circuit_breaker,
+    raise_for_transient_status,
+)
+
 from .base import VCSAdapter
 from .dto import VCSProfileDTO
 
@@ -62,11 +68,21 @@ class GitHubAdapter(VCSAdapter):
 
     def _get_user_data(self, username: str) -> dict | None:
         try:
-            response = requests.get(
-                f"{self.GITHUB_API_URL}/users/{username}", headers=self.headers
-            )
+
+            def _fetch():
+                resp = requests.get(
+                    f"{self.GITHUB_API_URL}/users/{username}",
+                    headers=self.headers,
+                    timeout=10,
+                )
+                return raise_for_transient_status(resp, "github")
+
+            response = call_with_circuit_breaker("github", _fetch)
             response.raise_for_status()
             return response.json()
+        except ServiceTemporarilyUnavailableError as e:
+            logger.warning("GitHub circuit breaker OPEN for %s: %s", username, e)
+            return None
         except Exception as e:
             logger.error(f"Failed to get GitHub user data for {username}: {e}")
             return None
