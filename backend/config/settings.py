@@ -577,6 +577,7 @@ REPLICA_MAX_LAG_SECONDS = float(
     os.getenv("REPLICA_MAX_LAG_SECONDS", str(READ_AFTER_WRITE_SECONDS))
 )
 REPLICA_LAG_CACHE_SECONDS = float(os.getenv("REPLICA_LAG_CACHE_SECONDS", "2"))
+REPLICA_MAX_LAG_SECONDS = float(os.getenv("REPLICA_MAX_LAG_SECONDS", "2.0"))
 
 # Seconds to wait before retrying a dead replica.
 REPLICA_DEAD_TIMEOUT = int(os.getenv("REPLICA_DEAD_TIMEOUT", "60"))
