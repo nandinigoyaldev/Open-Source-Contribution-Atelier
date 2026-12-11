@@ -9,6 +9,11 @@ from rest_framework import permissions, views, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from apps.core.resilience import (
+    ServiceTemporarilyUnavailableError,
+    call_with_circuit_breaker,
+)
+
 from .models import CustomerSubscription, Invoice, SubscriptionPlan
 from .serializers import (
     CustomerSubscriptionSerializer,
@@ -70,15 +75,20 @@ class CheckoutSessionView(views.APIView):
             )
 
             if not sub.stripe_customer_id:
-                stripe_customer = stripe.Customer.create(
-                    email=request.user.email, metadata={"user_id": request.user.id}
+                stripe_customer = call_with_circuit_breaker(
+                    "stripe",
+                    stripe.Customer.create,
+                    email=request.user.email,
+                    metadata={"user_id": request.user.id},
                 )
                 sub.stripe_customer_id = stripe_customer.id
                 sub.save()
 
             # If user already has a subscription active on Stripe, they should use Customer Portal
             # but if they want to subscribe to a new plan, create a checkout session
-            session = stripe.checkout.Session.create(
+            session = call_with_circuit_breaker(
+                "stripe",
+                stripe.checkout.Session.create,
                 customer=sub.stripe_customer_id,
                 allowed_payment_method_types=["card"],
                 line_items=[
@@ -93,6 +103,8 @@ class CheckoutSessionView(views.APIView):
                 metadata={"user_id": request.user.id, "plan_id": plan.id},
             )
             return Response({"checkout_url": session.url})
+        except ServiceTemporarilyUnavailableError as e:
+            return Response({"error": str(e)}, status=503)
         except Exception as e:
             return Response({"error": str(e)}, status=400)
 
@@ -118,11 +130,15 @@ class StripePortalView(views.APIView):
                     status=400,
                 )
 
-            session = stripe.billing_portal.Session.create(
+            session = call_with_circuit_breaker(
+                "stripe",
+                stripe.billing_portal.Session.create,
                 customer=sub.stripe_customer_id,
                 return_url=settings.FRONTEND_URL + "/settings/billing",
             )
             return Response({"url": session.url})
+        except ServiceTemporarilyUnavailableError as e:
+            return Response({"error": str(e)}, status=503)
         except CustomerSubscription.DoesNotExist:
             return Response({"error": "No billing profile found"}, status=400)
         except Exception as e:
@@ -176,8 +192,11 @@ class CancelSubscriptionView(views.APIView):
                 return Response({"status": "canceled_locally"})
 
             # Cancel on Stripe at period end
-            stripe.Subscription.modify(
-                sub.stripe_subscription_id, cancel_at_period_end=True
+            call_with_circuit_breaker(
+                "stripe",
+                stripe.Subscription.modify,
+                sub.stripe_subscription_id,
+                cancel_at_period_end=True,
             )
 
             sub.status = "canceled"
