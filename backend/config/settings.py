@@ -856,6 +856,7 @@ REST_FRAMEWORK = {
         # ── Sandbox ──────────────────────────────────────────────────────────
         "sandbox_anon": "10/minute",
         "sandbox_user": "10/minute",
+        "sandbox_git_tools": os.getenv("RATE_SANDBOX_GIT_TOOLS", "30/minute"),
         "help_request": "5/hour",
         # ── Authentication ───────────────────────────────────────────────────
         "auth_login": os.getenv("RATE_AUTH_LOGIN", "5/minute"),

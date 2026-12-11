@@ -8697,6 +8697,23 @@ export interface paths {
         patch: operations["api_sandbox_files_partial_update"];
         trace?: never;
     };
+    "/api/sandbox/filter-repo/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Run ``git filter-repo`` over a simulated history. */
+        post: operations["api_sandbox_filter_repo_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sandbox/license-scenarios/": {
         parameters: {
             query?: never;
@@ -9102,6 +9119,23 @@ export interface paths {
         head?: never;
         /** @description ViewSet for CodeReviewThread model. */
         patch: operations["api_sandbox_review_threads_partial_update"];
+        trace?: never;
+    };
+    "/api/sandbox/secret-scan/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Simulated pre-receive hook: refuse a commit that contains secrets. */
+        post: operations["api_sandbox_secret_scan_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/sandbox/snapshots/": {
@@ -18971,6 +19005,23 @@ export interface paths {
         patch: operations["api_v1_api_sandbox_files_partial_update"];
         trace?: never;
     };
+    "/api/v1/api/sandbox/filter-repo/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Run ``git filter-repo`` over a simulated history. */
+        post: operations["api_v1_api_sandbox_filter_repo_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/api/sandbox/license-scenarios/": {
         parameters: {
             query?: never;
@@ -19376,6 +19427,23 @@ export interface paths {
         head?: never;
         /** @description ViewSet for CodeReviewThread model. */
         patch: operations["api_v1_api_sandbox_review_threads_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/api/sandbox/secret-scan/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Simulated pre-receive hook: refuse a commit that contains secrets. */
+        post: operations["api_v1_api_sandbox_secret_scan_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/api/sandbox/snapshots/": {
@@ -22928,6 +22996,13 @@ export interface components {
          * @enum {string}
          */
         FeedbackTypeEnum: "mentor_on_mentee" | "mentee_on_mentor";
+        FilterRepoRequest: {
+            command: string;
+            commits: {
+                [key: string]: unknown;
+            }[];
+            expressions?: string;
+        };
         /**
          * @description * `boolean` - Boolean
          *     * `percentage` - Percentage Rollout
@@ -23034,7 +23109,7 @@ export interface components {
             start_date: string;
             /** Format: date-time */
             end_date: string;
-            created_by: number;
+            readonly created_by: number;
             readonly created_by_username: string;
             readonly participant_count: string;
             /** Format: date-time */
@@ -23137,7 +23212,7 @@ export interface components {
             is_pinned?: boolean;
             parent?: number | null;
             readonly upvotes: number;
-            user: number;
+            readonly user: number;
             readonly username: string;
             readonly reply_count: string;
             /** Format: date-time */
@@ -23152,7 +23227,7 @@ export interface components {
             flashcard_deck?: number | null;
             metadata?: unknown;
             readonly upvotes: number;
-            shared_by: number;
+            readonly shared_by: number;
             readonly shared_by_username: string;
             /** Format: date-time */
             readonly created_at: string;
@@ -26904,6 +26979,12 @@ export interface components {
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
+        };
+        SecretScanRequest: {
+            diff?: string;
+            files?: {
+                [key: string]: string;
+            };
         };
         SessionSkillTag: {
             readonly skill_tag: components["schemas"]["SkillTag"];
@@ -45051,6 +45132,43 @@ export interface operations {
             };
         };
     };
+    api_sandbox_filter_repo_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FilterRepoRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["FilterRepoRequest"];
+                "multipart/form-data": components["schemas"]["FilterRepoRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
     api_sandbox_license_scenarios_list: {
         parameters: {
             query?: never;
@@ -45979,6 +46097,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CodeReviewThread"];
+                };
+            };
+        };
+    };
+    api_sandbox_secret_scan_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SecretScanRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SecretScanRequest"];
+                "multipart/form-data": components["schemas"]["SecretScanRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
@@ -66376,6 +66531,43 @@ export interface operations {
             };
         };
     };
+    api_v1_api_sandbox_filter_repo_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FilterRepoRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["FilterRepoRequest"];
+                "multipart/form-data": components["schemas"]["FilterRepoRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
     api_v1_api_sandbox_license_scenarios_list: {
         parameters: {
             query?: never;
@@ -67304,6 +67496,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CodeReviewThread"];
+                };
+            };
+        };
+    };
+    api_v1_api_sandbox_secret_scan_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SecretScanRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SecretScanRequest"];
+                "multipart/form-data": components["schemas"]["SecretScanRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
