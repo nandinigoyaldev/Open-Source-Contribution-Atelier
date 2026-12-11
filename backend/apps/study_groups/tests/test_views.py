@@ -14,11 +14,14 @@ from rest_framework.test import APIClient
 from apps.study_groups.models import (
     GroupActivity,
     GroupChallenge,
-    GroupInvite,
-    GroupMembership,
     GroupMessage,
     GroupResource,
     StudyGroup,
+)
+from apps.study_groups.tests.factories import (
+    GroupInviteFactory,
+    GroupMembershipFactory,
+    StudyGroupFactory,
 )
 
 
@@ -34,13 +37,10 @@ class BaseStudyGroupTest(TestCase):
         )
         self.client = APIClient()
         self.client.force_authenticate(user=self.user)
-        self.group = StudyGroup.objects.create(
-            name="Test Group",
-            slug="test-group",
-            owner=self.user,
-            visibility="public",
+        self.group = StudyGroupFactory(
+            name="Test Group", slug="test-group", owner=self.user, visibility="public"
         )
-        GroupMembership.objects.create(user=self.user, group=self.group, role="owner")
+        GroupMembershipFactory(user=self.user, group=self.group, owner=True)
 
 
 class StudyGroupListCreateViewTest(BaseStudyGroupTest):
@@ -87,9 +87,7 @@ class StudyGroupDetailViewTest(BaseStudyGroupTest):
 
     def test_update_as_non_owner(self):
         self.client.force_authenticate(user=self.other_user)
-        GroupMembership.objects.create(
-            user=self.other_user, group=self.group, role="member"
-        )
+        GroupMembershipFactory(user=self.other_user, group=self.group)
         url = reverse("study_groups:group-detail", args=[self.group.id])
         response = self.client.patch(url, {"description": "Hacked"}, format="json")
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
@@ -100,11 +98,8 @@ class JoinGroupViewTest(BaseStudyGroupTest):
 
     def setUp(self):
         super().setUp()
-        self.public_group = StudyGroup.objects.create(
-            name="Public",
-            slug="public",
-            owner=self.other_user,
-            visibility="public",
+        self.public_group = StudyGroupFactory(
+            name="Public", slug="public", owner=self.other_user, visibility="public"
         )
 
     def test_join_public_group(self):
@@ -118,23 +113,16 @@ class JoinGroupViewTest(BaseStudyGroupTest):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_join_private_group(self):
-        private = StudyGroup.objects.create(
-            name="Private",
-            slug="private",
-            owner=self.other_user,
-            visibility="private",
+        private = StudyGroupFactory(
+            name="Private", slug="private", owner=self.other_user, visibility="private"
         )
         url = reverse("study_groups:join-group", args=[private.id])
         response = self.client.post(url)
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_join_full_group(self):
-        full = StudyGroup.objects.create(
-            name="Full",
-            slug="full",
-            owner=self.other_user,
-            max_members=2,
-            member_count=2,
+        full = StudyGroupFactory(
+            name="Full", slug="full", owner=self.other_user, max_members=2, full=True
         )
         url = reverse("study_groups:join-group", args=[full.id])
         response = self.client.post(url)
@@ -145,9 +133,7 @@ class LeaveGroupViewTest(BaseStudyGroupTest):
     """Tests for LeaveGroupView."""
 
     def test_leave_group(self):
-        GroupMembership.objects.create(
-            user=self.other_user, group=self.group, role="member"
-        )
+        GroupMembershipFactory(user=self.other_user, group=self.group)
         self.client.force_authenticate(user=self.other_user)
         url = reverse("study_groups:leave-group", args=[self.group.id])
         response = self.client.post(url)
@@ -235,13 +221,13 @@ class GroupActivityListViewTest(BaseStudyGroupTest):
         return reverse("study_groups:activity-list", args=[group_id or self.group.id])
 
     def _private_group_with_activity(self):
-        group = StudyGroup.objects.create(
+        group = StudyGroupFactory(
             name="Invite Only",
             slug="invite-only",
             owner=self.user,
             visibility="invite_only",
         )
-        GroupMembership.objects.create(user=self.user, group=group, role="owner")
+        GroupMembershipFactory(user=self.user, group=group, owner=True)
         GroupActivity.objects.create(
             group=group,
             user=self.user,
@@ -301,8 +287,8 @@ class GroupActivityListViewTest(BaseStudyGroupTest):
         self.assertEqual(hidden.data["detail"], missing.data["detail"])
 
     def test_pending_or_banned_member_cannot_read_feed(self):
-        membership = GroupMembership.objects.create(
-            user=self.other_user, group=self.group, status="pending"
+        membership = GroupMembershipFactory(
+            user=self.other_user, group=self.group, pending=True
         )
         self.client.force_authenticate(user=self.other_user)
 
@@ -334,9 +320,7 @@ class GroupInviteCreateViewTest(BaseStudyGroupTest):
 
     def test_create_invite_as_member_forbidden(self):
         self.client.force_authenticate(user=self.other_user)
-        GroupMembership.objects.create(
-            user=self.other_user, group=self.group, role="member"
-        )
+        GroupMembershipFactory(user=self.other_user, group=self.group)
         url = reverse("study_groups:invite-create", args=[self.group.id])
         response = self.client.post(url, {"email": "a@b.com"}, format="json")
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
@@ -346,12 +330,11 @@ class AcceptInviteViewTest(BaseStudyGroupTest):
     """Tests for AcceptInviteView."""
 
     def test_accept_invite(self):
-        invite = GroupInvite.objects.create(
+        invite = GroupInviteFactory(
             group=self.group,
             invited_by=self.user,
             invited_user=self.other_user,
             token="validtoken123",
-            expires_at=timezone.now() + timedelta(days=7),
         )
         self.client.force_authenticate(user=self.other_user)
         url = reverse("study_groups:invite-accept")
@@ -365,12 +348,11 @@ class GroupInviteListViewTest(BaseStudyGroupTest):
 
     def test_list_my_invites(self):
         self.client.force_authenticate(user=self.other_user)
-        GroupInvite.objects.create(
+        GroupInviteFactory(
             group=self.group,
             invited_by=self.user,
             invited_user=self.other_user,
             token="tok",
-            expires_at=timezone.now() + timedelta(days=7),
         )
         url = reverse("study_groups:invite-list")
         response = self.client.get(url)
@@ -519,7 +501,7 @@ class GroupDiscoverViewTest(BaseStudyGroupTest):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
     def test_discover_with_category(self):
-        StudyGroup.objects.create(
+        StudyGroupFactory(
             name="Python",
             slug="py",
             owner=self.other_user,

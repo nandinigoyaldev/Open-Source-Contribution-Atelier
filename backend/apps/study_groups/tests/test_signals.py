@@ -11,7 +11,11 @@ from django.utils import timezone
 
 from apps.progress.models import Badge, StreakProfile, UserBadge
 from apps.progress.streak_engine import StreakEngine
-from apps.study_groups.models import GroupActivity, GroupMembership, StudyGroup
+from apps.study_groups.models import GroupActivity
+from apps.study_groups.tests.factories import (
+    GroupMembershipFactory,
+    StudyGroupFactory,
+)
 
 
 class GroupFeedEventTestCase(TestCase):
@@ -26,8 +30,8 @@ class GroupFeedEventTestCase(TestCase):
 
     def _group(self, name, slug, owner=None):
         owner = owner or self.member
-        group = StudyGroup.objects.create(name=name, slug=slug, owner=owner)
-        GroupMembership.objects.create(user=owner, group=group, role="owner")
+        group = StudyGroupFactory(name=name, slug=slug, owner=owner)
+        GroupMembershipFactory(user=owner, group=group, owner=True)
         return group
 
     def _events(self, activity_type, **filters):
@@ -71,8 +75,8 @@ class BadgeFeedEventTest(GroupFeedEventTestCase):
         self.assertEqual(self._events("milestone", group=self.group).count(), 1)
 
     def test_badge_is_not_posted_for_pending_or_banned_membership(self):
-        membership = GroupMembership.objects.create(
-            user=self.member, group=self.other_group, status="pending"
+        membership = GroupMembershipFactory(
+            user=self.member, group=self.other_group, pending=True
         )
         UserBadge.objects.create(user=self.member, badge=self.badge)
         membership.status = "banned"
