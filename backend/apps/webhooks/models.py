@@ -313,6 +313,24 @@ class WebhookDelivery(models.Model):
             "same key to the same endpoint twice creates only one delivery."
         ),
     )
+    replay_count = models.PositiveIntegerField(
+        default=0,  # pyright: ignore[reportArgumentType]
+        help_text=(
+            "How many times this delivery has been replayed by hand. Anything "
+            "above zero is sent with the X-Webhook-Replay header."
+        ),
+    )
+    last_replayed_at = models.DateTimeField(
+        null=True, blank=True, help_text="When this delivery was last replayed."
+    )
+    last_replayed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        help_text="Who last replayed this delivery.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

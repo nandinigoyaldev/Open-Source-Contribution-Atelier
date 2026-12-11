@@ -883,6 +883,8 @@ REST_FRAMEWORK = {
         "events_list": os.getenv("RATE_EVENTS_LIST", "60/minute"),
         # AI Tutor
         "ai_tutor": os.getenv("RATE_AI_TUTOR", "10/minute"),
+        # Admin webhook replay (apps.webhooks.throttles)
+        "webhook_replay": os.getenv("RATE_WEBHOOK_REPLAY", "10/minute"),
     },
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "rest_framework_simplejwt.authentication.JWTAuthentication",

@@ -20694,6 +20694,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/api/webhooks/admin/replay/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description POST /api/webhooks/admin/replay/
+         *
+         *     Send webhook deliveries again, for staff only. See docs/WEBHOOKS.md.
+         *
+         *     * ``{"delivery_id": 12}`` replays one delivery (``404`` if there is no such
+         *       delivery, ``409`` with the reason if it cannot be replayed, ``503`` if
+         *       the task queue refused it).
+         *     * ``{"filter": {...}, "limit": 50}`` replays the oldest matching deliveries,
+         *       at most ``MAX_BATCH`` per request (see ``WebhookReplayRequestSerializer``).
+         *     * ``"dry_run": true`` only reports what would be replayed.
+         *
+         *     A delivery that already succeeded, or still has a send queued, is listed
+         *     under ``skipped`` and nothing is sent for it. A replay goes out with
+         *     ``X-Webhook-Replay: true`` and the same ``X-Webhook-Delivery-Id``, and each
+         *     one is written to the admin audit log. Requests are rate limited per user.
+         */
+        post: operations["api_v1_api_webhooks_admin_replay_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/api/webhooks/deliveries/": {
         parameters: {
             query?: never;
@@ -21311,6 +21344,39 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["api_v1_oauth_token_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/webhooks/admin/replay/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description POST /api/webhooks/admin/replay/
+         *
+         *     Send webhook deliveries again, for staff only. See docs/WEBHOOKS.md.
+         *
+         *     * ``{"delivery_id": 12}`` replays one delivery (``404`` if there is no such
+         *       delivery, ``409`` with the reason if it cannot be replayed, ``503`` if
+         *       the task queue refused it).
+         *     * ``{"filter": {...}, "limit": 50}`` replays the oldest matching deliveries,
+         *       at most ``MAX_BATCH`` per request (see ``WebhookReplayRequestSerializer``).
+         *     * ``"dry_run": true`` only reports what would be replayed.
+         *
+         *     A delivery that already succeeded, or still has a send queued, is listed
+         *     under ``skipped`` and nothing is sent for it. A replay goes out with
+         *     ``X-Webhook-Replay: true`` and the same ``X-Webhook-Delivery-Id``, and each
+         *     one is written to the admin audit log. Requests are rate limited per user.
+         */
+        post: operations["api_webhooks_admin_replay_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -23034,7 +23100,7 @@ export interface components {
             start_date: string;
             /** Format: date-time */
             end_date: string;
-            created_by: number;
+            readonly created_by: number;
             readonly created_by_username: string;
             readonly participant_count: string;
             /** Format: date-time */
@@ -23137,7 +23203,7 @@ export interface components {
             is_pinned?: boolean;
             parent?: number | null;
             readonly upvotes: number;
-            user: number;
+            readonly user: number;
             readonly username: string;
             readonly reply_count: string;
             /** Format: date-time */
@@ -23152,7 +23218,7 @@ export interface components {
             flashcard_deck?: number | null;
             metadata?: unknown;
             readonly upvotes: number;
-            shared_by: number;
+            readonly shared_by: number;
             readonly shared_by_username: string;
             /** Format: date-time */
             readonly created_at: string;
@@ -27383,6 +27449,13 @@ export interface components {
             readonly status: components["schemas"]["WebhookDeliveryStatusEnum"];
             readonly status_code: number | null;
             readonly response_body: string;
+            /** @description How many times this delivery has been replayed by hand. Anything above zero is sent with the X-Webhook-Replay header. */
+            readonly replay_count: number;
+            /**
+             * Format: date-time
+             * @description When this delivery was last replayed.
+             */
+            readonly last_replayed_at: string | null;
             /** Format: date-time */
             readonly created_at: string;
             readonly logs: components["schemas"]["WebhookDeliveryLog"][];
@@ -70386,6 +70459,24 @@ export interface operations {
             };
         };
     };
+    api_v1_api_webhooks_admin_replay_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     api_v1_api_webhooks_deliveries_list: {
         parameters: {
             query?: never;
@@ -71408,6 +71499,24 @@ export interface operations {
         };
     };
     api_v1_oauth_token_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_webhooks_admin_replay_create: {
         parameters: {
             query?: never;
             header?: never;

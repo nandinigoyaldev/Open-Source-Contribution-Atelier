@@ -438,7 +438,8 @@ def test_delivery_signs_the_exact_bytes_it_sends(monkeypatch):
         sent.update(kwargs)
         return FakeResponse()
 
-    monkeypatch.setattr("requests.post", fake_post)
+    # deliver_webhook sends through SafeHTTPClient, which never calls requests.post
+    monkeypatch.setattr("apps.webhooks.tasks.SafeHTTPClient.post", fake_post)
     deliver_webhook(delivery.id)
 
     body = sent["data"]

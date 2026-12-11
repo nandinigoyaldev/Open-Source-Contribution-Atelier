@@ -30,10 +30,13 @@ class WebhookDeliveryAdmin(admin.ModelAdmin):
 
 @admin.action(description="Replay selected DLQ entries")
 def replay_selected_dlq(modeladmin, request, queryset):
-    for entry in queryset:
-        replay_delivery(entry.id)
+    queued = sum(
+        1 for entry in queryset if replay_delivery(entry.id, actor=request.user)
+    )
     modeladmin.message_user(
-        request, f"Queued {queryset.count()} delivery/deliveries for replay."
+        request,
+        f"Queued {queued} of {queryset.count()} delivery/deliveries for replay. "
+        "Deliveries that succeeded since, or are already queued, are skipped.",
     )
 
 

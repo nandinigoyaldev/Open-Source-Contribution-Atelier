@@ -66,7 +66,7 @@ def ok_response():
 
 @pytest.mark.django_db
 class TestRetryFailedDelivery:
-    @patch("apps.webhooks.tasks.requests.post")
+    @patch("apps.webhooks.tasks.SafeHTTPClient.post")
     def test_owner_can_retry_a_failed_delivery(self, mock_post, owner_client, endpoint):
         mock_post.return_value = ok_response()
         delivery = make_delivery(endpoint, "failed")
@@ -85,7 +85,7 @@ class TestRetryFailedDelivery:
             delivery.id
         )
 
-    @patch("apps.webhooks.tasks.requests.post")
+    @patch("apps.webhooks.tasks.SafeHTTPClient.post")
     def test_dead_letter_delivery_can_be_retried_and_is_marked(
         self, mock_post, owner_client, endpoint
     ):
@@ -104,7 +104,7 @@ class TestRetryFailedDelivery:
         assert dlq.replayed_at is not None
 
     @patch("apps.webhooks.tasks.async_task")
-    @patch("apps.webhooks.tasks.requests.post")
+    @patch("apps.webhooks.tasks.SafeHTTPClient.post")
     def test_retry_that_fails_again_returns_the_new_status(
         self, mock_post, mock_async, owner_client, endpoint
     ):
@@ -121,7 +121,7 @@ class TestRetryFailedDelivery:
         assert res.data["delivery"]["status_code"] == 503
 
     @pytest.mark.parametrize("state", ["success", "pending", "retrying"])
-    @patch("apps.webhooks.tasks.requests.post")
+    @patch("apps.webhooks.tasks.SafeHTTPClient.post")
     def test_only_failed_deliveries_can_be_retried(
         self, mock_post, state, owner_client, endpoint
     ):
@@ -138,7 +138,7 @@ class TestRetryFailedDelivery:
         assert delivery.attempt_count == 3  # untouched
 
     @patch("apps.webhooks.views.deliver_webhook")
-    @patch("apps.webhooks.tasks.requests.post")
+    @patch("apps.webhooks.tasks.SafeHTTPClient.post")
     def test_second_click_while_the_first_is_in_flight_is_a_409(
         self, mock_post, mock_deliver, owner_client, endpoint
     ):
@@ -154,7 +154,7 @@ class TestRetryFailedDelivery:
         assert second.data["status"] == "pending"
         assert mock_deliver.call_count == 1
 
-    @patch("apps.webhooks.tasks.requests.post")
+    @patch("apps.webhooks.tasks.SafeHTTPClient.post")
     def test_second_click_after_a_successful_retry_is_a_409(
         self, mock_post, owner_client, endpoint
     ):
@@ -168,7 +168,7 @@ class TestRetryFailedDelivery:
 
 @pytest.mark.django_db
 class TestRetryAccess:
-    @patch("apps.webhooks.tasks.requests.post")
+    @patch("apps.webhooks.tasks.SafeHTTPClient.post")
     def test_another_user_cannot_retry(self, mock_post, stranger, endpoint):
         delivery = make_delivery(endpoint, "failed")
         client = api_client(stranger)
@@ -181,7 +181,7 @@ class TestRetryAccess:
         assert delivery.status == "failed"
         assert delivery.attempt_count == 3
 
-    @patch("apps.webhooks.tasks.requests.post")
+    @patch("apps.webhooks.tasks.SafeHTTPClient.post")
     def test_anonymous_user_is_rejected(self, mock_post, endpoint):
         delivery = make_delivery(endpoint, "failed")
 
