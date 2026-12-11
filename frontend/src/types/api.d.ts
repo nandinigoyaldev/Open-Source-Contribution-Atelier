@@ -5417,16 +5417,40 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Retrieve, update, or delete a journal entry. */
+        /**
+         * @description Retrieve, update, or delete a journal entry.
+         *
+         *     Updates use optimistic concurrency (issue #3734): GET returns the entry's
+         *     ``version`` and an ``ETag``; PUT/PATCH must send that version back and are
+         *     refused with 409 plus the current entry when someone saved in between.
+         */
         get: operations["api_learning_journal_entries_retrieve"];
-        /** @description Retrieve, update, or delete a journal entry. */
+        /**
+         * @description Retrieve, update, or delete a journal entry.
+         *
+         *     Updates use optimistic concurrency (issue #3734): GET returns the entry's
+         *     ``version`` and an ``ETag``; PUT/PATCH must send that version back and are
+         *     refused with 409 plus the current entry when someone saved in between.
+         */
         put: operations["api_learning_journal_entries_update"];
         post?: never;
-        /** @description Retrieve, update, or delete a journal entry. */
+        /**
+         * @description Retrieve, update, or delete a journal entry.
+         *
+         *     Updates use optimistic concurrency (issue #3734): GET returns the entry's
+         *     ``version`` and an ``ETag``; PUT/PATCH must send that version back and are
+         *     refused with 409 plus the current entry when someone saved in between.
+         */
         delete: operations["api_learning_journal_entries_destroy"];
         options?: never;
         head?: never;
-        /** @description Retrieve, update, or delete a journal entry. */
+        /**
+         * @description Retrieve, update, or delete a journal entry.
+         *
+         *     Updates use optimistic concurrency (issue #3734): GET returns the entry's
+         *     ``version`` and an ``ETag``; PUT/PATCH must send that version back and are
+         *     refused with 409 plus the current entry when someone saved in between.
+         */
         patch: operations["api_learning_journal_entries_partial_update"];
         trace?: never;
     };
@@ -15691,16 +15715,40 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Retrieve, update, or delete a journal entry. */
+        /**
+         * @description Retrieve, update, or delete a journal entry.
+         *
+         *     Updates use optimistic concurrency (issue #3734): GET returns the entry's
+         *     ``version`` and an ``ETag``; PUT/PATCH must send that version back and are
+         *     refused with 409 plus the current entry when someone saved in between.
+         */
         get: operations["api_v1_api_learning_journal_entries_retrieve"];
-        /** @description Retrieve, update, or delete a journal entry. */
+        /**
+         * @description Retrieve, update, or delete a journal entry.
+         *
+         *     Updates use optimistic concurrency (issue #3734): GET returns the entry's
+         *     ``version`` and an ``ETag``; PUT/PATCH must send that version back and are
+         *     refused with 409 plus the current entry when someone saved in between.
+         */
         put: operations["api_v1_api_learning_journal_entries_update"];
         post?: never;
-        /** @description Retrieve, update, or delete a journal entry. */
+        /**
+         * @description Retrieve, update, or delete a journal entry.
+         *
+         *     Updates use optimistic concurrency (issue #3734): GET returns the entry's
+         *     ``version`` and an ``ETag``; PUT/PATCH must send that version back and are
+         *     refused with 409 plus the current entry when someone saved in between.
+         */
         delete: operations["api_v1_api_learning_journal_entries_destroy"];
         options?: never;
         head?: never;
-        /** @description Retrieve, update, or delete a journal entry. */
+        /**
+         * @description Retrieve, update, or delete a journal entry.
+         *
+         *     Updates use optimistic concurrency (issue #3734): GET returns the entry's
+         *     ``version`` and an ``ETag``; PUT/PATCH must send that version back and are
+         *     refused with 409 plus the current entry when someone saved in between.
+         */
         patch: operations["api_v1_api_learning_journal_entries_partial_update"];
         trace?: never;
     };
@@ -23034,7 +23082,7 @@ export interface components {
             start_date: string;
             /** Format: date-time */
             end_date: string;
-            created_by: number;
+            readonly created_by: number;
             readonly created_by_username: string;
             readonly participant_count: string;
             /** Format: date-time */
@@ -23137,7 +23185,7 @@ export interface components {
             is_pinned?: boolean;
             parent?: number | null;
             readonly upvotes: number;
-            user: number;
+            readonly user: number;
             readonly username: string;
             readonly reply_count: string;
             /** Format: date-time */
@@ -23152,7 +23200,7 @@ export interface components {
             flashcard_deck?: number | null;
             metadata?: unknown;
             readonly upvotes: number;
-            shared_by: number;
+            readonly shared_by: number;
             readonly shared_by_username: string;
             /** Format: date-time */
             readonly created_at: string;
@@ -23506,8 +23554,7 @@ export interface components {
             linked_flashcard_decks?: unknown;
             readonly xp_earned: number;
             readonly word_count: number;
-            /** Format: int64 */
-            version?: number;
+            readonly version: number;
             client_id?: string;
             is_bookmarked?: boolean;
             readonly reactions_count: string;
@@ -25474,8 +25521,7 @@ export interface components {
             linked_flashcard_decks?: unknown;
             readonly xp_earned?: number;
             readonly word_count?: number;
-            /** Format: int64 */
-            version?: number;
+            readonly version?: number;
             client_id?: string;
             is_bookmarked?: boolean;
             readonly reactions_count?: string;
