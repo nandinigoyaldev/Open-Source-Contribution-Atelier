@@ -5,6 +5,8 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
+from apps.core.fields import EnvelopeEncryptedTextField
+
 
 def generate_secret():
     return secrets.token_hex(32)
@@ -36,12 +38,12 @@ class WebhookEndpoint(models.Model):
         default=list,
         help_text="A list of event types this webhook is subscribed to (e.g. ['lesson.completed', 'user.signup']).",
     )
-    encrypted_secret = models.TextField(
+    encrypted_secret = EnvelopeEncryptedTextField(
         null=True,
         blank=True,
         help_text="Encrypted shared secret used to sign the webhook payloads.",
     )
-    encrypted_old_secret = models.TextField(
+    encrypted_old_secret = EnvelopeEncryptedTextField(
         null=True,
         blank=True,
         help_text="Encrypted previous shared secret (for rotation grace period).",

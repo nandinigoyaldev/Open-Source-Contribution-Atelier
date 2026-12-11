@@ -5,6 +5,11 @@ from django.contrib.auth.hashers import check_password, make_password
 from django.db import models
 from django.utils import timezone
 
+from apps.core.fields import (
+    EnvelopeEncryptedTextField,
+    hash_token_for_lookup,
+)
+
 User = get_user_model()
 
 
@@ -73,15 +78,46 @@ class OAuthToken(models.Model):
         blank=True,
         related_name="oauth_tokens",
     )
-    access_token = models.CharField(max_length=255, unique=True, db_index=True)
-    refresh_token = models.CharField(
-        max_length=255, unique=True, db_index=True, null=True, blank=True
+    access_token = EnvelopeEncryptedTextField()
+    access_token_hash = models.CharField(
+        max_length=64, unique=True, db_index=True, null=True, blank=True
+    )
+    refresh_token = EnvelopeEncryptedTextField(null=True, blank=True)
+    refresh_token_hash = models.CharField(
+        max_length=64, unique=True, db_index=True, null=True, blank=True
     )
     scope = models.TextField()
     access_token_expires_at = models.DateTimeField()
     refresh_token_expires_at = models.DateTimeField(null=True, blank=True)
     is_revoked = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    def save(self, *args, **kwargs):
+        if self.access_token:
+            self.access_token_hash = hash_token_for_lookup(self.access_token)
+        if self.refresh_token:
+            self.refresh_token_hash = hash_token_for_lookup(self.refresh_token)
+        else:
+            self.refresh_token_hash = None
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def find_by_access_token(cls, raw_token: str):
+        digest = hash_token_for_lookup(raw_token)
+        if digest:
+            obj = cls.objects.filter(access_token_hash=digest).first()
+            if obj is not None:
+                return obj
+        return cls.objects.filter(access_token=raw_token).first()
+
+    @classmethod
+    def find_by_refresh_token(cls, raw_token: str):
+        digest = hash_token_for_lookup(raw_token)
+        if digest:
+            obj = cls.objects.filter(refresh_token_hash=digest).first()
+            if obj is not None:
+                return obj
+        return cls.objects.filter(refresh_token=raw_token).first()
 
     def is_access_token_valid(self) -> bool:
         return not self.is_revoked and self.access_token_expires_at > timezone.now()
