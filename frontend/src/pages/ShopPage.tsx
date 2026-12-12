@@ -268,8 +268,12 @@ export function ShopPage() {
   const previewLevelLocked = Boolean(
     previewItem?.min_level && currentLevel < previewItem.min_level,
   );
+  const previewAlreadyOwned = Boolean(previewItem?.already_purchased);
   const previewCanPurchase = Boolean(
-    previewItem && previewShortfall === 0 && !previewLevelLocked,
+    previewItem &&
+      !previewAlreadyOwned &&
+      previewShortfall === 0 &&
+      !previewLevelLocked,
   );
 
   const openPreview = (item: ShopItemData, trigger?: HTMLElement | null) => {
@@ -283,12 +287,47 @@ export function ShopPage() {
     previewTriggerRef.current = null;
   };
 
-  // Move focus into the modal when it opens and let Escape close it.
+  // Move focus into the modal when it opens, keep Tab inside it, and
+  // let Escape close it. Focus returns to the opening card on close
+  // (see closePreview), so containment is handled here rather than
+  // with useFocusTrap, whose automatic restore would fight that.
   useEffect(() => {
     if (!previewItem) return;
     previewDialogRef.current?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closePreview();
+      if (event.key === "Escape") {
+        closePreview();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const dialog = previewDialogRef.current;
+      if (!dialog) return;
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      );
+      if (focusable.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey) {
+        if (
+          document.activeElement === first ||
+          document.activeElement === dialog
+        ) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (
+        document.activeElement === last ||
+        document.activeElement === dialog
+      ) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
@@ -345,7 +384,7 @@ export function ShopPage() {
   });
 
   const executePurchase = () => {
-    if (!previewItem) return;
+    if (!previewItem || !previewCanPurchase) return;
     setPurchasingId(previewItem.id);
     purchaseMutation.mutate(previewItem.id);
   };
@@ -638,7 +677,15 @@ export function ShopPage() {
                         <button
                           onClick={(event) => {
                             event.stopPropagation();
-                            openPreview(item, event.currentTarget);
+                            // Return focus to the card, not this button:
+                            // after a purchase the button is replaced by
+                            // the "Unlocked & Owned" indicator, so it
+                            // would no longer exist to receive focus.
+                            const card =
+                              event.currentTarget.closest<HTMLElement>(
+                                "[data-testid^='shop-item-card-']",
+                              );
+                            openPreview(item, card ?? event.currentTarget);
                           }}
                           disabled={!canAfford}
                           title={lockRequirementText}
@@ -755,7 +802,12 @@ export function ShopPage() {
       {previewItem && (
         <div
           className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"
-          onClick={closePreview}
+          onMouseDown={(event) => {
+            // Dismiss on mousedown, not click: a text-selection drag
+            // that starts inside the panel and ends on the backdrop
+            // must not close the preview.
+            if (event.target === event.currentTarget) closePreview();
+          }}
         >
           <div
             ref={previewDialogRef}
@@ -763,7 +815,7 @@ export function ShopPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="shop-preview-title"
-            onClick={(event) => event.stopPropagation()}
+            onMouseDown={(event) => event.stopPropagation()}
             className="rounded-[2.5rem] border-4 border-black bg-white dark:bg-[#1f1c18] dark:border-[#2e2924] p-8 shadow-card max-w-md w-full space-y-6 animate-fadeIn relative"
           >
             <button
@@ -830,6 +882,11 @@ export function ShopPage() {
                   {currentLevel}.
                 </p>
               )}
+              {previewAlreadyOwned && (
+                <p className="text-green-700 dark:text-green-300 pt-1">
+                  You already own this item.
+                </p>
+              )}
             </div>
 
             <div className="flex gap-3">
@@ -846,10 +903,12 @@ export function ShopPage() {
               >
                 {purchaseMutation.isPending ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
+                ) : previewAlreadyOwned ? (
+                  <CheckCircle2 className="w-4 h-4" />
                 ) : (
                   <Sparkles className="w-4 h-4 fill-black" />
                 )}
-                Confirm Unlock
+                {previewAlreadyOwned ? "Already Owned" : "Confirm Unlock"}
               </button>
             </div>
           </div>

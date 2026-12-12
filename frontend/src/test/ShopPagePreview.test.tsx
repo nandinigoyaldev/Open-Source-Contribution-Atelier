@@ -1,4 +1,10 @@
-import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import {
+  render,
+  screen,
+  cleanup,
+  fireEvent,
+  within,
+} from "@testing-library/react";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { ShopPage } from "../pages/ShopPage";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -49,17 +55,20 @@ describe("ShopPage preview modal", () => {
     const card = await screen.findByTestId("shop-item-card-101");
     fireEvent.click(card);
 
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toBeInTheDocument();
+    // Scope to the dialog: the card behind it shows the same
+    // description, so an unscoped query would match twice.
     expect(
-      screen.getByText(/Protects your daily activity streak/),
+      within(dialog).getByText(/Protects your daily activity streak/),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Effect: 1 Day Streak Shield/),
+      within(dialog).getByText(/Effect: 1 Day Streak Shield/),
     ).toBeInTheDocument();
-    expect(screen.getByText("500 XP")).toBeInTheDocument();
-    expect(screen.getByText("350 XP")).toBeInTheDocument();
+    expect(within(dialog).getByText("500 XP")).toBeInTheDocument();
+    expect(within(dialog).getByText("350 XP")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Confirm Unlock" }),
+      within(dialog).getByRole("button", { name: "Confirm Unlock" }),
     ).toBeEnabled();
   });
 
@@ -99,5 +108,69 @@ describe("ShopPage preview modal", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(document.activeElement).toBe(card);
+  });
+
+  it("blocks confirmation for an item the learner already owns", async () => {
+    localStorage.setItem("purchased_shop_items", "[101]");
+    renderWithQueryClient(<ShopPage />);
+    const card = await screen.findByTestId("shop-item-card-101");
+    fireEvent.click(card);
+
+    const dialog = screen.getByRole("dialog");
+    expect(
+      within(dialog).getByText("You already own this item."),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("button", { name: "Already Owned" }),
+    ).toBeDisabled();
+  });
+
+  it("keeps Tab focus inside the preview", async () => {
+    renderWithQueryClient(<ShopPage />);
+    const card = await screen.findByTestId("shop-item-card-101");
+    fireEvent.click(card);
+
+    const dialog = screen.getByRole("dialog");
+    const closeButton = within(dialog).getByRole("button", {
+      name: "Close preview",
+    });
+    const confirmButton = within(dialog).getByRole("button", {
+      name: "Confirm Unlock",
+    });
+
+    confirmButton.focus();
+    fireEvent.keyDown(document, { key: "Tab" });
+    expect(document.activeElement).toBe(closeButton);
+
+    fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(confirmButton);
+  });
+
+  it("returns focus to the card when opened from the Buy button", async () => {
+    renderWithQueryClient(<ShopPage />);
+    const card = await screen.findByTestId("shop-item-card-101");
+    const buyButton = within(card).getByText("Buy Item").closest("button");
+    expect(buyButton).not.toBeNull();
+    fireEvent.click(buyButton as HTMLElement);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    // The card, not the Buy button: after a purchase the button is
+    // replaced by the owned indicator and cannot receive focus.
+    expect(document.activeElement).toBe(card);
+  });
+
+  it("dismisses on backdrop mousedown but not on panel mousedown", async () => {
+    renderWithQueryClient(<ShopPage />);
+    const card = await screen.findByTestId("shop-item-card-101");
+    fireEvent.click(card);
+
+    const dialog = screen.getByRole("dialog");
+    fireEvent.mouseDown(dialog);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    fireEvent.mouseDown(dialog.parentElement as HTMLElement);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });
