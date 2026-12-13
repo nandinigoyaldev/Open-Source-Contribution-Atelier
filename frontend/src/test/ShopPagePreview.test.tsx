@@ -172,5 +172,8 @@ describe("ShopPage preview modal", () => {
 
     fireEvent.mouseDown(dialog.parentElement as HTMLElement);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    // Focus returns to the card and is not dropped to the body by
+    // the backdrop mousedown's default focus change.
+    expect(document.activeElement).toBe(card);
   });
 });

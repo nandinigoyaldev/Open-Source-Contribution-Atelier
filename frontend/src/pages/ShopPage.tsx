@@ -806,7 +806,12 @@ export function ShopPage() {
             // Dismiss on mousedown, not click: a text-selection drag
             // that starts inside the panel and ends on the backdrop
             // must not close the preview.
-            if (event.target === event.currentTarget) closePreview();
+            if (event.target === event.currentTarget) {
+              // Stop the default mousedown focus change so the card
+              // keeps the focus closePreview restores to it.
+              event.preventDefault();
+              closePreview();
+            }
           }}
         >
           <div
