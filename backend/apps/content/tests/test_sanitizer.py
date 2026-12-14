@@ -1,5 +1,7 @@
 """Security and preservation tests for comment markdown sanitization (#3565)."""
 
+import time
+
 import pytest
 from django.contrib.auth import get_user_model
 
@@ -169,6 +171,48 @@ class TestSanitizeCommentMarkdownSecurity:
         assert "\x00" not in cleaned
         assert "javascript:" not in cleaned.lower()
 
+    def test_handles_many_unmatched_brackets_linearly(self):
+        payload = "[" * 20000
+        start = time.monotonic()
+        cleaned = sanitize_comment_markdown(payload)
+        elapsed = time.monotonic() - start
+        assert cleaned == payload
+        assert elapsed < 1.0
+
+    def test_handles_deeply_nested_links_without_recursion_error(self):
+        depth = 1500
+        inner = "[bad](javascript:alert(1))"
+        payload = ("[" * depth) + inner + ("](https://example.com)" * depth)
+        cleaned = sanitize_comment_markdown(payload)
+        assert "javascript:" not in cleaned.lower()
+        assert "[bad](#)" in cleaned
+        assert cleaned.endswith("](https://example.com)" * depth)
+
+    def test_preserves_safe_angle_links_while_rejecting_unsafe_ones(self):
+        md = (
+            "Ref [x][r] and autolink <https://example.com/a?x=1> "
+            "and <mailto:hi@example.com>.\n\n"
+            "[r]: <https://example.com/ref>\n"
+            "[bad]: <javascript:alert(1)>\n"
+            "<data:text/html,<script>alert(1)</script>>"
+        )
+        cleaned = sanitize_comment_markdown(md)
+        assert "[r]: <https://example.com/ref>" in cleaned
+        assert "<https://example.com/a?x=1>" in cleaned
+        assert "<mailto:hi@example.com>" in cleaned
+        assert "javascript:" not in cleaned.lower()
+        assert "data:text/html" not in cleaned.lower()
+
+    def test_preserves_ordinary_text_chars_without_unescaping_escaped_tags(self):
+        plain = "A & B, 2 < 3, 4 > 2, and [q](https://example.com?a=1&b=2)"
+        assert sanitize_comment_markdown(plain) == plain
+
+        escaped_attack = "&lt;script&gt;alert(1)&lt;/script&gt; &amp;lt;iframe&gt;"
+        cleaned = sanitize_comment_markdown(escaped_attack)
+        assert "<script" not in cleaned.lower()
+        assert "<iframe" not in cleaned.lower()
+        assert "&lt;script&gt;" in cleaned
+
 
 class TestSafeMarkdownPreservation:
     def test_preserves_bold_italic_lists_and_blockquotes(self):
@@ -274,3 +318,12 @@ class TestCommentModelAndSerializerSanitization:
         assert update_serializer.is_valid(), update_serializer.errors
         assert "<iframe" not in update_serializer.validated_data["comment"].lower()
         assert "**clean**" in update_serializer.validated_data["comment"]
+
+        plain_serializer = LessonFeedbackSerializer(
+            data={"comment": "Clear & helpful, 2 < 3 steps"},
+            partial=True,
+        )
+        assert plain_serializer.is_valid(), plain_serializer.errors
+        assert (
+            plain_serializer.validated_data["comment"] == "Clear & helpful, 2 < 3 steps"
+        )

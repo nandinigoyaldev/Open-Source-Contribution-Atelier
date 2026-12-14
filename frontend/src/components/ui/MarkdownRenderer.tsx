@@ -63,30 +63,183 @@ type InlineToken =
   | { type: "code"; value: string }
   | { type: "link"; label: string; href: string };
 
-function findBalancedDelimiter(
-  text: string,
-  openIdx: number,
-  openChar: string,
-  closeChar: string,
-): number {
-  let depth = 0;
-  for (let i = openIdx; i < text.length; i++) {
-    if (text[i] === "\\" && i + 1 < text.length) {
+function computeDelimiterPairs(text: string): {
+  bracketPairs: Map<number, number>;
+  parenPairs: Map<number, number>;
+} {
+  const bracketPairs = new Map<number, number>();
+  const parenPairs = new Map<number, number>();
+  const bracketStack: number[] = [];
+  const parenStack: number[] = [];
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === "\\" && i + 1 < text.length) {
       i++;
       continue;
     }
-    if (text[i] === openChar) depth++;
-    else if (text[i] === closeChar) {
-      depth--;
-      if (depth === 0) return i;
+    if (ch === "[") {
+      bracketStack.push(i);
+    } else if (ch === "]" && bracketStack.length > 0) {
+      bracketPairs.set(bracketStack.pop()!, i);
+    } else if (ch === "(") {
+      parenStack.push(i);
+    } else if (ch === ")" && parenStack.length > 0) {
+      parenPairs.set(parenStack.pop()!, i);
     }
   }
-  return -1;
+
+  return { bracketPairs, parenPairs };
 }
 
-/** Tokenizes inline markdown (`code`, **bold**, and [label](href)) with balanced brackets/parens. */
+function makeMaskNonce(content: string): string {
+  let suffix = 0;
+  let nonce = "MD0";
+  while (content.includes(nonce)) {
+    suffix++;
+    nonce = `MD${suffix}`;
+  }
+  return nonce;
+}
+
+function maskFencedCode(
+  text: string,
+  nonce: string,
+): { masked: string; blocks: string[] } {
+  const lines = text.split("\n");
+  const outLines: string[] = [];
+  const blocks: string[] = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const openMatch = lines[i].match(/^([ \t]{0,3})(`{3,}|~{3,})(.*)$/);
+    if (!openMatch) {
+      outLines.push(lines[i]);
+      i++;
+      continue;
+    }
+
+    const fence = openMatch[2];
+    const fenceChar = fence[0];
+    const fenceLen = fence.length;
+    const info = openMatch[3];
+    if (fenceChar === "`" && info.includes("`")) {
+      outLines.push(lines[i]);
+      i++;
+      continue;
+    }
+
+    const blockLines = [lines[i]];
+    i++;
+    while (i < lines.length) {
+      blockLines.push(lines[i]);
+      const trimmedLine = lines[i]
+        .replace(/^[ \t]{0,3}/, "")
+        .replace(/\s+$/, "");
+      if (
+        trimmedLine.length >= fenceLen &&
+        [...trimmedLine].every((c) => c === fenceChar)
+      ) {
+        i++;
+        break;
+      }
+      i++;
+    }
+
+    const placeholder = `MDFENCE${nonce}I${blocks.length}E`;
+    blocks.push(blockLines.join("\n"));
+    outLines.push(placeholder);
+  }
+
+  return { masked: outLines.join("\n"), blocks };
+}
+
+function maskInlineCode(
+  text: string,
+  nonce: string,
+): { masked: string; spans: string[] } {
+  const spans: string[] = [];
+  const out: string[] = [];
+  let i = 0;
+
+  while (i < text.length) {
+    if (text[i] !== "`") {
+      out.push(text[i]);
+      i++;
+      continue;
+    }
+
+    let runEnd = i;
+    while (runEnd < text.length && text[runEnd] === "`") {
+      runEnd++;
+    }
+    const tickLen = runEnd - i;
+
+    let search = runEnd;
+    let closingStart = -1;
+    while (search < text.length) {
+      if (text[search] === "\n" && text[search + 1] === "\n") {
+        break;
+      }
+      if (text[search] === "`") {
+        let closeEnd = search;
+        while (closeEnd < text.length && text[closeEnd] === "`") {
+          closeEnd++;
+        }
+        if (closeEnd - search === tickLen) {
+          closingStart = search;
+          break;
+        }
+        search = closeEnd;
+      } else {
+        search++;
+      }
+    }
+
+    if (closingStart === -1) {
+      out.push(text.slice(i, runEnd));
+      i = runEnd;
+      continue;
+    }
+
+    const spanEnd = closingStart + tickLen;
+    const placeholder = `MDCODE${nonce}I${spans.length}E`;
+    spans.push(text.slice(i, spanEnd));
+    out.push(placeholder);
+    i = spanEnd;
+  }
+
+  return { masked: out.join(""), spans };
+}
+
+/** Sanitizes markdown with DOMPurify while keeping fenced and inline code samples intact. */
+function sanitizePreservingCode(
+  content: string,
+  sanitizeConfig:
+    | typeof CURRICULUM_SANITIZE_CONFIG
+    | typeof COMMENT_SANITIZE_CONFIG,
+): string {
+  const nonce = makeMaskNonce(content);
+  const { masked: withoutFences, blocks } = maskFencedCode(content, nonce);
+  const { masked: withoutCode, spans } = maskInlineCode(withoutFences, nonce);
+
+  let cleaned = DOMPurify.sanitize(withoutCode, sanitizeConfig);
+
+  for (let idx = 0; idx < spans.length; idx++) {
+    cleaned = cleaned.replace(`MDCODE${nonce}I${idx}E`, () => spans[idx]);
+  }
+  for (let idx = 0; idx < blocks.length; idx++) {
+    cleaned = cleaned.replace(`MDFENCE${nonce}I${idx}E`, () => blocks[idx]);
+  }
+  return cleaned;
+}
+
+/** Tokenizes inline markdown (`code`, **bold**, and [label](href)) in O(N). */
 function tokenizeInline(text: string): InlineToken[] {
   const tokens: InlineToken[] = [];
+  const { bracketPairs, parenPairs } = computeDelimiterPairs(text);
+  const lastBacktick = text.lastIndexOf("`");
+  const lastDoubleStar = text.lastIndexOf("**");
   let textStart = 0;
   let i = 0;
 
@@ -97,7 +250,7 @@ function tokenizeInline(text: string): InlineToken[] {
   };
 
   while (i < text.length) {
-    if (text[i] === "`") {
+    if (text[i] === "`" && i < lastBacktick) {
       const closeIdx = text.indexOf("`", i + 1);
       if (closeIdx !== -1) {
         flushText(i);
@@ -108,7 +261,7 @@ function tokenizeInline(text: string): InlineToken[] {
       }
     }
 
-    if (text.startsWith("**", i)) {
+    if (text.startsWith("**", i) && i < lastDoubleStar) {
       const closeIdx = text.indexOf("**", i + 2);
       if (closeIdx !== -1) {
         flushText(i);
@@ -120,10 +273,10 @@ function tokenizeInline(text: string): InlineToken[] {
     }
 
     if (text[i] === "!" && text[i + 1] === "[") {
-      const bracketEnd = findBalancedDelimiter(text, i + 1, "[", "]");
-      if (bracketEnd !== -1 && text[bracketEnd + 1] === "(") {
-        const parenEnd = findBalancedDelimiter(text, bracketEnd + 1, "(", ")");
-        if (parenEnd !== -1) {
+      const bracketEnd = bracketPairs.get(i + 1);
+      if (bracketEnd !== undefined && text[bracketEnd + 1] === "(") {
+        const parenEnd = parenPairs.get(bracketEnd + 1);
+        if (parenEnd !== undefined) {
           flushText(i);
           tokens.push({
             type: "text",
@@ -137,10 +290,10 @@ function tokenizeInline(text: string): InlineToken[] {
     }
 
     if (text[i] === "[") {
-      const bracketEnd = findBalancedDelimiter(text, i, "[", "]");
-      if (bracketEnd !== -1 && text[bracketEnd + 1] === "(") {
-        const parenEnd = findBalancedDelimiter(text, bracketEnd + 1, "(", ")");
-        if (parenEnd !== -1) {
+      const bracketEnd = bracketPairs.get(i);
+      if (bracketEnd !== undefined && text[bracketEnd + 1] === "(") {
+        const parenEnd = parenPairs.get(bracketEnd + 1);
+        if (parenEnd !== undefined) {
           flushText(i);
           tokens.push({
             type: "link",
@@ -186,7 +339,7 @@ export function MarkdownRenderer({
     variant === "comment"
       ? COMMENT_SANITIZE_CONFIG
       : CURRICULUM_SANITIZE_CONFIG;
-  const sanitizedContent = DOMPurify.sanitize(content, sanitizeConfig);
+  const sanitizedContent = sanitizePreservingCode(content, sanitizeConfig);
   const [glossary, setGlossary] = useState<GlossaryEntry[]>([]);
   const [activeTerm, setActiveTerm] = useState<GlossaryEntry | null>(null);
 

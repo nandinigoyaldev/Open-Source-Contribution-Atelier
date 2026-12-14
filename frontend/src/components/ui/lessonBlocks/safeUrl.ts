@@ -37,7 +37,7 @@ export function safeLinkHref(href: string): string {
   if (!trimmed) return "#";
 
   const compact = compactSchemeCheck(trimmed);
-  if (!compact || compact.startsWith("//") || /[<>"'\\]/.test(trimmed)) {
+  if (!compact || compact.startsWith("//") || /[<>"\\]/.test(trimmed)) {
     return "#";
   }
 
