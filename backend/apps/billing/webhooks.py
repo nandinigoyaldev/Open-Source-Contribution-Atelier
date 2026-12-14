@@ -1,6 +1,7 @@
 import logging
 import time
 import uuid
+from decimal import Decimal
 
 import stripe
 from django.conf import settings
@@ -19,6 +20,7 @@ from .models import (
     SubscriptionPlan,
 )
 from .services import (
+    extract_stripe_invoice_metadata,
     from_stripe_timestamp,
     record_paid_invoice,
     subscription_period_end,
@@ -184,7 +186,9 @@ def _apply_subscription_deleted(subscription, occurred_at):
 def _apply_invoice_paid(invoice):
     """Returns the outcome and the id of an invoice that needs its PDF, if any."""
     sub = (
-        CustomerSubscription._default_manager.select_related("user")
+        CustomerSubscription._default_manager.select_related(
+            "user", "plan", "user__user_profile"
+        )
         .filter(stripe_customer_id=invoice.get("customer"))
         .first()
     )
@@ -195,11 +199,14 @@ def _apply_invoice_paid(invoice):
 
 def _apply_invoice_payment_failed(invoice, occurred_at):
     invoice_id = invoice.get("id")
-    amount_due = invoice.get("amount_due", 0) / 100.0
+    amount_due = Decimal(invoice.get("amount_due", 0)) / Decimal("100")
     currency = invoice.get("currency", "usd").upper()
 
     sub = (
-        CustomerSubscription._default_manager.select_for_update()
+        CustomerSubscription._default_manager.select_related(
+            "user", "plan", "user__user_profile"
+        )
+        .select_for_update()
         .filter(stripe_customer_id=invoice.get("customer"))
         .first()
     )
@@ -215,9 +222,15 @@ def _apply_invoice_payment_failed(invoice, occurred_at):
         outcome = StripeEvent.OUTCOME_APPLIED
 
     # The failed attempt happened either way, so a late one is still written down.
+    meta = extract_stripe_invoice_metadata(sub, invoice)
     Invoice._default_manager.get_or_create(
         stripe_invoice_id=invoice_id,
-        defaults={"user": sub.user, "amount": amount_due, "status": "open"},
+        defaults={
+            "user": sub.user,
+            "amount": amount_due,
+            "status": "open",
+            **meta,
+        },
     )
     Payment._default_manager.get_or_create(
         stripe_charge_id=f"ch_failed_{invoice_id}",

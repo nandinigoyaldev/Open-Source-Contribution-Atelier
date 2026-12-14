@@ -3,6 +3,7 @@ import uuid
 from decimal import Decimal
 
 from .models import Invoice, Payment, SubscriptionPlan
+from .permissions import get_user_profile_organization_id
 
 ENTITLED_STATUSES = ("active", "trialing")
 
@@ -52,6 +53,110 @@ def subscription_state(subscription):
     return state
 
 
+def _cents_to_decimal(value):
+    if value is None:
+        return None
+    return (Decimal(str(value)) / Decimal("100")).quantize(Decimal("0.01"))
+
+
+def extract_stripe_invoice_metadata(sub, invoice):
+    """Extract optional structured billing metadata from a Stripe invoice dict."""
+    currency = (invoice.get("currency") or "usd").upper()[:3]
+    invoice_number = str(invoice.get("number") or "")[:100]
+    due_ts = invoice.get("due_date")
+    due_date = from_stripe_timestamp(due_ts) if due_ts else None
+
+    tax_details = []
+    for tax_entry in invoice.get("total_tax_amounts") or []:
+        if not isinstance(tax_entry, dict):
+            continue
+        tax_rate_obj = tax_entry.get("tax_rate")
+        if isinstance(tax_rate_obj, dict):
+            name = tax_rate_obj.get("display_name") or "Tax"
+            percentage = tax_rate_obj.get("percentage")
+        else:
+            name = tax_entry.get("name") or "Tax"
+            percentage = tax_entry.get("rate")
+        tax_amt = _cents_to_decimal(tax_entry.get("amount", 0)) or Decimal("0.00")
+        tax_details.append(
+            {
+                "name": str(name),
+                "rate": str(percentage) if percentage is not None else None,
+                "amount": str(tax_amt),
+            }
+        )
+
+    raw_tax = _cents_to_decimal(invoice.get("tax"))
+    if raw_tax is not None:
+        tax_amount = raw_tax
+    elif tax_details:
+        tax_amount = sum(
+            (Decimal(item["amount"]) for item in tax_details), Decimal("0.00")
+        )
+    else:
+        tax_amount = Decimal("0.00")
+
+    tax_rate = None
+    if len(tax_details) == 1 and tax_details[0].get("rate") is not None:
+        tax_rate = Decimal(str(tax_details[0]["rate"]))
+
+    subtotal = _cents_to_decimal(invoice.get("subtotal"))
+
+    line_items = []
+    lines = (invoice.get("lines") or {}).get("data") or []
+    for line in lines:
+        if not isinstance(line, dict):
+            continue
+        qty = line.get("quantity")
+        if qty is None or qty <= 0:
+            qty = 1
+        line_total = _cents_to_decimal(line.get("amount", 0)) or Decimal("0.00")
+        price_obj = line.get("price") or {}
+        unit_cents = (
+            price_obj.get("unit_amount") if isinstance(price_obj, dict) else None
+        )
+        if unit_cents is None:
+            unit_cents = line.get("unit_amount_excluding_tax")
+        if unit_cents is not None:
+            unit_price = _cents_to_decimal(unit_cents) or Decimal("0.00")
+        else:
+            unit_price = (line_total / Decimal(str(qty))).quantize(Decimal("0.01"))
+        description = line.get("description") or (
+            sub.plan.name if sub and getattr(sub, "plan", None) else "Subscription"
+        )
+        line_items.append(
+            {
+                "description": str(description),
+                "quantity": qty,
+                "unit_price": str(unit_price),
+                "total": str(line_total),
+            }
+        )
+
+    customer_details = {}
+    if invoice.get("customer_name"):
+        customer_details["name"] = str(invoice["customer_name"])
+    if invoice.get("customer_email"):
+        customer_details["email"] = str(invoice["customer_email"])
+    if isinstance(invoice.get("customer_address"), dict):
+        customer_details["address"] = invoice["customer_address"]
+
+    org_id = get_user_profile_organization_id(sub.user) if sub and sub.user else None
+
+    return {
+        "organization_id": org_id,
+        "invoice_number": invoice_number,
+        "currency": currency,
+        "due_date": due_date,
+        "subtotal": subtotal,
+        "tax_amount": tax_amount,
+        "tax_rate": tax_rate,
+        "tax_details": tax_details,
+        "line_items": line_items,
+        "customer_details": customer_details,
+    }
+
+
 def record_paid_invoice(sub, invoice):
     """
     Save a paid Stripe invoice dict for the subscription's user. A row left "open"
@@ -62,17 +167,28 @@ def record_paid_invoice(sub, invoice):
     amount_paid = Decimal(invoice.get("amount_paid", 0)) / 100
     currency = invoice.get("currency", "usd").upper()
     charge_id = invoice.get("charge")
+    meta = extract_stripe_invoice_metadata(sub, invoice)
 
     invoice_obj, created = Invoice._default_manager.get_or_create(
         stripe_invoice_id=invoice_id,
-        defaults={"user": sub.user, "amount": amount_paid, "status": "paid"},
+        defaults={
+            "user": sub.user,
+            "amount": amount_paid,
+            "status": "paid",
+            **meta,
+        },
     )
     if not created:
         if invoice_obj.status == "paid":
             return None
         invoice_obj.status = "paid"
         invoice_obj.amount = amount_paid
-        invoice_obj.save(update_fields=["status", "amount"])
+        update_fields = ["status", "amount"]
+        for field, value in meta.items():
+            if value not in (None, "", [], {}):
+                setattr(invoice_obj, field, value)
+                update_fields.append(field)
+        invoice_obj.save(update_fields=update_fields)
 
     Payment._default_manager.get_or_create(
         stripe_charge_id=charge_id or f"ch_mock_{invoice_id}",

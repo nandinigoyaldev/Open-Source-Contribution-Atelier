@@ -757,6 +757,20 @@ DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "noreply@atelier.dev")
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
 SITE_NAME = os.getenv("SITE_NAME", "Open Source Contribution Atelier")
 
+# ── Billing & Invoice Organization Metadata ──────────────────────────────────
+# Optional overrides for PDF invoice issuer details. When blank, the billing
+# PDF builder falls back to SITE_NAME, DEFAULT_FROM_EMAIL, and FRONTEND_URL.
+BILLING_ORGANIZATION_NAME = os.getenv("BILLING_ORGANIZATION_NAME", "").strip()
+BILLING_ORGANIZATION_ADDRESS = os.getenv("BILLING_ORGANIZATION_ADDRESS", "").strip()
+BILLING_ORGANIZATION_EMAIL = os.getenv("BILLING_ORGANIZATION_EMAIL", "").strip()
+BILLING_ORGANIZATION_PHONE = os.getenv("BILLING_ORGANIZATION_PHONE", "").strip()
+BILLING_ORGANIZATION_WEBSITE = os.getenv("BILLING_ORGANIZATION_WEBSITE", "").strip()
+BILLING_ORGANIZATION_TAX_ID = os.getenv("BILLING_ORGANIZATION_TAX_ID", "").strip()
+BILLING_ORGANIZATION_REGISTRATION_NUMBER = os.getenv(
+    "BILLING_ORGANIZATION_REGISTRATION_NUMBER", ""
+).strip()
+INVOICE_PDF_CACHE_TTL = int(os.getenv("INVOICE_PDF_CACHE_TTL", "3600"))
+
 # ── Organization OIDC single sign-on (docs/ORGANIZATION_OIDC_SSO.md) ─────────
 # Redirect URI registered at each organization's identity provider. Empty means
 # "build it from the incoming request", which needs a correct Host header.

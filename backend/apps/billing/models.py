@@ -1,3 +1,6 @@
+from decimal import Decimal
+from typing import Any
+
 from django.conf import settings
 from django.db import models
 
@@ -85,18 +88,80 @@ class Invoice(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="invoices"
     )
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="invoices",
+    )
     stripe_invoice_id = models.CharField(
         max_length=100, unique=True, null=True, blank=True
     )
+    invoice_number = models.CharField(max_length=100, blank=True, default="")
     amount = models.DecimalField(max_digits=10, decimal_places=2)
+    currency = models.CharField(max_length=3, default="USD")
     status = models.CharField(
         max_length=50
     )  # e.g., 'paid', 'open', 'uncollectible', 'void'
+    due_date = models.DateTimeField(null=True, blank=True)
+    subtotal = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True
+    )
+    tax_amount = models.DecimalField(
+        max_digits=10, decimal_places=2, default=Decimal("0.00")
+    )
+    tax_rate = models.DecimalField(
+        max_digits=5, decimal_places=2, null=True, blank=True
+    )
+    tax_details = models.JSONField(default=list, blank=True)
+    line_items = models.JSONField(default=list, blank=True)
+    customer_details = models.JSONField(default=dict, blank=True)
     pdf_file = models.FileField(upload_to="invoices/", null=True, blank=True)
+    pdf_version_hash = models.CharField(max_length=64, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
 
+    @property
+    def display_number(self) -> str:
+        inv: Any = self
+        if inv.invoice_number:
+            return str(inv.invoice_number)
+        if inv.stripe_invoice_id:
+            return str(inv.stripe_invoice_id)
+        return f"inv_local_{inv.pk}"
+
+    def _resolve_initial_organization_id(self):
+        inv: Any = self
+        if not inv.user_id:
+            return None
+        try:
+            profile = inv.user.user_profile
+        except Exception:
+            profile = None
+        if profile is not None and profile.organization_id is not None:
+            return profile.organization_id
+
+        from apps.organizations.models import OrganizationMembership
+
+        memberships: Any = OrganizationMembership._default_manager
+        org_ids = list(
+            memberships.filter(user_id=inv.user_id)
+            .values_list("organization_id", flat=True)
+            .distinct()[:2]
+        )
+        if len(org_ids) == 1:
+            return org_ids[0]
+        return None
+
+    def save(self, *args, **kwargs):
+        inv: Any = self
+        if self._state.adding and inv.organization_id is None and inv.user_id:
+            inv.organization_id = self._resolve_initial_organization_id()
+        super().save(*args, **kwargs)
+
     def __str__(self):
-        return f"Invoice {self.stripe_invoice_id or self.id} - {self.amount}"
+        inv: Any = self
+        return f"Invoice {inv.invoice_number or inv.stripe_invoice_id or inv.id} - {self.amount}"
 
 
 class Payment(models.Model):

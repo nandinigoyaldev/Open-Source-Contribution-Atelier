@@ -1,20 +1,45 @@
+import logging
 from datetime import timedelta
+from io import BytesIO
+from typing import Any
 
 import stripe
 from django.conf import settings
-from django.http import FileResponse, HttpResponse
-from django.shortcuts import get_object_or_404
+from django.db.models import Q
+from django.http import FileResponse
 from django.utils import timezone
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import permissions, views, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from .models import CustomerSubscription, Invoice, SubscriptionPlan
+from .models import (
+    Bounty,
+    BountyClaim,
+    CustomerSubscription,
+    Invoice,
+    OrganizationSponsor,
+    SubscriptionPlan,
+)
+from .pdf_service import ensure_invoice_pdf, safe_invoice_filename
+from .permissions import (
+    IsInvoiceOwnerOrAuthorisedAdmin,
+    get_admin_organization_ids,
+    get_user_member_organization_ids,
+    is_global_billing_admin,
+)
 from .serializers import (
+    BountyClaimSerializer,
+    BountySerializer,
     CustomerSubscriptionSerializer,
     InvoiceSerializer,
+    OrganizationSponsorSerializer,
     SubscriptionPlanSerializer,
 )
+from .services import payout_bounty
+
+logger = logging.getLogger(__name__)
 
 stripe.api_key = getattr(settings, "STRIPE_SECRET_KEY", "sk_test_mock")
 
@@ -191,45 +216,79 @@ class CancelSubscriptionView(views.APIView):
 
 
 class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsInvoiceOwnerOrAuthorisedAdmin]
     serializer_class = InvoiceSerializer
 
     def get_queryset(self):
-        return Invoice.objects.filter(user=self.request.user).order_by("-created_at")
+        user = self.request.user
+        qs = Invoice.objects.select_related(
+            "user",
+            "user__user_profile",
+            "user__user_profile__organization",
+            "user__subscription",
+            "user__subscription__plan",
+            "organization",
+        ).order_by("-created_at")
 
+        if is_global_billing_admin(user):
+            return qs
+
+        admin_org_ids = get_admin_organization_ids(user)
+        member_org_ids = get_user_member_organization_ids(user)
+
+        own_q: Any = Q(user=user)
+        if member_org_ids:
+            own_q = own_q & (
+                Q(organization__isnull=True) | Q(organization_id__in=member_org_ids)
+            )
+
+        if self.action in ("retrieve", "download"):
+            scope_org_ids = admin_org_ids | member_org_ids
+            if scope_org_ids:
+                org_q: Any = Q(organization_id__in=scope_org_ids) | Q(
+                    organization__isnull=True,
+                    user__user_profile__organization_id__in=scope_org_ids,
+                )
+                return qs.filter(own_q | org_q).distinct()
+            return qs.filter(own_q)
+
+        if admin_org_ids:
+            admin_q: Any = Q(organization_id__in=admin_org_ids) | Q(
+                organization__isnull=True,
+                user__user_profile__organization_id__in=admin_org_ids,
+            )
+            return qs.filter(own_q | admin_q).distinct()
+        return qs.filter(own_q)
+
+    @extend_schema(
+        responses={
+            (200, "application/pdf"): OpenApiTypes.BINARY,
+            401: OpenApiResponse(
+                description="Authentication credentials were not provided."
+            ),
+            403: OpenApiResponse(description="Permission denied."),
+            404: OpenApiResponse(description="Invoice not found."),
+            500: OpenApiResponse(description="Invoice PDF generation failed."),
+        }
+    )
     @action(detail=True, methods=["get"])
     def download(self, request, pk=None):
-        invoice = get_object_or_404(Invoice, pk=pk, user=request.user)
-
-        # If PDF file is not generated yet, generate it synchronously
-        if not invoice.pdf_file:
-            from .tasks import generate_invoice_pdf_task
-
-            generate_invoice_pdf_task(invoice.id)
-            invoice.refresh_from_db()
-
-        if not invoice.pdf_file:
+        invoice = self.get_object()
+        try:
+            pdf_bytes, _, _ = ensure_invoice_pdf(invoice)
+        except Exception:
+            logger.exception("Failed to generate PDF for invoice %s", invoice.pk)
             return Response({"error": "Invoice PDF generation failed"}, status=500)
 
+        filename = safe_invoice_filename(invoice)
         response = FileResponse(
-            invoice.pdf_file.open("rb"), content_type="application/pdf"
+            BytesIO(pdf_bytes),
+            content_type="application/pdf",
         )
-        response["Content-Disposition"] = (
-            f'attachment; filename="invoice_{invoice.stripe_invoice_id or invoice.id}.pdf"'
-        )
+        response["Content-Disposition"] = f'attachment; filename="{filename}"'
+        response["Content-Length"] = str(len(pdf_bytes))
+        response["X-Content-Type-Options"] = "nosniff"
         return response
-
-
-from rest_framework import viewsets
-from rest_framework.decorators import action
-
-from .models import Bounty, BountyClaim, OrganizationSponsor
-from .serializers import (
-    BountyClaimSerializer,
-    BountySerializer,
-    OrganizationSponsorSerializer,
-)
-from .services import payout_bounty
 
 
 class OrganizationSponsorViewSet(viewsets.ModelViewSet):
