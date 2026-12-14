@@ -17,13 +17,10 @@ def get_user_profile_organization_id(user) -> Optional[int]:
 
 
 def get_invoice_organization_id(invoice) -> Optional[int]:
-    """Resolve the organization ID owning or associated with an invoice."""
+    """Return the organization ID explicitly linked to an invoice, if any."""
     if getattr(invoice, "organization_id", None) is not None:
         return invoice.organization_id
-    invoice_user = getattr(invoice, "user", None)
-    if invoice_user is None:
-        return None
-    return get_user_profile_organization_id(invoice_user)
+    return None
 
 
 def get_user_member_organization_ids(user) -> set[int]:
@@ -81,24 +78,32 @@ def get_admin_organization_ids(user) -> set[int]:
     return org_ids
 
 
+GLOBAL_BILLING_PERMISSION_SLUGS = ("billing.admin", "billing.view_all_invoices")
+
+
 def is_global_billing_admin(user) -> bool:
     """
-    True for platform-wide superusers, unscoped staff, or global RBAC Admins.
-    Tenant-scoped staff users (assigned to an organization) are restricted to
-    their organization(s) via get_admin_organization_ids.
+    True only for platform superusers or users with an explicit platform-wide
+    (organization=None) RBAC Admin role or global billing permission grant.
+
+    Django `is_staff` alone (including staff with zero organization memberships)
+    does NOT grant global cross-tenant billing access; staff users are scoped
+    to their own organizations via `get_admin_organization_ids`.
     """
     if not user or not getattr(user, "is_authenticated", False):
         return False
     if getattr(user, "is_superuser", False):
         return True
-    if getattr(user, "is_staff", False) and not get_user_member_organization_ids(user):
-        return True
+
+    from django.db.models import Q
 
     from apps.rbac.models import UserRole
 
-    return UserRole.objects.filter(
+    user_roles: Any = UserRole._default_manager
+    return user_roles.filter(
+        Q(role__name="Admin")
+        | Q(role__permissions__slug__in=GLOBAL_BILLING_PERMISSION_SLUGS),
         user_id=user.id,
-        role__name="Admin",
         organization__isnull=True,
     ).exists()
 
@@ -108,7 +113,7 @@ def can_user_access_invoice(user, invoice) -> bool:
     Authorize invoice access for:
     - Platform/global billing admins
     - The invoice owner (unless the invoice belongs to an organization they no
-      longer belong to while belonging to a different organization)
+      longer belong to without an independent admin grant for that organization)
     - An owner or admin of the invoice's organization
     """
     if not user or not getattr(user, "is_authenticated", False):
@@ -124,7 +129,6 @@ def can_user_access_invoice(user, invoice) -> bool:
         user_org_ids = get_user_member_organization_ids(user)
         if not user_org_ids or invoice_org_id in user_org_ids:
             return True
-        return False
 
     if invoice_org_id is not None and invoice_org_id in get_admin_organization_ids(
         user

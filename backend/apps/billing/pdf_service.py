@@ -165,26 +165,13 @@ def get_issuer_organization_details() -> dict[str, Any]:
 
 
 def resolve_invoice_organization(invoice: Invoice) -> Any:
-    """Resolve the customer organization linked to an invoice, if any."""
+    """Resolve the customer organization explicitly linked to an invoice, if any."""
     if getattr(invoice, "organization_id", None) is not None:
         try:
             return invoice.organization
         except ObjectDoesNotExist:
             return None
-
-    user = getattr(invoice, "user", None)
-    if user is None:
-        return None
-    try:
-        profile = user.user_profile
-    except ObjectDoesNotExist:
-        return None
-    if profile is None or getattr(profile, "organization_id", None) is None:
-        return None
-    try:
-        return profile.organization
-    except ObjectDoesNotExist:
-        return None
+    return None
 
 
 def _resolve_plan_name(invoice: Invoice) -> Optional[str]:
@@ -751,7 +738,16 @@ def _read_cached_pdf_if_valid(
     if isinstance(storage, FileSystemStorage) and not storage.exists(file_name):
         return None
 
-    cached = cache.get(cache_key)
+    try:
+        cached = cache.get(cache_key)
+    except Exception as exc:
+        logger.warning(
+            "Cache read failed for invoice %s (%s): %s",
+            invoice.pk,
+            cache_key,
+            exc,
+        )
+        cached = None
     if isinstance(cached, (bytes, bytearray)) and bytes(cached).startswith(b"%PDF-"):
         return bytes(cached)
 
@@ -766,7 +762,15 @@ def _read_cached_pdf_if_valid(
         return None
 
     ttl = getattr(settings, "INVOICE_PDF_CACHE_TTL", 3600)
-    cache.set(cache_key, pdf_bytes, timeout=ttl)
+    try:
+        cache.set(cache_key, pdf_bytes, timeout=ttl)
+    except Exception as exc:
+        logger.warning(
+            "Cache write failed for invoice %s (%s): %s",
+            invoice.pk,
+            cache_key,
+            exc,
+        )
     return pdf_bytes
 
 
@@ -802,18 +806,17 @@ def ensure_invoice_pdf(invoice_or_id: Invoice | int) -> tuple[bytes, Invoice, bo
     with lock:
         atomic_ctx: Any = transaction.atomic()
         with atomic_ctx:
-            locked = (
-                Invoice._default_manager.select_related(
-                    "user",
-                    "user__user_profile",
-                    "user__user_profile__organization",
-                    "user__subscription",
-                    "user__subscription__plan",
-                    "organization",
-                )
-                .select_for_update()
-                .get(pk=invoice_id)
-            )
+            # Lock only the Invoice row so PostgreSQL does not reject
+            # FOR UPDATE across nullable outer joins, then load related rows.
+            Invoice._default_manager.select_for_update().only("pk").get(pk=invoice_id)
+            locked = Invoice._default_manager.select_related(
+                "user",
+                "user__user_profile",
+                "user__user_profile__organization",
+                "user__subscription",
+                "user__subscription__plan",
+                "organization",
+            ).get(pk=invoice_id)
             context = build_invoice_context(locked)
             fingerprint = compute_invoice_fingerprint(context)
             cache_key = f"billing:invoice_pdf:{locked.pk}:{fingerprint}"
@@ -825,13 +828,28 @@ def ensure_invoice_pdf(invoice_or_id: Invoice | int) -> tuple[bytes, Invoice, bo
             pdf_bytes = render_invoice_pdf(context)
             old_name = locked.pdf_file.name if locked.pdf_file else None
             storage_filename = f"invoice_{locked.pk}_{fingerprint[:16]}.pdf"
-
-            locked.pdf_file.save(storage_filename, ContentFile(pdf_bytes), save=False)
-            locked.pdf_version_hash = fingerprint
-            locked.save(update_fields=["pdf_file", "pdf_version_hash"])
-
-            new_name = locked.pdf_file.name
             storage = locked.pdf_file.storage
+            saved_new_name: Optional[str] = None
+
+            try:
+                locked.pdf_file.save(
+                    storage_filename, ContentFile(pdf_bytes), save=False
+                )
+                saved_new_name = locked.pdf_file.name
+                locked.pdf_version_hash = fingerprint
+                locked.save(update_fields=["pdf_file", "pdf_version_hash"])
+            except Exception:
+                if saved_new_name and saved_new_name != old_name:
+                    try:
+                        storage.delete(saved_new_name)
+                    except Exception:
+                        logger.warning(
+                            "Could not remove orphaned replacement invoice PDF %s",
+                            saved_new_name,
+                        )
+                raise
+
+            new_name = saved_new_name
 
             def _cleanup_old_file() -> None:
                 if old_name and old_name != new_name:
@@ -843,5 +861,13 @@ def ensure_invoice_pdf(invoice_or_id: Invoice | int) -> tuple[bytes, Invoice, bo
                         )
 
             transaction.on_commit(_cleanup_old_file)
-        cache.set(cache_key, pdf_bytes, timeout=ttl)
+        try:
+            cache.set(cache_key, pdf_bytes, timeout=ttl)
+        except Exception as exc:
+            logger.warning(
+                "Cache write failed for invoice %s (%s): %s",
+                locked.pk,
+                cache_key,
+                exc,
+            )
         return pdf_bytes, locked, True

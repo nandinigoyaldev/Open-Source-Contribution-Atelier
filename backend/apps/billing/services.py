@@ -1,9 +1,15 @@
 import datetime
+import logging
 import uuid
 from decimal import Decimal
+from typing import Any
+
+import stripe
 
 from .models import Invoice, Payment, SubscriptionPlan
 from .permissions import get_user_profile_organization_id
+
+logger = logging.getLogger(__name__)
 
 ENTITLED_STATUSES = ("active", "trialing")
 
@@ -59,6 +65,59 @@ def _cents_to_decimal(value):
     return (Decimal(str(value)) / Decimal("100")).quantize(Decimal("0.01"))
 
 
+def _fetch_all_invoice_lines(invoice):
+    """Return all Stripe invoice line items, fetching extra pages only when has_more is set."""
+    lines_obj = invoice.get("lines")
+    if not isinstance(lines_obj, dict):
+        return []
+    lines = list(lines_obj.get("data") or [])
+    has_more = bool(lines_obj.get("has_more"))
+    invoice_id = invoice.get("id")
+    if not has_more or not invoice_id or not lines:
+        return lines
+
+    last_id = lines[-1].get("id") if isinstance(lines[-1], dict) else None
+    max_pages = 50
+    pages = 0
+    while has_more and last_id and pages < max_pages:
+        pages += 1
+        try:
+            page = stripe.Invoice.list_lines(
+                invoice_id,
+                starting_after=last_id,
+                limit=100,
+            )
+            page_dict = (
+                page.to_dict()
+                if hasattr(page, "to_dict")
+                else (dict(page) if isinstance(page, dict) else {})
+            )
+        except Exception as exc:
+            logger.warning(
+                "Failed to fetch paginated line items for invoice %s: %s",
+                invoice_id,
+                exc,
+            )
+            break
+
+        raw_page_data: Any = page_dict.get("data") or []
+        page_data = (
+            list(raw_page_data) if isinstance(raw_page_data, (list, tuple)) else []
+        )
+        if not page_data:
+            break
+        lines.extend(page_data)
+        next_last_id = (
+            page_data[-1].get("id") if isinstance(page_data[-1], dict) else None
+        )
+        has_more = bool(page_dict.get("has_more"))
+        if not next_last_id or next_last_id == last_id:
+            break
+        last_id = next_last_id
+
+    return lines
+
+
 def extract_stripe_invoice_metadata(sub, invoice):
     """Extract optional structured billing metadata from a Stripe invoice dict."""
     currency = (invoice.get("currency") or "usd").upper()[:3]
@@ -67,10 +126,25 @@ def extract_stripe_invoice_metadata(sub, invoice):
     due_date = from_stripe_timestamp(due_ts) if due_ts else None
 
     tax_details = []
-    for tax_entry in invoice.get("total_tax_amounts") or []:
+    raw_total_taxes = invoice.get("total_taxes")
+    using_total_taxes = raw_total_taxes is not None
+    tax_entries = (
+        raw_total_taxes
+        if using_total_taxes
+        else (invoice.get("total_tax_amounts") or [])
+    )
+    for tax_entry in tax_entries:
         if not isinstance(tax_entry, dict):
             continue
+        if (
+            using_total_taxes
+            and tax_entry.get("type")
+            and tax_entry.get("type") != "tax_rate_details"
+        ):
+            continue
         tax_rate_obj = tax_entry.get("tax_rate")
+        if tax_rate_obj is None and isinstance(tax_entry.get("tax_rate_details"), dict):
+            tax_rate_obj = tax_entry["tax_rate_details"].get("tax_rate")
         if isinstance(tax_rate_obj, dict):
             name = tax_rate_obj.get("display_name") or "Tax"
             percentage = tax_rate_obj.get("percentage")
@@ -103,7 +177,7 @@ def extract_stripe_invoice_metadata(sub, invoice):
     subtotal = _cents_to_decimal(invoice.get("subtotal"))
 
     line_items = []
-    lines = (invoice.get("lines") or {}).get("data") or []
+    lines = _fetch_all_invoice_lines(invoice)
     for line in lines:
         if not isinstance(line, dict):
             continue
@@ -185,6 +259,9 @@ def record_paid_invoice(sub, invoice):
         invoice_obj.amount = amount_paid
         update_fields = ["status", "amount"]
         for field, value in meta.items():
+            # Preserve the originally billed organization during settlement.
+            if field == "organization_id":
+                continue
             if value not in (None, "", [], {}):
                 setattr(invoice_obj, field, value)
                 update_fields.append(field)

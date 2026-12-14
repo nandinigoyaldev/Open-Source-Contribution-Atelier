@@ -25,6 +25,7 @@ from .models import (
 from .pdf_service import ensure_invoice_pdf, safe_invoice_filename
 from .permissions import (
     IsInvoiceOwnerOrAuthorisedAdmin,
+    can_user_access_invoice,
     get_admin_organization_ids,
     get_user_member_organization_ids,
     is_global_billing_admin,
@@ -245,18 +246,12 @@ class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
         if self.action in ("retrieve", "download"):
             scope_org_ids = admin_org_ids | member_org_ids
             if scope_org_ids:
-                org_q: Any = Q(organization_id__in=scope_org_ids) | Q(
-                    organization__isnull=True,
-                    user__user_profile__organization_id__in=scope_org_ids,
-                )
+                org_q: Any = Q(organization_id__in=scope_org_ids)
                 return qs.filter(own_q | org_q).distinct()
             return qs.filter(own_q)
 
         if admin_org_ids:
-            admin_q: Any = Q(organization_id__in=admin_org_ids) | Q(
-                organization__isnull=True,
-                user__user_profile__organization_id__in=admin_org_ids,
-            )
+            admin_q: Any = Q(organization_id__in=admin_org_ids)
             return qs.filter(own_q | admin_q).distinct()
         return qs.filter(own_q)
 
@@ -275,12 +270,18 @@ class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
     def download(self, request, pk=None):
         invoice = self.get_object()
         try:
-            pdf_bytes, _, _ = ensure_invoice_pdf(invoice)
+            pdf_bytes, rendered_invoice, _ = ensure_invoice_pdf(invoice)
         except Exception:
             logger.exception("Failed to generate PDF for invoice %s", invoice.pk)
             return Response({"error": "Invoice PDF generation failed"}, status=500)
 
-        filename = safe_invoice_filename(invoice)
+        if not can_user_access_invoice(request.user, rendered_invoice):
+            return Response(
+                {"error": "You do not have permission to access this invoice."},
+                status=403,
+            )
+
+        filename = safe_invoice_filename(rendered_invoice)
         response = FileResponse(
             BytesIO(pdf_bytes),
             content_type="application/pdf",

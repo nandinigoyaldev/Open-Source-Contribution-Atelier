@@ -202,12 +202,21 @@ def _apply_invoice_payment_failed(invoice, occurred_at):
     amount_due = Decimal(invoice.get("amount_due", 0)) / Decimal("100")
     currency = invoice.get("currency", "usd").upper()
 
+    # Lock only the CustomerSubscription row so PostgreSQL does not reject
+    # FOR UPDATE across nullable outer joins, then load related data separately.
+    locked_sub = (
+        CustomerSubscription._default_manager.select_for_update()
+        .only("pk")
+        .filter(stripe_customer_id=invoice.get("customer"))
+        .first()
+    )
+    if not locked_sub:
+        return StripeEvent.OUTCOME_UNMATCHED
     sub = (
         CustomerSubscription._default_manager.select_related(
             "user", "plan", "user__user_profile"
         )
-        .select_for_update()
-        .filter(stripe_customer_id=invoice.get("customer"))
+        .filter(pk=locked_sub.pk)
         .first()
     )
     if not sub or not sub.user:

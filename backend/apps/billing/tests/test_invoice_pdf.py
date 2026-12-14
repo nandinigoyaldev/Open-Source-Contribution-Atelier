@@ -22,10 +22,10 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.models import UserProfile
-from apps.billing.models import CustomerSubscription, Invoice, SubscriptionPlan
+from apps.billing.models import CustomerSubscription, Invoice, Payment, SubscriptionPlan
 from apps.billing.pdf_service import ensure_invoice_pdf, render_invoice_pdf
 from apps.organizations.models import Organization, OrganizationMembership
-from apps.rbac.models import Role, UserRole
+from apps.rbac.models import Permission, Role, UserRole
 
 User: Any = get_user_model()
 Invoices: Any = Invoice._default_manager
@@ -490,7 +490,6 @@ class TestInvoicePDFContentAndDownload:
             self.owner,
             self.org_admin,
             self.org_owner,
-            self.staff_admin,
             self.superuser,
         ):
             api_client.force_authenticate(user=actor)
@@ -499,6 +498,10 @@ class TestInvoicePDFContentAndDownload:
             assert response["Content-Type"] == "application/pdf"
             text = extract_pdf_text(_read_streaming_bytes(response))
             assert "INV-2026-0001" in text
+
+        # Staff without an org membership or explicit global billing grant is denied.
+        api_client.force_authenticate(user=self.staff_admin)
+        assert api_client.get(url).status_code == 404
 
     def test_rbac_admin_role_can_download(self, api_client: Any) -> None:
         role = Role.objects.create(name="Admin")
@@ -756,7 +759,7 @@ class TestInvoicePDFContentAndDownload:
             assert self.invoice.pdf_version_hash != prev_hash
             prev_hash = self.invoice.pdf_version_hash
 
-            # 4. Update issuer organization settings
+            # 4. Update issuer organization settings (and revert cleanly before step 5)
             with override_settings(BILLING_ORGANIZATION_NAME="Atelier Global 2.0"):
                 resp = api_client.get(url)
                 assert spy_render.call_count == 5
@@ -764,23 +767,37 @@ class TestInvoicePDFContentAndDownload:
                 assert "Atelier Global 2.0" in text
                 self.invoice.refresh_from_db()
                 assert self.invoice.pdf_version_hash != prev_hash
+                prev_hash = self.invoice.pdf_version_hash
 
-            # 5. Update customer details
-            User.objects.filter(pk=self.owner.pk).update(first_name="Alicia")
+            # Re-prime with constant default issuer config so step 5 isolates customer change
             resp = api_client.get(url)
             assert spy_render.call_count == 6
             self.invoice.refresh_from_db()
-            assert self.invoice.pdf_version_hash
+            assert self.invoice.pdf_version_hash != prev_hash
+            prev_hash = self.invoice.pdf_version_hash
+
+            # 5. Update customer details (issuer constant)
+            updated_customer = dict(self.invoice.customer_details)
+            updated_customer["name"] = "Alicia Builder"
+            Invoices.filter(pk=self.invoice.pk).update(
+                customer_details=updated_customer
+            )
+            resp = api_client.get(url)
+            assert spy_render.call_count == 7
+            text = extract_pdf_text(_read_streaming_bytes(resp))
+            assert "Alicia Builder" in text
+            self.invoice.refresh_from_db()
+            assert self.invoice.pdf_version_hash != prev_hash
 
             # 6. Update invoice status
             Invoices.filter(pk=self.invoice.pk).update(status="void")
             resp = api_client.get(url)
-            assert spy_render.call_count == 7
+            assert spy_render.call_count == 8
             assert "VOID" in extract_pdf_text(_read_streaming_bytes(resp))
 
             # Repeat unchanged request -> NO regeneration
             api_client.get(url)
-            assert spy_render.call_count == 7
+            assert spy_render.call_count == 8
 
     def test_updating_subscription_plan_invalidates_derived_line_item_pdf(
         self, api_client: Any
@@ -988,3 +1005,692 @@ class TestConcurrentInvoicePDFGeneration(TransactionTestCase):
             assert resp.status_code == 200
             assert _read_streaming_bytes(resp) == results[0][0]
             assert spy_render.call_count == 1
+
+
+@pytest.mark.django_db
+class TestCodeRabbitReviewRegressions:
+    """Regression tests covering all 12 CodeRabbit findings on PR #3849."""
+
+    @pytest.fixture(autouse=True)
+    def setup_regression_data(self) -> None:
+        self.org_a = Orgs.create(name="Org Alpha")
+        self.org_b = Orgs.create(name="Org Beta")
+
+        self.customer = _make_user(
+            "reg_customer",
+            email="customer@alpha.org",
+            first_name="Carla",
+            last_name="Customer",
+            organization=self.org_a,
+            org_role=OrganizationMembership.ROLE_MEMBER,
+        )
+        self.admin_a = _make_user(
+            "reg_admin_a",
+            email="admin@alpha.org",
+            organization=self.org_a,
+            org_role=OrganizationMembership.ROLE_ADMIN,
+        )
+        self.admin_b = _make_user(
+            "reg_admin_b",
+            email="admin@beta.org",
+            organization=self.org_b,
+            org_role=OrganizationMembership.ROLE_ADMIN,
+        )
+        self.plan = Plans.create(
+            name="Pro Plan",
+            stripe_price_id="price_reg_pro",
+            price=Decimal("30.00"),
+            features=["All Features"],
+        )
+        self.sub = Subscriptions.create(
+            user=self.customer,
+            stripe_customer_id="cus_reg_123",
+            stripe_subscription_id="sub_reg_123",
+            plan=self.plan,
+            active=True,
+            status="active",
+        )
+
+    def test_invoice_row_lock_uses_no_joins_on_cold_miss(self) -> None:
+        """Issue 1: select_for_update() must lock only billing_invoice without joins."""
+        inv = Invoices.create(
+            user=self.customer,
+            organization=None,
+            stripe_invoice_id="in_lock_no_join",
+            amount=Decimal("30.00"),
+            status="paid",
+        )
+        # Force organization_id=NULL to cover nullable FK path too.
+        Invoices.filter(pk=inv.pk).update(organization=None)
+        inv.refresh_from_db()
+
+        select_for_update_calls: list[bool] = []
+        orig_sfu = Invoice._default_manager.get_queryset().select_for_update
+
+        def _spy_sfu(qs_self: Any, *args: Any, **kwargs: Any) -> Any:
+            select_for_update_calls.append(bool(qs_self.query.select_related))
+            return orig_sfu(*args, **kwargs)
+
+        with patch(
+            "django.db.models.query.QuerySet.select_for_update",
+            autospec=True,
+            side_effect=_spy_sfu,
+        ):
+            pdf_bytes, _, regenerated = ensure_invoice_pdf(inv.pk)
+
+        assert regenerated is True
+        assert select_for_update_calls == [False]
+        assert "in_lock_no_join" in extract_pdf_text(pdf_bytes)
+
+    def test_payment_failed_webhook_locks_subscription_without_joins(
+        self, api_client: Any
+    ) -> None:
+        """Issue 2: invoice.payment_failed must lock CustomerSubscription without joins."""
+        select_for_update_calls: list[tuple[str, bool]] = []
+        orig_sfu = (
+            CustomerSubscription._default_manager.get_queryset().select_for_update
+        )
+
+        def _spy_sfu(qs_self: Any, *args: Any, **kwargs: Any) -> Any:
+            select_for_update_calls.append(
+                (qs_self.model.__name__, bool(qs_self.query.select_related))
+            )
+            return orig_sfu(*args, **kwargs)
+
+        payload = {
+            "id": "evt_reg_failed_1",
+            "type": "invoice.payment_failed",
+            "created": int(timezone.now().timestamp()),
+            "data": {
+                "object": {
+                    "id": "in_reg_failed_1",
+                    "customer": "cus_reg_123",
+                    "amount_due": 3000,
+                    "currency": "usd",
+                }
+            },
+        }
+        with patch(
+            "django.db.models.query.QuerySet.select_for_update",
+            autospec=True,
+            side_effect=_spy_sfu,
+        ):
+            resp = api_client.post(
+                reverse("stripe-webhook"),
+                data=json.dumps(payload),
+                content_type="application/json",
+            )
+            assert resp.status_code == 200
+            # Re-deliver same event ID to verify idempotency.
+            dup_resp = api_client.post(
+                reverse("stripe-webhook"),
+                data=json.dumps(payload),
+                content_type="application/json",
+            )
+            assert dup_resp.status_code == 200
+
+        sub_sfu = [
+            has_sr
+            for model, has_sr in select_for_update_calls
+            if model == "CustomerSubscription"
+        ]
+        assert sub_sfu and all(not has_sr for has_sr in sub_sfu)
+
+        self.sub.refresh_from_db()
+        assert self.sub.status == "past_due"
+        inv = Invoices.get(stripe_invoice_id="in_reg_failed_1")
+        assert inv.status == "open"
+        payments: Any = Payment._default_manager
+        assert (
+            payments.filter(stripe_charge_id="ch_failed_in_reg_failed_1").count() == 1
+        )
+
+    def test_historical_null_org_invoice_not_exposed_to_new_org_admin(
+        self, api_client: Any
+    ) -> None:
+        """Issue 3: organization_id=NULL invoices must not be exposed via current profile org."""
+        historical_inv = Invoices.create(
+            user=self.customer,
+            stripe_invoice_id="in_hist_null_1",
+            amount=Decimal("25.00"),
+            status="paid",
+        )
+        Invoices.filter(pk=historical_inv.pk).update(organization=None)
+
+        # Customer moves from Org Alpha to Org Beta.
+        Memberships.filter(user=self.customer, organization=self.org_a).delete()
+        Memberships.create(
+            user=self.customer,
+            organization=self.org_b,
+            role=OrganizationMembership.ROLE_MEMBER,
+        )
+        Profiles.filter(user=self.customer).update(organization=self.org_b)
+
+        # Admin of Org Beta must NOT list, retrieve, or download the unresolved invoice.
+        api_client.force_authenticate(user=self.admin_b)
+        list_resp = api_client.get(reverse("invoice-list"))
+        assert list_resp.status_code == 200
+        payload = list_resp.json()
+        items = (
+            payload.get("results", payload) if isinstance(payload, dict) else payload
+        )
+        ids = {item["id"] for item in items}
+        assert historical_inv.pk not in ids
+        assert (
+            api_client.get(
+                reverse("invoice-detail", kwargs={"pk": historical_inv.pk})
+            ).status_code
+            == 404
+        )
+        assert (
+            api_client.get(
+                reverse("invoice-download", kwargs={"pk": historical_inv.pk})
+            ).status_code
+            == 404
+        )
+
+        # Owner still has access, and PDF does NOT print Org Beta as customer org.
+        api_client.force_authenticate(user=self.customer)
+        dl_resp = api_client.get(
+            reverse("invoice-download", kwargs={"pk": historical_inv.pk})
+        )
+        assert dl_resp.status_code == 200
+        text = extract_pdf_text(_read_streaming_bytes(dl_resp))
+        assert "in_hist_null_1" in text
+        assert "Org Beta" not in text
+
+        # Superuser (platform admin) retains access.
+        superuser = _make_user("reg_super", is_superuser=True)
+        api_client.force_authenticate(user=superuser)
+        assert (
+            api_client.get(
+                reverse("invoice-download", kwargs={"pk": historical_inv.pk})
+            ).status_code
+            == 200
+        )
+
+    def test_redis_cache_read_and_write_failures_are_non_fatal(
+        self, api_client: Any
+    ) -> None:
+        """Issue 4: Redis cache.get/cache.set failures must not cause HTTP 500."""
+        inv = Invoices.create(
+            user=self.customer,
+            organization=self.org_a,
+            stripe_invoice_id="in_redis_resilient",
+            amount=Decimal("40.00"),
+            status="paid",
+        )
+        api_client.force_authenticate(user=self.customer)
+        url = reverse("invoice-download", kwargs={"pk": inv.pk})
+
+        # Cold generation succeeds even when both cache.get and cache.set raise.
+        class _BrokenCache:
+            def get(self, *args: Any, **kwargs: Any) -> Any:
+                raise ConnectionError("Redis down")
+
+            def set(self, *args: Any, **kwargs: Any) -> None:
+                raise ConnectionError("Redis down")
+
+        with patch("apps.billing.pdf_service.cache", _BrokenCache()):
+            first_resp = api_client.get(url)
+            assert first_resp.status_code == 200
+            assert "in_redis_resilient" in extract_pdf_text(
+                _read_streaming_bytes(first_resp)
+            )
+
+            # Subsequent request reads stored PDF from disk without regenerating.
+            with patch("apps.billing.pdf_service.render_invoice_pdf") as no_render:
+                second_resp = api_client.get(url)
+                assert second_resp.status_code == 200
+                no_render.assert_not_called()
+
+    def test_download_rechecks_permission_against_rendered_invoice(
+        self, api_client: Any
+    ) -> None:
+        """Issue 5: permission must be checked against the exact rendered_invoice."""
+        inv = Invoices.create(
+            user=self.customer,
+            organization=self.org_a,
+            stripe_invoice_id="in_race_perm",
+            amount=Decimal("30.00"),
+            status="paid",
+        )
+        api_client.force_authenticate(user=self.admin_a)
+        url = reverse("invoice-download", kwargs={"pk": inv.pk})
+
+        from apps.billing import pdf_service as real_pdf_service
+
+        def _mutating_ensure(invoice_arg: Invoice) -> tuple[bytes, Invoice, bool]:
+            pdf_bytes, rendered, regen = real_pdf_service.ensure_invoice_pdf(
+                invoice_arg
+            )
+            # Simulate invoice org moving to Org Beta before returning rendered_invoice.
+            Invoices.filter(pk=rendered.pk).update(organization=self.org_b)
+            rendered.refresh_from_db()
+            return pdf_bytes, rendered, regen
+
+        with patch(
+            "apps.billing.views.ensure_invoice_pdf", side_effect=_mutating_ensure
+        ):
+            resp = api_client.get(url)
+        assert resp.status_code == 403
+
+    def test_staff_and_rbac_permission_boundaries(self, api_client: Any) -> None:
+        """Issue 6 & Comment #6: staff without orgs is NOT global; explicit grants & scoped RBAC work."""
+        inv_a = Invoices.create(
+            user=self.customer,
+            organization=self.org_a,
+            stripe_invoice_id="in_perm_a",
+            amount=Decimal("30.00"),
+            status="paid",
+        )
+        inv_b = Invoices.create(
+            user=_make_user(
+                "beta_user",
+                organization=self.org_b,
+                org_role=OrganizationMembership.ROLE_MEMBER,
+            ),
+            organization=self.org_b,
+            stripe_invoice_id="in_perm_b",
+            amount=Decimal("30.00"),
+            status="paid",
+        )
+
+        # 1. Staff with NO org memberships must NOT have global access.
+        unscoped_staff = _make_user("unscoped_staff", is_staff=True)
+        api_client.force_authenticate(user=unscoped_staff)
+        staff_list = api_client.get(reverse("invoice-list")).json()
+        staff_items = (
+            staff_list.get("results", staff_list)
+            if isinstance(staff_list, dict)
+            else staff_list
+        )
+        assert staff_items == []
+        assert (
+            api_client.get(
+                reverse("invoice-download", kwargs={"pk": inv_a.pk})
+            ).status_code
+            == 404
+        )
+
+        # 2. Tenant-scoped staff can access only their own org's invoice.
+        tenant_staff = _make_user(
+            "tenant_staff",
+            is_staff=True,
+            organization=self.org_a,
+            org_role=OrganizationMembership.ROLE_MEMBER,
+        )
+        api_client.force_authenticate(user=tenant_staff)
+        assert (
+            api_client.get(
+                reverse("invoice-download", kwargs={"pk": inv_a.pk})
+            ).status_code
+            == 200
+        )
+        assert (
+            api_client.get(
+                reverse("invoice-download", kwargs={"pk": inv_b.pk})
+            ).status_code
+            == 404
+        )
+
+        # 3. Explicit platform-wide billing permission grant allows global access.
+        perms_mgr: Any = Permission._default_manager
+        roles_mgr: Any = Role._default_manager
+        user_roles_mgr: Any = UserRole._default_manager
+        perm, _ = perms_mgr.get_or_create(slug="billing.view_all_invoices")
+        global_billing_role, _ = roles_mgr.get_or_create(name="Billing Auditor")
+        global_billing_role.permissions.add(perm)
+        global_auditor = _make_user("global_auditor")
+        user_roles_mgr.create(
+            user=global_auditor, role=global_billing_role, organization=None
+        )
+        api_client.force_authenticate(user=global_auditor)
+        assert (
+            api_client.get(
+                reverse("invoice-download", kwargs={"pk": inv_a.pk})
+            ).status_code
+            == 200
+        )
+        assert (
+            api_client.get(
+                reverse("invoice-download", kwargs={"pk": inv_b.pk})
+            ).status_code
+            == 200
+        )
+
+        # 4. Comment #6: owner moved to Org B but retains scoped RBAC Admin role in Org A.
+        admin_role, _ = roles_mgr.get_or_create(name="Admin")
+        user_roles_mgr.create(
+            user=self.customer, role=admin_role, organization=self.org_a
+        )
+        Memberships.filter(user=self.customer, organization=self.org_a).delete()
+        Memberships.create(
+            user=self.customer,
+            organization=self.org_b,
+            role=OrganizationMembership.ROLE_MEMBER,
+        )
+        Profiles.filter(user=self.customer).update(organization=self.org_b)
+
+        api_client.force_authenticate(user=self.customer)
+        assert (
+            api_client.get(
+                reverse("invoice-download", kwargs={"pk": inv_a.pk})
+            ).status_code
+            == 200
+        )
+
+    def test_basil_invoice_total_taxes_extracted_and_rendered(
+        self, api_client: Any
+    ) -> None:
+        """Comment #7: Basil-shaped invoices with total_taxes must record and render taxes."""
+        payload = {
+            "id": "evt_basil_tax_1",
+            "type": "invoice.paid",
+            "created": int(timezone.now().timestamp()),
+            "data": {
+                "object": {
+                    "id": "in_basil_tax_1",
+                    "number": "INV-BASIL-01",
+                    "customer": "cus_reg_123",
+                    "amount_paid": 12000,
+                    "subtotal": 10000,
+                    "currency": "usd",
+                    "total_taxes": [
+                        {
+                            "amount": 2000,
+                            "type": "tax_rate_details",
+                            "tax_rate_details": {"tax_rate": "txr_basil_1"},
+                        },
+                        {
+                            "amount": 999,
+                            "type": "other_adjustment",
+                        },
+                    ],
+                    "lines": {
+                        "has_more": False,
+                        "data": [
+                            {
+                                "id": "il_basil_1",
+                                "description": "Basil Pro Seat",
+                                "quantity": 1,
+                                "amount": 10000,
+                                "price": {"unit_amount": 10000},
+                            }
+                        ],
+                    },
+                }
+            },
+        }
+        resp = api_client.post(
+            reverse("stripe-webhook"),
+            data=json.dumps(payload),
+            content_type="application/json",
+        )
+        assert resp.status_code == 200
+
+        inv = Invoices.get(stripe_invoice_id="in_basil_tax_1")
+        assert inv.tax_amount == Decimal("20.00")
+        assert len(inv.tax_details) == 1
+        assert inv.tax_details[0]["amount"] == "20.00"
+
+        api_client.force_authenticate(user=self.customer)
+        dl_resp = api_client.get(reverse("invoice-download", kwargs={"pk": inv.pk}))
+        assert dl_resp.status_code == 200
+        text = extract_pdf_text(_read_streaming_bytes(dl_resp))
+        assert "Basil Pro Seat" in text
+        assert "$20.00" in text
+        assert "$120.00" in text
+
+    def test_paginated_and_non_paginated_stripe_line_items(
+        self, api_client: Any
+    ) -> None:
+        """Issue 7: fetch all line-item pages when has_more=True; no extra call when False."""
+        with patch(
+            "apps.billing.services.stripe.Invoice.list_lines"
+        ) as mock_list_lines:
+            non_paginated = {
+                "id": "evt_no_page",
+                "type": "invoice.paid",
+                "created": int(timezone.now().timestamp()),
+                "data": {
+                    "object": {
+                        "id": "in_no_page",
+                        "customer": "cus_reg_123",
+                        "amount_paid": 3000,
+                        "subtotal": 3000,
+                        "currency": "usd",
+                        "lines": {
+                            "has_more": False,
+                            "data": [
+                                {
+                                    "id": "il_1",
+                                    "description": "Single Item",
+                                    "quantity": 1,
+                                    "amount": 3000,
+                                    "price": {"unit_amount": 3000},
+                                }
+                            ],
+                        },
+                    }
+                },
+            }
+            assert (
+                api_client.post(
+                    reverse("stripe-webhook"),
+                    data=json.dumps(non_paginated),
+                    content_type="application/json",
+                ).status_code
+                == 200
+            )
+            mock_list_lines.assert_not_called()
+
+        with patch(
+            "apps.billing.services.stripe.Invoice.list_lines",
+            return_value={
+                "has_more": False,
+                "data": [
+                    {
+                        "id": "il_page_2",
+                        "description": "Add-on Storage",
+                        "quantity": 2,
+                        "amount": 2000,
+                        "price": {"unit_amount": 1000},
+                    }
+                ],
+            },
+        ) as mock_list_lines:
+            paginated = {
+                "id": "evt_paged_1",
+                "type": "invoice.paid",
+                "created": int(timezone.now().timestamp()),
+                "data": {
+                    "object": {
+                        "id": "in_paged_1",
+                        "customer": "cus_reg_123",
+                        "amount_paid": 5000,
+                        "subtotal": 5000,
+                        "currency": "usd",
+                        "lines": {
+                            "has_more": True,
+                            "data": [
+                                {
+                                    "id": "il_page_1",
+                                    "description": "Base Seat",
+                                    "quantity": 1,
+                                    "amount": 3000,
+                                    "price": {"unit_amount": 3000},
+                                }
+                            ],
+                        },
+                    }
+                },
+            }
+            assert (
+                api_client.post(
+                    reverse("stripe-webhook"),
+                    data=json.dumps(paginated),
+                    content_type="application/json",
+                ).status_code
+                == 200
+            )
+            mock_list_lines.assert_called_once_with(
+                "in_paged_1", starting_after="il_page_1", limit=100
+            )
+
+        inv = Invoices.get(stripe_invoice_id="in_paged_1")
+        assert len(inv.line_items) == 2
+        api_client.force_authenticate(user=self.customer)
+        dl_resp = api_client.get(reverse("invoice-download", kwargs={"pk": inv.pk}))
+        assert dl_resp.status_code == 200
+        text = extract_pdf_text(_read_streaming_bytes(dl_resp))
+        assert "Base Seat" in text
+        assert "Add-on Storage" in text
+        assert "$50.00" in text
+
+        # Stripe API failure during pagination must not crash invoice persistence.
+        with patch(
+            "apps.billing.services.stripe.Invoice.list_lines",
+            side_effect=RuntimeError("Stripe timeout"),
+        ):
+            failed_page = {
+                "id": "evt_paged_err",
+                "type": "invoice.paid",
+                "created": int(timezone.now().timestamp()),
+                "data": {
+                    "object": {
+                        "id": "in_paged_err",
+                        "customer": "cus_reg_123",
+                        "amount_paid": 3000,
+                        "subtotal": 3000,
+                        "currency": "usd",
+                        "lines": {
+                            "has_more": True,
+                            "data": [
+                                {
+                                    "id": "il_err_1",
+                                    "description": "First Page Item",
+                                    "quantity": 1,
+                                    "amount": 3000,
+                                    "price": {"unit_amount": 3000},
+                                }
+                            ],
+                        },
+                    }
+                },
+            }
+            assert (
+                api_client.post(
+                    reverse("stripe-webhook"),
+                    data=json.dumps(failed_page),
+                    content_type="application/json",
+                ).status_code
+                == 200
+            )
+            assert Invoices.filter(stripe_invoice_id="in_paged_err").exists()
+
+    def test_settlement_preserves_original_billed_organization(
+        self, api_client: Any
+    ) -> None:
+        """Issue 8: settling an open invoice must preserve its originally billed organization."""
+        open_inv = Invoices.create(
+            user=self.customer,
+            organization=self.org_a,
+            stripe_invoice_id="in_settle_org_keep",
+            amount=Decimal("30.00"),
+            status="open",
+        )
+        # Customer moves to Org Beta before payment succeeds.
+        Memberships.filter(user=self.customer, organization=self.org_a).delete()
+        Memberships.create(
+            user=self.customer,
+            organization=self.org_b,
+            role=OrganizationMembership.ROLE_MEMBER,
+        )
+        Profiles.filter(user=self.customer).update(organization=self.org_b)
+
+        paid_payload = {
+            "id": "evt_settle_org_keep",
+            "type": "invoice.paid",
+            "created": int(timezone.now().timestamp()),
+            "data": {
+                "object": {
+                    "id": "in_settle_org_keep",
+                    "customer": "cus_reg_123",
+                    "amount_paid": 3000,
+                    "currency": "usd",
+                    "charge": "ch_settle_org_keep",
+                }
+            },
+        }
+        assert (
+            api_client.post(
+                reverse("stripe-webhook"),
+                data=json.dumps(paid_payload),
+                content_type="application/json",
+            ).status_code
+            == 200
+        )
+
+        open_inv.refresh_from_db()
+        assert open_inv.status == "paid"
+        assert open_inv.organization_id == self.org_a.pk
+
+        api_client.force_authenticate(user=self.admin_a)
+        assert (
+            api_client.get(
+                reverse("invoice-download", kwargs={"pk": open_inv.pk})
+            ).status_code
+            == 200
+        )
+        api_client.force_authenticate(user=self.admin_b)
+        assert (
+            api_client.get(
+                reverse("invoice-download", kwargs={"pk": open_inv.pk})
+            ).status_code
+            == 404
+        )
+
+    def test_orphaned_replacement_pdf_cleaned_up_on_db_save_failure(
+        self, api_client: Any
+    ) -> None:
+        """Issue 10: failed DB update removes new orphaned file and preserves old valid PDF."""
+        inv = Invoices.create(
+            user=self.customer,
+            organization=self.org_a,
+            stripe_invoice_id="in_orphan_cleanup",
+            amount=Decimal("30.00"),
+            status="open",
+        )
+        api_client.force_authenticate(user=self.customer)
+        url = reverse("invoice-download", kwargs={"pk": inv.pk})
+
+        assert api_client.get(url).status_code == 200
+        inv.refresh_from_db()
+        old_name = inv.pdf_file.name
+        old_hash = inv.pdf_version_hash
+        storage = inv.pdf_file.storage
+        assert storage.exists(old_name)
+
+        # Trigger regeneration by changing invoice status.
+        Invoices.filter(pk=inv.pk).update(status="paid")
+        from apps.billing.pdf_service import (
+            build_invoice_context,
+            compute_invoice_fingerprint,
+        )
+
+        inv.refresh_from_db()
+        expected_new_fp = compute_invoice_fingerprint(build_invoice_context(inv))
+        expected_new_name = f"invoices/invoice_{inv.pk}_{expected_new_fp[:16]}.pdf"
+
+        with patch.object(
+            Invoice, "save", side_effect=RuntimeError("DB update failed")
+        ):
+            resp = api_client.get(url)
+        assert resp.status_code == 500
+
+        inv.refresh_from_db()
+        assert inv.pdf_file.name == old_name
+        assert inv.pdf_version_hash == old_hash
+        assert storage.exists(old_name)
+        assert not storage.exists(expected_new_name)
