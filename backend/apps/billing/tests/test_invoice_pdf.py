@@ -1548,46 +1548,150 @@ class TestCodeRabbitReviewRegressions:
         assert "Add-on Storage" in text
         assert "$50.00" in text
 
-        # Stripe API failure during pagination must not crash invoice persistence.
+        # 1. Direct helper check: 1st extra page succeeds, 2nd extra page fails -> propagates.
+        from apps.billing.models import StripeEvent
+        from apps.billing.services import (
+            InvoiceLinePaginationError,
+            extract_stripe_invoice_metadata,
+        )
+
+        partial_invoice = {
+            "id": "in_paged_partial_err",
+            "customer": "cus_reg_123",
+            "amount_paid": 6000,
+            "subtotal": 6000,
+            "currency": "usd",
+            "lines": {
+                "has_more": True,
+                "data": [
+                    {
+                        "id": "il_p_1",
+                        "description": "Page 1 Item",
+                        "quantity": 1,
+                        "amount": 2000,
+                        "price": {"unit_amount": 2000},
+                    }
+                ],
+            },
+        }
+        with patch(
+            "apps.billing.services.stripe.Invoice.list_lines",
+            side_effect=[
+                {
+                    "has_more": True,
+                    "data": [
+                        {
+                            "id": "il_p_2",
+                            "description": "Page 2 Item",
+                            "quantity": 1,
+                            "amount": 2000,
+                            "price": {"unit_amount": 2000},
+                        }
+                    ],
+                },
+                RuntimeError("Stripe timeout on page 3"),
+            ],
+        ):
+            with pytest.raises(InvoiceLinePaginationError):
+                extract_stripe_invoice_metadata(self.sub, partial_invoice)
+
+        # 2. Webhook failure rolls back Invoice, Payment, and StripeEvent ledger so Stripe can retry.
+        failed_page = {
+            "id": "evt_paged_err",
+            "type": "invoice.paid",
+            "created": int(timezone.now().timestamp()),
+            "data": {
+                "object": {
+                    "id": "in_paged_err",
+                    "customer": "cus_reg_123",
+                    "amount_paid": 5000,
+                    "subtotal": 5000,
+                    "currency": "usd",
+                    "charge": "ch_paged_err",
+                    "lines": {
+                        "has_more": True,
+                        "data": [
+                            {
+                                "id": "il_err_1",
+                                "description": "First Page Item",
+                                "quantity": 1,
+                                "amount": 3000,
+                                "price": {"unit_amount": 3000},
+                            }
+                        ],
+                    },
+                }
+            },
+        }
+        stripe_events: Any = StripeEvent._default_manager
+        payments: Any = Payment._default_manager
+
         with patch(
             "apps.billing.services.stripe.Invoice.list_lines",
             side_effect=RuntimeError("Stripe timeout"),
         ):
-            failed_page = {
-                "id": "evt_paged_err",
-                "type": "invoice.paid",
-                "created": int(timezone.now().timestamp()),
-                "data": {
-                    "object": {
-                        "id": "in_paged_err",
-                        "customer": "cus_reg_123",
-                        "amount_paid": 3000,
-                        "subtotal": 3000,
-                        "currency": "usd",
-                        "lines": {
-                            "has_more": True,
-                            "data": [
-                                {
-                                    "id": "il_err_1",
-                                    "description": "First Page Item",
-                                    "quantity": 1,
-                                    "amount": 3000,
-                                    "price": {"unit_amount": 3000},
-                                }
-                            ],
-                        },
-                    }
-                },
-            }
-            assert (
-                api_client.post(
-                    reverse("stripe-webhook"),
-                    data=json.dumps(failed_page),
-                    content_type="application/json",
-                ).status_code
-                == 200
+            fail_resp = api_client.post(
+                reverse("stripe-webhook"),
+                data=json.dumps(failed_page),
+                content_type="application/json",
             )
-            assert Invoices.filter(stripe_invoice_id="in_paged_err").exists()
+        assert fail_resp.status_code == 500
+        assert not Invoices.filter(stripe_invoice_id="in_paged_err").exists()
+        assert not payments.filter(stripe_charge_id="ch_paged_err").exists()
+        assert not stripe_events.filter(event_id="evt_paged_err").exists()
+
+        # 3. Subsequent retry retrieves all pages, commits once, and renders all line items.
+        with patch(
+            "apps.billing.services.stripe.Invoice.list_lines",
+            return_value={
+                "has_more": False,
+                "data": [
+                    {
+                        "id": "il_err_2",
+                        "description": "Second Page Item",
+                        "quantity": 1,
+                        "amount": 2000,
+                        "price": {"unit_amount": 2000},
+                    }
+                ],
+            },
+        ) as retry_list_lines:
+            retry_resp = api_client.post(
+                reverse("stripe-webhook"),
+                data=json.dumps(failed_page),
+                content_type="application/json",
+            )
+            assert retry_resp.status_code == 200
+            retry_list_lines.assert_called_once_with(
+                "in_paged_err", starting_after="il_err_1", limit=100
+            )
+
+            # Duplicate delivery after commit stays idempotent.
+            dup_resp = api_client.post(
+                reverse("stripe-webhook"),
+                data=json.dumps(failed_page),
+                content_type="application/json",
+            )
+            assert dup_resp.status_code == 200
+            assert retry_list_lines.call_count == 1
+
+        retried_inv = Invoices.get(stripe_invoice_id="in_paged_err")
+        assert [item["description"] for item in retried_inv.line_items] == [
+            "First Page Item",
+            "Second Page Item",
+        ]
+        assert payments.filter(stripe_charge_id="ch_paged_err").count() == 1
+        assert stripe_events.filter(event_id="evt_paged_err").count() == 1
+
+        api_client.force_authenticate(user=self.customer)
+        retried_dl = api_client.get(
+            reverse("invoice-download", kwargs={"pk": retried_inv.pk})
+        )
+        assert retried_dl.status_code == 200
+        retried_text = extract_pdf_text(_read_streaming_bytes(retried_dl))
+        assert "First Page Item" in retried_text
+        assert "Second Page Item" in retried_text
+        assert "$50.00" in retried_text
 
     def test_settlement_preserves_original_billed_organization(
         self, api_client: Any

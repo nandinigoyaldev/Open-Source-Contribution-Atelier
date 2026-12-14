@@ -65,6 +65,10 @@ def _cents_to_decimal(value):
     return (Decimal(str(value)) / Decimal("100")).quantize(Decimal("0.01"))
 
 
+class InvoiceLinePaginationError(RuntimeError):
+    """Raised when fetching paginated Stripe invoice line items fails."""
+
+
 def _fetch_all_invoice_lines(invoice):
     """Return all Stripe invoice line items, fetching extra pages only when has_more is set."""
     lines_obj = invoice.get("lines")
@@ -73,10 +77,19 @@ def _fetch_all_invoice_lines(invoice):
     lines = list(lines_obj.get("data") or [])
     has_more = bool(lines_obj.get("has_more"))
     invoice_id = invoice.get("id")
-    if not has_more or not invoice_id or not lines:
+    if not has_more:
         return lines
+    if not invoice_id or not lines:
+        raise InvoiceLinePaginationError(
+            f"Cannot paginate line items for invoice {invoice_id or '<unknown>'}: missing invoice id or initial cursor"
+        )
 
     last_id = lines[-1].get("id") if isinstance(lines[-1], dict) else None
+    if not last_id:
+        raise InvoiceLinePaginationError(
+            f"Cannot paginate line items for invoice {invoice_id}: missing line cursor id"
+        )
+
     max_pages = 50
     pages = 0
     while has_more and last_id and pages < max_pages:
@@ -98,22 +111,37 @@ def _fetch_all_invoice_lines(invoice):
                 invoice_id,
                 exc,
             )
-            break
+            raise InvoiceLinePaginationError(
+                f"Failed to fetch paginated line items for invoice {invoice_id}"
+            ) from exc
 
         raw_page_data: Any = page_dict.get("data") or []
         page_data = (
             list(raw_page_data) if isinstance(raw_page_data, (list, tuple)) else []
         )
+        has_more = bool(page_dict.get("has_more"))
         if not page_data:
+            if has_more:
+                raise InvoiceLinePaginationError(
+                    f"Stripe returned an empty line-item page with has_more=True for invoice {invoice_id}"
+                )
             break
         lines.extend(page_data)
         next_last_id = (
             page_data[-1].get("id") if isinstance(page_data[-1], dict) else None
         )
-        has_more = bool(page_dict.get("has_more"))
+        if has_more and (not next_last_id or next_last_id == last_id):
+            raise InvoiceLinePaginationError(
+                f"Stripe pagination cursor stalled for invoice {invoice_id}"
+            )
         if not next_last_id or next_last_id == last_id:
             break
         last_id = next_last_id
+
+    if has_more:
+        raise InvoiceLinePaginationError(
+            f"Exceeded max pagination pages while fetching line items for invoice {invoice_id}"
+        )
 
     return lines
 
