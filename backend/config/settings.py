@@ -610,6 +610,16 @@ GRAPHQL_MAX_COMPLEXITY = int(os.getenv("GRAPHQL_MAX_COMPLEXITY", "1000"))
 GRAPHQL_MAX_VARIABLES_BYTES = int(os.getenv("GRAPHQL_MAX_VARIABLES_BYTES", "16384"))
 GRAPHQL_MAX_RESPONSE_BYTES = int(os.getenv("GRAPHQL_MAX_RESPONSE_BYTES", "1048576"))
 
+# Persisted queries: production serves only allowlisted ids, raw queries are a
+# dev escape hatch (defaults to DEBUG). See apps/graphql_gateway/persisted_queries.py.
+GRAPHQL_ALLOW_RAW_QUERIES = (
+    os.getenv("GRAPHQL_ALLOW_RAW_QUERIES", str(DEBUG)).lower() == "true"
+)
+GRAPHQL_PERSISTED_QUERIES_FILE = os.getenv(
+    "GRAPHQL_PERSISTED_QUERIES_FILE",
+    str(BASE_DIR / "apps" / "graphql_gateway" / "persisted_queries.json"),
+)
+
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
