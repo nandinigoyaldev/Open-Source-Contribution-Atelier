@@ -1,4 +1,8 @@
 {
+  "notFound": {
+    "suggestions": "¿Quisiste decir?",
+    "search": "Buscar en el atelier"
+  },
   "landing": {
     "authorized_access_only": "SOLO ACCESO AUTORIZADO 🔒",
     "contributor": "Colaborador",

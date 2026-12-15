@@ -1,8 +1,15 @@
 import React, { lazy } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import {
+  createRoutesFromElements,
+  Navigate,
+  Route,
+  useRoutes,
+  type RouteObject,
+} from "react-router-dom";
 
 import { AppLayout } from "../components/layout/AppLayout";
 import { PublicLayout } from "../components/layout/PublicLayout";
+import { NotFoundPage } from "../pages/NotFoundPage";
 import { GitTerminal } from "../components/ui/GitTerminal";
 import SkeletonLesson from "../components/ui/skeletons/SkeletonLesson";
 import { TerminalReplay } from "../components/ui/TerminalReplay";
@@ -90,12 +97,6 @@ const LessonPage = lazy(() =>
 const LessonCollaboratePage = lazy(() =>
   import("../pages/LessonCollaboratePage").then((module) => ({
     default: module.LessonCollaboratePage,
-  })),
-);
-
-const NotFoundPage = lazy(() =>
-  import("../pages/NotFoundPage").then((module) => ({
-    default: module.NotFoundPage,
   })),
 );
 
@@ -479,9 +480,15 @@ function PublicOnlyRoute({ children }: { children: React.ReactNode }) {
   return <RouteSuspenseWrapper>{children}</RouteSuspenseWrapper>;
 }
 
-export function AppRouter() {
+const SearchPage = lazy(() => import("../pages/SearchPage"));
+
+export function MissingRoute() {
+  return <NotFoundPage routes={knownPaths} />;
+}
+
+function routeElements() {
   return (
-    <Routes>
+    <>
       {/* Public Routes with Animation Layout */}
       <Route element={<PublicLayout />}>
         {/* Standalone Route without AppLayout (No Navbar) */}
@@ -571,10 +578,18 @@ export function AppRouter() {
         />
 
         <Route
+          path="/search"
+          element={
+            <RouteSuspenseWrapper>
+              <SearchPage />
+            </RouteSuspenseWrapper>
+          }
+        />
+        <Route
           path="*"
           element={
             <RouteSuspenseWrapper>
-              <NotFoundPage />
+              <MissingRoute />
             </RouteSuspenseWrapper>
           }
         />
@@ -1249,6 +1264,22 @@ export function AppRouter() {
           }
         />
       </Route>
-    </Routes>
+    </>
   );
+}
+
+const routes = createRoutesFromElements(routeElements());
+
+function collectPaths(routes: RouteObject[], parent = ""): string[] {
+  return routes.flatMap(({ path, children }) => {
+    if (!path) return collectPaths(children ?? [], parent);
+    const fullPath = path.startsWith("/") ? path : `${parent}/${path}`;
+    return [fullPath, ...collectPaths(children ?? [], fullPath)];
+  });
+}
+
+const knownPaths = collectPaths(routes);
+
+export function AppRouter() {
+  return useRoutes(routes);
 }

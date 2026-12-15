@@ -1,4 +1,8 @@
 {
+  "notFound": {
+    "suggestions": "Did you mean?",
+    "search": "Search the atelier"
+  },
   "landing": {
     "authorized_access_only": "AUTHORIZED ACCESS ONLY 🔒",
     "contributor": "Contributor",
