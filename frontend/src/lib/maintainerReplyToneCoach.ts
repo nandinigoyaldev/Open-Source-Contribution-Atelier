@@ -4,6 +4,8 @@
  * No paid AI required for v1.
  */
 
+import tonePresetData from "./toneCoachPresets.json";
+
 export type ToneFlagCode =
   | "empty"
   | "any_update_ping"
@@ -80,6 +82,30 @@ export const ETIQUETTE_EXAMPLES: EtiquetteExample[] = [
     tip: "A PR is a conversation, not a delivery drop-off.",
   },
 ];
+
+export type TonePreset = {
+  id: string;
+  label: string;
+  description: string;
+  /** Example reply that seeds the editor; the learner is expected to edit it. */
+  text: string;
+};
+
+/** Tone presets, kept in `toneCoachPresets.json` so copy is edited as data. */
+export const TONE_PRESETS: TonePreset[] = tonePresetData.presets;
+
+/**
+ * Picking a preset replaces the draft, so ask first when the learner has typed
+ * something that is not simply the preset text we last seeded. An empty draft,
+ * or an untouched seeded preset, can be swapped without a prompt.
+ */
+export function shouldConfirmPresetSwitch(
+  draft: string,
+  lastSeededText: string | null,
+): boolean {
+  if (!draft.trim()) return false;
+  return draft !== lastSeededText;
+}
 
 const ANY_UPDATE_RE =
   /\b(any\s+updates?|update\?+|still\s+waiting|bump(?:ing)?|hello\?{2,}|following\s+up\s+again)\b/i;

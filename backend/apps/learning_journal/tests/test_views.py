@@ -72,10 +72,12 @@ class JournalEntryDetailViewTest(BaseJournalTest):
         url = reverse("learning_journal:entry-detail", args=[self.entry.id])
         response = self.client.patch(
             url,
-            {"what_i_learned": "Updated"},
+            {"what_i_learned": "Updated", "version": 1},
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.version, 2)
 
     def test_two_device_concurrent_edit_conflict(self):
         url = reverse("learning_journal:entry-detail", args=[self.entry.id])
