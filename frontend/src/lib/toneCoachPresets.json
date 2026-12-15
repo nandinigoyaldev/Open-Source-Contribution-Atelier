@@ -1,0 +1,22 @@
+{
+  "presets": [
+    {
+      "id": "welcoming",
+      "label": "Welcoming",
+      "description": "Warm and encouraging, good for first-time contributors.",
+      "text": "Hi! Thanks so much for opening this PR — we really appreciate the time you put into it. I left a couple of small suggestions on the naming and the tests. Take your time, and let me know here if anything is unclear. Happy to help you get it merged."
+    },
+    {
+      "id": "concise",
+      "label": "Concise",
+      "description": "Short and direct, with one clear next step.",
+      "text": "Thanks for the PR. Please add a test for the empty-input case and update the changelog, then I'll re-review."
+    },
+    {
+      "id": "firm",
+      "label": "Firm",
+      "description": "Holds a boundary politely when a change is out of scope.",
+      "text": "Thanks for the contribution. This change touches the auth flow, which is outside the scope of this issue, so I can't merge it as it is. Could you move the auth changes into a separate PR and keep this one focused on the bug fix? I'm glad to review both."
+    }
+  ]
+}

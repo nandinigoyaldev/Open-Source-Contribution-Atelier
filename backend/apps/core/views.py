@@ -313,156 +313,74 @@ class DbPoolStatusView(APIView):
         )
 
 
-class DLQListView(APIView):
+class TelemetryStreamExportView(APIView):
     """
-    GET /api/admin/dlq/
+    GET /api/admin/core/telemetry/export/?format=csv|ndjson
+    GET /api/monitoring/telemetry/export/?format=csv|ndjson
 
-    Admin-only inspection endpoint for Celery Dead-Letter Queue entries.
-    Supports filtering by ``task_name``, ``status``, and ``search``.
+    Admin-only streaming export of raw ``PerformanceSample`` telemetry via Django's
+    ``.iterator(chunk_size=1000)``, supporting HTTP ``Range`` resume and SHA-256
+    checksums.
     """
 
     permission_classes = [IsAdminUser]
 
     def get(self, request):
-        from django.db.models import Q
-        from rest_framework.pagination import PageNumberPagination
+        from apps.data_exports import streaming
 
-        from apps.core.models import FailedTaskLedger
-        from apps.core.serializers import FailedTaskLedgerSerializer
-
-        qs = FailedTaskLedger.objects.all()
-
-        task_name = request.query_params.get("task_name")
-        if task_name:
-            qs = qs.filter(task_name__icontains=task_name.strip())
-
-        dlq_status = request.query_params.get("status")
-        if dlq_status:
-            qs = qs.filter(status=dlq_status.strip().lower())
-
-        search = request.query_params.get("search")
-        if search:
-            term = search.strip()
-            qs = qs.filter(
-                Q(task_id__icontains=term)
-                | Q(task_name__icontains=term)
-                | Q(exception_type__icontains=term)
-                | Q(exception_message__icontains=term)
-                | Q(correlation_id__icontains=term)
+        try:
+            export_format, chunk_size, since, until, after_pk = (
+                streaming.parse_export_request_params(request, default_format="ndjson")
             )
-
-        paginator = PageNumberPagination()
-        paginator.page_size = min(
-            max(1, int(request.query_params.get("page_size", 25))), 100
-        )
-        page = paginator.paginate_queryset(qs, request, view=self)
-        serializer = FailedTaskLedgerSerializer(page, many=True)
-        return paginator.get_paginated_response(serializer.data)
-
-
-class DLQReplayView(APIView):
-    """
-    POST /api/admin/dlq/{task_id}/replay/
-
-    Re-enqueues a failed Celery task from the Dead-Letter Queue ledger.
-    Accepts optional sanitized ``args`` / ``kwargs`` overrides in request body.
-    """
-
-    permission_classes = [IsAdminUser]
-
-    def post(self, request, task_id: str):
-        from django.shortcuts import get_object_or_404
-
-        from apps.core.dlq import replay_dead_letter_entry
-        from apps.core.models import AdminAuditLog, FailedTaskLedger
-        from apps.core.serializers import FailedTaskLedgerSerializer
-
-        entry = get_object_or_404(FailedTaskLedger, task_id=task_id)
-
-        override_args = (
-            request.data.get("args") if isinstance(request.data, dict) else None
-        )
-        override_kwargs = (
-            request.data.get("kwargs") if isinstance(request.data, dict) else None
-        )
-        if override_args is not None and not isinstance(override_args, list):
+        except ValueError as exc:
             return Response(
-                {"error": "invalid_args", "detail": "'args' must be a JSON list."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        if override_kwargs is not None and not isinstance(override_kwargs, dict):
-            return Response(
-                {
-                    "error": "invalid_kwargs",
-                    "detail": "'kwargs' must be a JSON object.",
-                },
+                {"error": "invalid_parameters", "detail": str(exc)},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        ok, message, new_task_id = replay_dead_letter_entry(
-            entry,
-            override_args=override_args,
-            override_kwargs=override_kwargs,
-        )
-        if not ok:
+        queryset = PerformanceSample.objects.all()
+        view_name = request.query_params.get("view_name")
+        if view_name:
+            queryset = queryset.filter(view_name=view_name)
+        method = request.query_params.get("method")
+        if method:
+            queryset = queryset.filter(method__iexact=method)
+
+        try:
+            queryset = streaming.apply_stream_filters(
+                queryset,
+                time_field="timestamp",
+                since=since,
+                until=until,
+                after_pk=after_pk,
+            )
+        except ValueError as exc:
             return Response(
-                {"error": "task_not_registered", "detail": message},
+                {"error": "invalid_parameters", "detail": str(exc)},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        AdminAuditLog.objects.create(
-            actor=request.user,
-            action="dlq.replay",
-            target_type="FailedTaskLedger",
-            target_id=entry.task_id,
-            details={
-                "task_name": entry.task_name,
-                "replayed_task_id": new_task_id,
-                "replayed_count": entry.replayed_count,
-            },
-        )
-        return Response(
-            {
-                "status": "replayed",
-                "message": message,
-                "task_id": entry.task_id,
-                "replayed_task_id": new_task_id,
-                "entry": FailedTaskLedgerSerializer(entry).data,
-            },
-            status=status.HTTP_202_ACCEPTED,
-        )
-
-
-class DLQPurgeView(APIView):
-    """
-    DELETE /api/admin/dlq/{task_id}/purge/
-
-    Permanently removes a failed task entry from the Dead-Letter Queue ledger.
-    """
-
-    permission_classes = [IsAdminUser]
-
-    def delete(self, request, task_id: str):
-        from django.shortcuts import get_object_or_404
-
-        from apps.core.models import AdminAuditLog, FailedTaskLedger
-
-        entry = get_object_or_404(FailedTaskLedger, task_id=task_id)
-        task_name = entry.task_name
-        entry.delete()
-
-        AdminAuditLog.objects.create(
-            actor=request.user,
-            action="dlq.purge",
-            target_type="FailedTaskLedger",
-            target_id=task_id,
-            details={"task_name": task_name},
-        )
-        return Response(
-            {
-                "status": "purged",
-                "task_id": task_id,
-                "task_name": task_name,
-            },
-            status=status.HTTP_200_OK,
+        columns = [
+            "id",
+            "view_name",
+            "method",
+            "duration_ms",
+            "db_query_count",
+            "db_duration_ms",
+            "cache_hits",
+            "cache_misses",
+            "serialization_ms",
+            "timestamp",
+            "user_id",
+        ]
+        queryset = queryset.order_by("timestamp", "id").values(*columns)
+        stamp = timezone.now().strftime("%Y%m%dT%H%M%SZ")
+        return streaming.streaming_queryset_response(
+            queryset,
+            request=request,
+            columns=columns,
+            export_format=export_format,
+            filename=f"raw_telemetry_{stamp}.{export_format}",
+            chunk_size=chunk_size,
+            extra_metadata={"dataset": "performance_samples"},
         )
