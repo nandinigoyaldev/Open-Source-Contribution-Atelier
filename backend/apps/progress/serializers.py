@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from .constants import MAX_BULK_PROGRESS_BATCH_SIZE
 from .models import (
     Badge,
     Certificate,
@@ -138,6 +139,46 @@ class BulkLessonProgressSerializer(serializers.Serializer):
 
 class BulkSyncSerializer(serializers.Serializer):
     lessons = BulkLessonProgressSerializer(many=True)
+
+
+class BulkProgressMeItemSerializer(serializers.Serializer):
+    lesson_slug = serializers.SlugField(help_text="Slug of the lesson")
+    score = serializers.IntegerField(
+        default=100, min_value=0, help_text="Numeric score"
+    )
+    completed = serializers.BooleanField(
+        default=True, help_text="Whether the lesson is completed"
+    )
+    client_timestamp = serializers.IntegerField(
+        required=False,
+        allow_null=True,
+        help_text="Client timestamp, stored with the sync record",
+    )
+    expected_version = serializers.IntegerField(
+        required=False,
+        allow_null=True,
+        min_value=0,
+        help_text=EXPECTED_VERSION_HELP,
+    )
+    idempotency_key = serializers.CharField(
+        max_length=255,
+        required=False,
+        allow_null=True,
+        allow_blank=False,
+        help_text="Client-generated idempotency key per completion attempt",
+    )
+
+
+class BulkProgressMeSerializer(serializers.Serializer):
+    items = serializers.ListField(
+        child=serializers.JSONField(allow_null=True),
+        min_length=1,
+        max_length=MAX_BULK_PROGRESS_BATCH_SIZE,
+        help_text=(
+            "Bounded batch of lesson progress records "
+            f"(1 to {MAX_BULK_PROGRESS_BATCH_SIZE} items)."
+        ),
+    )
 
 
 class CertificateVerificationSerializer(serializers.ModelSerializer):

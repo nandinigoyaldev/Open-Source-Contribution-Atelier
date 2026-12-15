@@ -1,6 +1,7 @@
 import React from "react";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { BrowserRouter } from "react-router-dom";
+import { afterEach, beforeEach, vi } from "vitest";
 import { RegexPlayground } from "../RegexPlayground";
 import { formatFlags, PRESETS, CHEAT_SHEET } from "../regex/patternLibrary";
 import type { RegexFlags } from "../regex/types";
@@ -111,5 +112,96 @@ describe("RegexPlayground", () => {
     const input = screen.getByPlaceholderText("Enter regex pattern...");
     fireEvent.change(input, { target: { value: "[invalid" } });
     expect(screen.getByText(/Invalid/)).toBeInTheDocument();
+  });
+
+  it("reset button is disabled when already at defaults", () => {
+    renderWithRouter(<RegexPlayground />);
+    expect(
+      screen.getByRole("button", { name: "Reset to defaults" })
+    ).toBeDisabled();
+  });
+
+  it("resets pattern, flags and test string to defaults when clicked", () => {
+    renderWithRouter(<RegexPlayground />);
+    const patternInput = screen.getByPlaceholderText("Enter regex pattern...");
+    const testStringInput = screen.getByPlaceholderText(
+      "Enter test string to match against..."
+    );
+    const flagI = screen.getByText("i");
+    const resetButton = screen.getByRole("button", {
+      name: "Reset to defaults",
+    });
+
+    // Change the pattern, a flag and the test string
+    fireEvent.change(patternInput, { target: { value: "hello" } });
+    fireEvent.click(flagI);
+    fireEvent.change(testStringInput, { target: { value: "hello world" } });
+    expect(resetButton).toBeEnabled();
+    expect(flagI.className).toContain("bg-primary");
+
+    // Reset and check the defaults are restored
+    fireEvent.click(resetButton);
+    expect(patternInput).toHaveValue("");
+    expect(testStringInput).toHaveValue("");
+    expect(flagI.className).not.toContain("bg-primary");
+    expect(resetButton).toBeDisabled();
+  });
+});
+
+describe("RegexPlayground copy actions", () => {
+  const writeText = vi.fn();
+
+  beforeEach(() => {
+    writeText.mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    writeText.mockClear();
+  });
+
+  function typePatternAndTestString() {
+    renderWithRouter(<RegexPlayground />);
+    fireEvent.change(screen.getByPlaceholderText("Enter regex pattern..."), {
+      target: { value: "\\d+" },
+    });
+    fireEvent.change(
+      screen.getByPlaceholderText("Enter test string to match against..."),
+      { target: { value: "abc 123 def 456" } },
+    );
+  }
+
+  it("copies the compiled pattern", async () => {
+    typePatternAndTestString();
+    fireEvent.click(screen.getByRole("button", { name: "Copy pattern" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("/\\d+/g"));
+  });
+
+  it("copies the current match list", async () => {
+    typePatternAndTestString();
+    fireEvent.click(screen.getByRole("button", { name: "Copy matches" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("123\n456"));
+  });
+
+  it("disables Copy matches when there are no matches", () => {
+    renderWithRouter(<RegexPlayground />);
+    expect(
+      screen.getByRole("button", { name: "Copy matches" }),
+    ).toBeDisabled();
+  });
+
+  it("shows Copy failed when the clipboard rejects", async () => {
+    writeText.mockRejectedValue(
+      new DOMException("Denied", "NotAllowedError"),
+    );
+    typePatternAndTestString();
+    fireEvent.click(screen.getByRole("button", { name: "Copy pattern" }));
+    expect(
+      await screen.findByRole("button", { name: "Copy failed" }),
+    ).toBeInTheDocument();
   });
 });
