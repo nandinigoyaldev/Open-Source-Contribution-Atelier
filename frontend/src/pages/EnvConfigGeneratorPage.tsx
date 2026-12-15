@@ -10,6 +10,12 @@ import {
 import {
   buildBackendEnv,
   buildFrontendEnv,
+  appendCustomEnvVariables,
+  canDownloadEnv,
+  getDuplicateEnvKeys,
+  getDuplicateEnvKeysInContent,
+  mergeDuplicateEnvRows,
+  type EnvVariableRow,
   generateSecretKey,
   getPlaceholderWarnings,
   getQuoteIssues,
@@ -19,11 +25,13 @@ import { ApplicationSection } from "../features/envConfig/components/Application
 import { DatabaseSection } from "../features/envConfig/components/DatabaseSection";
 import { OAuthSection } from "../features/envConfig/components/OAuthSection";
 import { PreviewPanel } from "../features/envConfig/components/PreviewPanel";
+import { CustomVariablesSection } from "../features/envConfig/components/CustomVariablesSection";
 import { RedisSection } from "../features/envConfig/components/RedisSection";
 
 export function EnvConfigGeneratorPage() {
   const [config, setConfig] = useState<ConfigState>(DEFAULT_CONFIG);
   const [activeTab, setActiveTab] = useState<EnvTarget>("backend");
+  const [customRows, setCustomRows] = useState<EnvVariableRow[]>([]);
   const [copiedBackend, setCopiedBackend] = useState(false);
   const [copiedFrontend, setCopiedFrontend] = useState(false);
 
@@ -36,10 +44,25 @@ export function EnvConfigGeneratorPage() {
     toast.success("Generated new 48-character Django SECRET_KEY");
   };
 
-  const backendEnv = useMemo(() => buildBackendEnv(config), [config]);
+  const backendEnv = useMemo(
+    () => appendCustomEnvVariables(buildBackendEnv(config), customRows),
+    [config, customRows],
+  );
   const frontendEnv = useMemo(() => buildFrontendEnv(config), [config]);
   const warnings = useMemo(() => getPlaceholderWarnings(config), [config]);
   const quoteIssues = useMemo(() => getQuoteIssues(config), [config]);
+  const backendDuplicateKeys = useMemo(
+    () => getDuplicateEnvKeysInContent(backendEnv),
+    [backendEnv],
+  );
+  const frontendDuplicateKeys = useMemo(
+    () => getDuplicateEnvKeysInContent(frontendEnv),
+    [frontendEnv],
+  );
+  const customDuplicateKeys = useMemo(
+    () => getDuplicateEnvKeys(customRows),
+    [customRows],
+  );
 
   const handleCopy = (type: EnvTarget) => {
     const text = type === "backend" ? backendEnv : frontendEnv;
@@ -56,6 +79,9 @@ export function EnvConfigGeneratorPage() {
   };
 
   const handleDownload = (type: EnvTarget) => {
+    if (!canDownloadEnv(type === "backend" ? backendEnv : frontendEnv)) {
+      return;
+    }
     const text = type === "backend" ? backendEnv : frontendEnv;
     const filename = type === "backend" ? "backend.env" : "frontend.env";
     const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
@@ -70,7 +96,14 @@ export function EnvConfigGeneratorPage() {
     toast.success(`Downloaded ${filename}`);
   };
 
+  const canDownloadBoth =
+    canDownloadEnv(backendEnv) && canDownloadEnv(frontendEnv);
+  const combinedDuplicateKeys = [
+    ...new Set([...backendDuplicateKeys, ...frontendDuplicateKeys]),
+  ];
+
   const handleDownloadBoth = () => {
+    if (!canDownloadBoth) return;
     handleDownload("backend");
     setTimeout(() => handleDownload("frontend"), 300);
   };
@@ -99,6 +132,12 @@ export function EnvConfigGeneratorPage() {
 
         <div className="flex items-center gap-2 flex-wrap">
           <button
+            disabled={!canDownloadBoth}
+            title={
+              canDownloadBoth
+                ? undefined
+                : `Download blocked: duplicate key(s) ${combinedDuplicateKeys.join(", ")}. Rename or remove duplicate rows first.`
+            }
             onClick={handleDownloadBoth}
             className="flex items-center gap-2 px-4 py-2.5 bg-accent text-white font-bold text-xs rounded-xl hover:bg-accent/90 transition-all shadow-card-sm"
           >
@@ -120,12 +159,24 @@ export function EnvConfigGeneratorPage() {
           <RedisSection config={config} updateConfig={updateConfig} />
           <OAuthSection config={config} updateConfig={updateConfig} />
           <AiSection config={config} updateConfig={updateConfig} />
+          <CustomVariablesSection
+            rows={customRows}
+            duplicateKeys={backendDuplicateKeys}
+            customDuplicateKeys={customDuplicateKeys}
+            onChange={setCustomRows}
+            onMergeDuplicates={() =>
+              setCustomRows((rows) => mergeDuplicateEnvRows(rows))
+            }
+          />
         </div>
 
         {/* Right Column: Live Code Preview & Export Panel (5 cols) */}
         <PreviewPanel
           warnings={warnings}
           quoteIssues={quoteIssues}
+          backendDuplicateKeys={backendDuplicateKeys}
+          frontendDuplicateKeys={frontendDuplicateKeys}
+          customDuplicateKeys={customDuplicateKeys}
           activeTab={activeTab}
           onTabChange={setActiveTab}
           backendEnv={backendEnv}

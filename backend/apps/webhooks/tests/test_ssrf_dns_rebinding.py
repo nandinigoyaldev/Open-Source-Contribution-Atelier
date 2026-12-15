@@ -16,12 +16,15 @@ if not settings.configured:
             "django.contrib.auth",
             "apps.webhooks",
         ],
-        DATABASES={"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}},
+        DATABASES={
+            "default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}
+        },
     )
     django.setup()
 
 import pytest
 import requests
+
 from apps.webhooks.services.safe_client import (
     BlockedIPError,
     DNSResolutionError,
@@ -49,20 +52,20 @@ class TestSSRFIPValidation:
             "192.168.1.254",
             "169.254.169.254",  # AWS / Cloud Metadata
             "169.254.169.250",  # Azure Metadata
-            "169.254.1.1",      # Link-local
+            "169.254.1.1",  # Link-local
             "0.0.0.0",
-            "100.64.0.1",       # CGNAT
-            "192.0.2.1",        # TEST-NET-1
-            "198.51.100.1",     # TEST-NET-2
-            "203.0.113.1",      # TEST-NET-3
-            "224.0.0.1",        # Multicast
-            "240.0.0.1",        # Reserved
+            "100.64.0.1",  # CGNAT
+            "192.0.2.1",  # TEST-NET-1
+            "198.51.100.1",  # TEST-NET-2
+            "203.0.113.1",  # TEST-NET-3
+            "224.0.0.1",  # Multicast
+            "240.0.0.1",  # Reserved
             "255.255.255.255",
-            "::1",              # IPv6 loopback
-            "fe80::1",          # IPv6 link-local
-            "fc00::1",          # IPv6 ULA
-            "fd00:ec2::254",    # AWS IPv6 IMDS
-            "::ffff:127.0.0.1", # IPv4-mapped IPv6 loopback
+            "::1",  # IPv6 loopback
+            "fe80::1",  # IPv6 link-local
+            "fc00::1",  # IPv6 ULA
+            "fd00:ec2::254",  # AWS IPv6 IMDS
+            "::ffff:127.0.0.1",  # IPv4-mapped IPv6 loopback
             "::ffff:169.254.169.254",  # IPv4-mapped IPv6 metadata
             "::ffff:10.0.0.1",  # IPv4-mapped IPv6 private
         ],
@@ -114,10 +117,15 @@ class TestSSRFHostnameAndSchemeValidation:
 
     def test_dns_resolution_failure(self):
         with (
-            patch("socket.getaddrinfo", side_effect=socket.gaierror(-2, "Name or service not known")),
+            patch(
+                "socket.getaddrinfo",
+                side_effect=socket.gaierror(-2, "Name or service not known"),
+            ),
             pytest.raises(DNSResolutionError),
         ):
-            SafeHTTPClient.validate_url("https://this-domain-does-not-exist-at-all-12345.com/webhook")
+            SafeHTTPClient.validate_url(
+                "https://this-domain-does-not-exist-at-all-12345.com/webhook"
+            )
 
     def test_dns_resolving_to_private_ip_is_blocked(self):
         mock_addr = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("192.168.1.50", 443))]
@@ -128,7 +136,9 @@ class TestSSRFHostnameAndSchemeValidation:
             SafeHTTPClient.validate_url("https://malicious-dns.com/webhook")
 
     def test_dns_resolving_to_metadata_ip_is_blocked(self):
-        mock_addr = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("169.254.169.254", 80))]
+        mock_addr = [
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("169.254.169.254", 80))
+        ]
         with (
             patch("socket.getaddrinfo", return_value=mock_addr),
             pytest.raises(BlockedIPError),
@@ -151,14 +161,20 @@ class TestDNSRebindingAndPinning:
     """Tests asserting IP pinning prevents DNS rebinding (TOCTOU) attacks."""
 
     @patch("requests.Session.request")
-    def test_pinned_ip_used_in_request_url_and_host_header_preserved(self, mock_session_request):
+    def test_pinned_ip_used_in_request_url_and_host_header_preserved(
+        self, mock_session_request
+    ):
         mock_resp = MagicMock(spec=requests.Response)
         mock_resp.status_code = 200
         mock_session_request.return_value = mock_resp
 
-        mock_addr = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))]
+        mock_addr = [
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))
+        ]
         with patch("socket.getaddrinfo", return_value=mock_addr):
-            resp = SafeHTTPClient.post("https://example.com/webhook", data=b'{"test": 1}')
+            resp = SafeHTTPClient.post(
+                "https://example.com/webhook", data=b'{"test": 1}'
+            )
             assert resp.status_code == 200
 
             _, call_kwargs = mock_session_request.call_args
@@ -171,7 +187,15 @@ class TestDNSRebindingAndPinning:
 
     def test_payload_size_limit_enforced(self):
         huge_payload = b"A" * (1024 * 1024 + 50)
-        with pytest.raises(PayloadTooLargeError):
+        # The URL is checked (and its name resolved) before the size, so pin
+        # the lookup: the test must not depend on a real DNS server.
+        mock_addr = [
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))
+        ]
+        with (
+            patch("socket.getaddrinfo", return_value=mock_addr),
+            pytest.raises(PayloadTooLargeError),
+        ):
             SafeHTTPClient.post("https://example.com/webhook", data=huge_payload)
 
 
@@ -196,14 +220,18 @@ class TestTaskAndDLQIntegration:
         mock_delivery.event_type = "test.event"
 
         mock_delivery_mgr.get.return_value = mock_delivery
-        mock_delivery_mgr.filter.return_value.exclude.return_value.update.return_value = 1
+        mock_delivery_mgr.filter.return_value.exclude.return_value.update.return_value = (
+            1
+        )
 
         deliver_webhook(101)
 
         assert mock_delivery.status == "dead"
         assert "SSRF Blocked" in mock_delivery.response_body
         mock_delivery.save.assert_called()
-        mock_dlq.assert_called_once_with(mock_delivery, reason=mock_delivery.response_body)
+        mock_dlq.assert_called_once_with(
+            mock_delivery, reason=mock_delivery.response_body
+        )
 
     @patch("apps.webhooks.tasks._move_to_dlq")
     @patch("apps.webhooks.tasks.WebhookDeliveryLog.objects.create")
@@ -223,7 +251,9 @@ class TestTaskAndDLQIntegration:
         mock_delivery.event_type = "test.event"
 
         mock_delivery_mgr.get.return_value = mock_delivery
-        mock_delivery_mgr.filter.return_value.exclude.return_value.update.return_value = 1
+        mock_delivery_mgr.filter.return_value.exclude.return_value.update.return_value = (
+            1
+        )
 
         deliver_webhook(102)
 

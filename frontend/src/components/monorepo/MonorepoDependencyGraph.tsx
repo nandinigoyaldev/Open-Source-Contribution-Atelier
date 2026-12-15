@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   ZoomIn,
   ZoomOut,
+  Maximize,
   ArrowRight,
   ShieldAlert,
   Sliders,
@@ -161,8 +162,21 @@ export function MonorepoDependencyGraph() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [zoomLevel, setZoomLevel] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
   const [activeTab, setActiveTab] = useState<"graph" | "editor">("graph");
   const svgRef = useRef<SVGSVGElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    panX: number;
+    panY: number;
+    moved: boolean;
+  } | null>(null);
+  // A drag that moved should not also select the node under the pointer.
+  const suppressClickRef = useRef(false);
 
   // Parse the manifest. Pure: the error and warnings come back with the packages instead of being
   // set as state from inside the memo.
@@ -204,6 +218,74 @@ export function MonorepoDependencyGraph() {
     document.body.appendChild(downloadLink);
     downloadLink.click();
     document.body.removeChild(downloadLink);
+  };
+
+  const zoomIn = () => setZoomLevel((z) => Math.min(z + 0.15, MAX_ZOOM));
+  const zoomOut = () => setZoomLevel((z) => Math.max(z - 0.15, MIN_ZOOM));
+
+  const resetView = () => {
+    setZoomLevel(1);
+    setPan({ x: 0, y: 0 });
+  };
+
+  // Fit the whole graph inside the viewport. The SVG keeps a 650px minimum
+  // width, so on narrower screens scale down until it fits; otherwise 100%.
+  const fitToView = () => {
+    const width = viewportRef.current?.clientWidth ?? 0;
+    const fitZoom = width > 0 ? Math.min(1, width / 650) : 1;
+    setZoomLevel(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, fitZoom)));
+    setPan({ x: 0, y: 0 });
+  };
+
+  // Drag to pan with mouse or touch (pointer events cover both).
+  const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      panX: pan.x,
+      panY: pan.y,
+      moved: false,
+    };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+
+  const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const dx = event.clientX - drag.startX;
+    const dy = event.clientY - drag.startY;
+    if (!drag.moved && Math.hypot(dx, dy) > 4) {
+      drag.moved = true;
+      setIsDragging(true);
+    }
+    if (drag.moved) {
+      setPan({ x: drag.panX + dx, y: drag.panY + dy });
+    }
+  };
+
+  const endDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (drag.moved) suppressClickRef.current = true;
+    dragRef.current = null;
+    setIsDragging(false);
+  };
+
+  const handleViewportKeyDown = (
+    event: React.KeyboardEvent<HTMLDivElement>,
+  ) => {
+    if (event.key === "+" || event.key === "=") {
+      event.preventDefault();
+      zoomIn();
+    } else if (event.key === "-" || event.key === "_") {
+      event.preventDefault();
+      zoomOut();
+    } else if (event.key === "0") {
+      event.preventDefault();
+      resetView();
+    }
   };
 
   const selectedNode = parsedPackages.find((n) => n.id === selectedNodeId);
@@ -440,9 +522,7 @@ export function MonorepoDependencyGraph() {
                       type="button"
                       aria-label="Zoom in"
                       disabled={zoomLevel >= MAX_ZOOM}
-                      onClick={() =>
-                        setZoomLevel((z) => Math.min(z + 0.15, MAX_ZOOM))
-                      }
+                      onClick={zoomIn}
                       className="p-1 hover:bg-black/10 dark:hover:bg-white/10 rounded text-text dark:text-[#f0ebe2] disabled:opacity-40"
                     >
                       <ZoomIn className="w-4 h-4" aria-hidden="true" />
@@ -458,12 +538,19 @@ export function MonorepoDependencyGraph() {
                       type="button"
                       aria-label="Zoom out"
                       disabled={zoomLevel <= MIN_ZOOM}
-                      onClick={() =>
-                        setZoomLevel((z) => Math.max(z - 0.15, MIN_ZOOM))
-                      }
+                      onClick={zoomOut}
                       className="p-1 hover:bg-black/10 dark:hover:bg-white/10 rounded text-text dark:text-[#f0ebe2] disabled:opacity-40"
                     >
                       <ZoomOut className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Fit graph to view"
+                      title="Fit graph to view"
+                      onClick={fitToView}
+                      className="p-1 hover:bg-black/10 dark:hover:bg-white/10 rounded text-text dark:text-[#f0ebe2]"
+                    >
+                      <Maximize className="w-4 h-4" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -486,14 +573,40 @@ export function MonorepoDependencyGraph() {
                     <p>{parseError}</p>
                   </div>
                 ) : (
-                  <div className="w-full h-[450px] relative overflow-hidden flex items-center justify-center">
+                  <div
+                    ref={viewportRef}
+                    tabIndex={0}
+                    role="group"
+                    aria-label="Graph viewport. Drag to pan. Press plus or minus to zoom, 0 to reset the view."
+                    onPointerDown={handlePointerDown}
+                    onPointerMove={handlePointerMove}
+                    onPointerUp={endDrag}
+                    onPointerCancel={endDrag}
+                    onClickCapture={(event) => {
+                      if (suppressClickRef.current) {
+                        suppressClickRef.current = false;
+                        event.preventDefault();
+                        event.stopPropagation();
+                      }
+                    }}
+                    onKeyDown={handleViewportKeyDown}
+                    className={`w-full h-[450px] relative overflow-hidden flex items-center justify-center touch-none focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                      isDragging ? "cursor-grabbing" : "cursor-grab"
+                    }`}
+                  >
                     <svg
                       ref={svgRef}
                       role="group"
                       aria-label={`Package dependency graph with ${parsedPackages.length} packages and ${circularCycles.length} circular ${circularCycles.length === 1 ? "loop" : "loops"}`}
-                      className="w-full h-full min-w-[650px] min-h-[420px] transition-transform duration-300"
+                      className={`w-full h-full min-w-[650px] min-h-[420px] ${
+                        isDragging
+                          ? ""
+                          : "motion-safe:transition-transform motion-safe:duration-300"
+                      }`}
                       viewBox="0 0 700 480"
-                      style={{ transform: `scale(${zoomLevel})` }}
+                      style={{
+                        transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoomLevel})`,
+                      }}
                     >
                       <defs>
                         <marker
@@ -675,7 +788,10 @@ export function MonorepoDependencyGraph() {
                       Circular Edge
                     </span>
                   </div>
-                  <span>Click node to view dependency details</span>
+                  <span>
+                    Drag to pan · +/− to zoom · 0 to reset · Click a node for
+                    details
+                  </span>
                 </div>
               </div>
             )}
