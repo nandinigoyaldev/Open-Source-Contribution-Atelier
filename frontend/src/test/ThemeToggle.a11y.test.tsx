@@ -42,7 +42,7 @@ describe("ThemeToggle a11y", () => {
     mockTheme = "dark";
     const { rerender } = render(<ThemeToggle />);
     expect(
-      screen.getByRole("button", { name: "Switch to light mode" }),
+      screen.getByRole("button", { name: "Switch to system mode" }),
     ).toHaveAttribute("aria-pressed", "true");
 
     mockTheme = "high-contrast";
@@ -50,6 +50,25 @@ describe("ThemeToggle a11y", () => {
     expect(
       screen.getByRole("button", { name: "Turn off high contrast mode" }),
     ).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("labels the system mode step of the cycle", () => {
+    mockTheme = "dark";
+    const { rerender } = render(<ThemeToggle />);
+    expect(
+      screen.getByRole("button", { name: "Switch to system mode" }),
+    ).toBeInTheDocument();
+
+    mockTheme = "system";
+    rerender(<ThemeToggle />);
+    const systemButton = screen.getByRole("button", {
+      name: "Switch to light mode",
+    });
+    expect(systemButton).toBeInTheDocument();
+    expect(systemButton).toHaveAttribute(
+      "title",
+      "System mode (click for light)",
+    );
   });
 
   it("invokes theme handlers on click", () => {

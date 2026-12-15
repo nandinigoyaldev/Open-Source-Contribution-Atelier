@@ -1,9 +1,16 @@
 import React from "react";
-import { Sun, Moon } from "lucide-react";
+import { Sun, Moon, Monitor } from "lucide-react";
 
 interface ThemeToggleProps {
-  theme: "light" | "dark";
+  theme: "light" | "dark" | "system" | "high-contrast";
   toggleTheme: () => void;
+}
+
+function themeToggleLabel(theme: ThemeToggleProps["theme"]): string {
+  if (theme === "dark") return "Switch to system mode";
+  if (theme === "system") return "Switch to light mode";
+  if (theme === "high-contrast") return "Switch to light mode";
+  return "Switch to dark mode";
 }
 
 export function ThemeToggle({ theme, toggleTheme }: ThemeToggleProps) {
@@ -11,12 +18,12 @@ export function ThemeToggle({ theme, toggleTheme }: ThemeToggleProps) {
     <button
       onClick={toggleTheme}
       className="theme-toggle"
-      aria-label={
-        theme === "light" ? "Switch to dark mode" : "Switch to light mode"
-      }
-      title={theme === "light" ? "Switch to dark mode" : "Switch to light mode"}
+      aria-label={themeToggleLabel(theme)}
+      title={themeToggleLabel(theme)}
     >
-      {theme === "light" ? (
+      {theme === "system" ? (
+        <Monitor size={20} className="theme-icon" />
+      ) : theme === "light" ? (
         <Moon size={20} className="theme-icon" />
       ) : (
         <Sun size={20} className="theme-icon" />
