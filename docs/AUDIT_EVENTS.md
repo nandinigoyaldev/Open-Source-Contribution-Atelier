@@ -55,6 +55,7 @@ Example event as returned by `GET /api/admin/audit/<id>/` (trimmed):
 | `task_run.retried` | `updated` | `monitoring.taskrun` | `POST /api/admin/celery-task-runs/<id>/retry/` | `task_id`, `task_name`, `from_status`, `to_status`, `retry_count`, `new_task_id`. |
 | `task_run.cancelled` | `updated` | `monitoring.taskrun` | `POST /api/admin/celery-task-runs/<id>/cancel/` | `task_id`, `task_name`, `from_status`, `to_status`, `terminated`. |
 | `task_run.marked_stuck` | `updated` | `monitoring.taskrun` | the stuck-run reaper (no actor) | `task_id`, `task_name`, `from_status`, `to_status`, `lease_expires_at`. |
+| `webhook_delivery.replayed` | `updated` | `webhooks.webhookdelivery` | `POST /api/webhooks/admin/replay/`, one event per delivery that was queued (none for a dry run or a skipped delivery) | `endpoint_id`, `event_type`, `from_status`, `replay_count`, `batch`. |
 
 Notes:
 

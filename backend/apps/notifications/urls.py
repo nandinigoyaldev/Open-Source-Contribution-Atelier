@@ -2,6 +2,7 @@ from django.urls import path
 
 from .views import (
     AdminMetricsView,
+    BulkMarkReadView,
     ChannelPreferencesView,
     DigestAPIView,
     DigestReadView,
@@ -21,6 +22,7 @@ urlpatterns = [
     path("digest/read/", DigestReadView.as_view(), name="notification-digest-read"),
     path("prefs/", NotificationPrefsView.as_view(), name="notification-prefs"),
     path("mark-all-read/", MarkAllReadView.as_view(), name="notification-mark-all"),
+    path("bulk-read/", BulkMarkReadView.as_view(), name="notification-bulk-read"),
     path("<int:pk>/read/", MarkOneReadView.as_view(), name="notification-mark-one"),
     path(
         "<int:pk>/mark-read/", MarkOneReadView.as_view(), name="notification-mark-read"

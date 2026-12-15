@@ -218,6 +218,19 @@ class SoftDeleteManager(models.Manager):
         return self.get_queryset().delete()
 
 
+def _sanitize_markdown_field(instance, field_name: str, kwargs: dict) -> None:
+    """Sanitize a Markdown text field before saving unless excluded by update_fields."""
+    update_fields = kwargs.get("update_fields")
+    if update_fields is None or field_name in update_fields:
+        from apps.content.services.markdown import sanitize_comment_markdown
+
+        setattr(
+            instance,
+            field_name,
+            sanitize_comment_markdown(getattr(instance, field_name)),
+        )
+
+
 class LessonThread(models.Model):
     class DoesNotExist(ObjectDoesNotExist):
         pass
@@ -245,6 +258,10 @@ class LessonThread(models.Model):
                 name="idx_lessonthread_les_del",
             ),
         ]
+
+    def save(self, *args, **kwargs):
+        _sanitize_markdown_field(self, "content", kwargs)
+        super().save(*args, **kwargs)
 
     def delete(self, using=None, keep_parents=False, hard=False):
         # Soft delete by default; restore by toggling `is_deleted`.
@@ -286,6 +303,10 @@ class LessonComment(models.Model):
             ),
         ]
 
+    def save(self, *args, **kwargs):
+        _sanitize_markdown_field(self, "content", kwargs)
+        super().save(*args, **kwargs)
+
     def delete(self, using=None, keep_parents=False, hard=False):
         if hard:
             return super().delete(using=using, keep_parents=keep_parents)  # type: ignore
@@ -319,6 +340,10 @@ class Comment(models.Model):
         indexes = [
             models.Index(fields=["is_deleted"], name="idx_comment_is_deleted"),
         ]
+
+    def save(self, *args, **kwargs):
+        _sanitize_markdown_field(self, "content", kwargs)
+        super().save(*args, **kwargs)
 
     def delete(self, using=None, keep_parents=False, hard=False):
         if hard:
@@ -384,6 +409,10 @@ class LessonFeedback(models.Model):
             models.Index(fields=["lesson", "is_deleted"], name="idx_feedback_les_del"),
             models.Index(fields=["user", "lesson"], name="idx_feedback_user_les"),
         ]
+
+    def save(self, *args, **kwargs):
+        _sanitize_markdown_field(self, "comment", kwargs)
+        super().save(*args, **kwargs)
 
     def delete(self, using=None, keep_parents=False, hard=False):
         if hard:
