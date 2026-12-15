@@ -2,6 +2,8 @@ import React, { useState } from "react";
 import { CreditCard, Calendar, ShieldAlert } from "lucide-react";
 import { useStripeCheckout } from "../../hooks/useStripeCheckout";
 import { fetchApi } from "../../lib/api";
+import { useTranslate } from "../../i18n/useTranslate";
+import { formatDate } from "../../lib/format";
 import toast from "react-hot-toast";
 
 interface SubscriptionData {
@@ -20,6 +22,7 @@ export function SubscriptionStatus({
   subscription,
   onRefresh,
 }: SubscriptionStatusProps) {
+  const { locale } = useTranslate();
   const { openPortal, loading: portalLoading } = useStripeCheckout();
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [canceling, setCanceling] = useState(false);
@@ -92,9 +95,7 @@ export function SubscriptionStatus({
                 </span>
                 <span className="font-bold text-sm text-black dark:text-white flex items-center gap-1.5 mt-0.5">
                   <Calendar size={16} className="text-primary" />
-                  {new Date(
-                    subscription.current_period_end,
-                  ).toLocaleDateString()}
+                  {formatDate(subscription.current_period_end, "PPP", locale)}
                 </span>
               </div>
             )}
@@ -162,8 +163,7 @@ export function SubscriptionStatus({
               <div className="p-3 rounded-xl border-2 border-black dark:border-[#2e2924] bg-yellow-50 dark:bg-yellow-950/20 text-yellow-800 dark:text-yellow-400 text-xs font-bold mb-6">
                 Note: You can still use Pro features during the grace period
                 until{" "}
-                {new Date(subscription.current_period_end).toLocaleDateString()}
-                .
+                {formatDate(subscription.current_period_end, "PPP", locale)}.
               </div>
             )}
 
