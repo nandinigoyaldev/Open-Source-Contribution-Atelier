@@ -29,6 +29,7 @@ _local = threading.local()
 
 READ_AFTER_WRITE_SECONDS = getattr(settings, "READ_AFTER_WRITE_SECONDS", 5)
 REPLICA_DEAD_TIMEOUT = getattr(settings, "REPLICA_DEAD_TIMEOUT", 60)
+DEFAULT_REPLICA_MAX_LAG_SECONDS = 2.0
 
 # Replication lag in seconds on a PostgreSQL standby. pg_last_xact_replay_timestamp() is the time
 # of the last transaction replayed, so on an idle primary it keeps growing even though the standby
@@ -112,8 +113,44 @@ class use_primary(ContextDecorator):
 
 
 def is_primary_pinned() -> bool:
-    """True while inside :class:`use_primary`."""
-    return getattr(_local, "primary_pins", 0) > 0
+    """True while inside :class:`use_primary` or :class:`force_primary_db`."""
+    return (
+        getattr(_local, "primary_pins", 0) > 0
+        or bool(getattr(_local, "force_primary_db", False))
+        or bool(getattr(_local, "lag_fallback", False))
+    )
+
+
+class force_primary_db(use_primary):
+    """
+    Explicit context manager and decorator (``@force_primary_db`` or
+    ``@force_primary_db()``) forcing all reads in scope onto the primary DB.
+    """
+
+    def __init__(self, func=None):
+        self._func = func
+
+    def __call__(self, *args, **kwargs):
+        if self._func is not None and len(args) == 0 and not kwargs:
+            # Used as @force_primary_db() -> wait, if initialized with func, wrap it
+            pass
+        if self._func is not None:
+            with self:
+                return self._func(*args, **kwargs)
+        return super().__call__(*args, **kwargs)
+
+
+def mark_session_force_primary(request, *, one_shot: bool = True) -> None:
+    """Set a request-scoped session flag for post-mutation redirects."""
+    session = getattr(request, "session", None)
+    if session is not None:
+        key = "force_primary_db_once" if one_shot else "force_primary_db"
+        session[key] = True
+
+
+def record_sqlite_replica_heartbeat(alias: str, lag_seconds: float) -> None:
+    """Record a simulated/heartbeat replication lag (seconds) for SQLite replicas."""
+    cache.set(f"replica_heartbeat_lag:{alias}", float(lag_seconds), timeout=60)
 
 
 class PrimaryReplicaRouter:
@@ -151,14 +188,60 @@ class PrimaryReplicaRouter:
         self._lock = threading.Lock()
         # alias -> (lag seconds, time measured); keeps lag checks off the hot path
         self._lag_cache: dict[str, tuple[float, float]] = {}
+        # Health registry of all configured read replicas
+        self._health_registry: dict[str, dict] = {
+            r: {
+                "alias": r,
+                "status": "healthy",
+                "lag_seconds": 0.0,
+                "last_checked_at": None,
+                "dead_since": None,
+                "weight": self._weights.get(r, 1),
+            }
+            for r in self.replicas
+        }
         # Why the last _probe_and_select / _select_specific_replica call fell back (per thread)
         self._tls = threading.local()
 
     # ── Internal helpers ──────────────────────────────────────────────────────
 
-    def _mark_dead(self, replica: str) -> None:
+    def get_replica_health_registry(self) -> dict[str, dict]:
+        """Return a thread-safe snapshot of the read-replica health registry."""
         with self._lock:
-            self._dead_replicas[replica] = time.time()
+            return {k: dict(v) for k, v in self._health_registry.items()}
+
+    def _update_registry(
+        self,
+        alias: str,
+        *,
+        status: Optional[str] = None,
+        lag_seconds: Optional[float] = None,
+        dead_since: Optional[float] = None,
+    ) -> None:
+        with self._lock:
+            entry = self._health_registry.setdefault(
+                alias,
+                {
+                    "alias": alias,
+                    "status": "healthy",
+                    "lag_seconds": 0.0,
+                    "last_checked_at": None,
+                    "dead_since": None,
+                    "weight": self._weights.get(alias, 1),
+                },
+            )
+            if status is not None:
+                entry["status"] = status
+            if lag_seconds is not None:
+                entry["lag_seconds"] = lag_seconds
+            entry["last_checked_at"] = time.time()
+            entry["dead_since"] = dead_since
+
+    def _mark_dead(self, replica: str) -> None:
+        now = time.time()
+        with self._lock:
+            self._dead_replicas[replica] = now
+        self._update_registry(replica, status="dead", dead_since=now)
         logger.warning(
             "Replica %s marked as dead; will retry after %ss",
             replica,
@@ -173,8 +256,12 @@ class PrimaryReplicaRouter:
                 return True
             if now - dead_since > self._dead_timeout:
                 del self._dead_replicas[replica]
-                return True
-        return False
+                revived = True
+            else:
+                revived = False
+        if revived:
+            self._update_registry(replica, status="healthy", dead_since=None)
+        return revived
 
     def _get_healthy_replicas(self) -> list[str]:
         now = time.time()
@@ -196,14 +283,11 @@ class PrimaryReplicaRouter:
     def _lag_limit(self) -> float:
         """Most seconds a replica may be behind and still serve reads. 0 turns the check off.
 
-        Defaults to READ_AFTER_WRITE_SECONDS: past that window a user's own write is no longer
-        pinned to the primary, so a replica further behind than that could show them stale data.
+        Defaults to ``DEFAULT_REPLICA_MAX_LAG_SECONDS`` (2.0s).
         """
         limit = getattr(settings, "REPLICA_MAX_LAG_SECONDS", None)
         if limit is None:
-            limit = getattr(
-                settings, "READ_AFTER_WRITE_SECONDS", READ_AFTER_WRITE_SECONDS
-            )
+            limit = DEFAULT_REPLICA_MAX_LAG_SECONDS
         return float(limit)
 
     def _replica_lag(self, alias: str) -> Optional[float]:
@@ -214,7 +298,19 @@ class PrimaryReplicaRouter:
         if self._lag_limit() <= 0:
             return None
         conn = connections[alias]
-        if getattr(conn, "vendor", None) != "postgresql":
+        vendor = getattr(conn, "vendor", None)
+        if vendor != "postgresql":
+            # Support SQLite replication heartbeat lag sampling when configured
+            hb_lag = cache.get(f"replica_heartbeat_lag:{alias}")
+            if hb_lag is not None:
+                lag_val = float(hb_lag)
+                self._update_registry(
+                    alias,
+                    status="lagging" if lag_val > self._lag_limit() else "healthy",
+                    lag_seconds=lag_val,
+                )
+                metrics.record_lag(alias, lag_val)
+                return lag_val
             return None
 
         ttl = float(getattr(settings, "REPLICA_LAG_CACHE_SECONDS", 2))
@@ -234,6 +330,11 @@ class PrimaryReplicaRouter:
             lag = float("inf")
 
         self._lag_cache[alias] = (lag, now)
+        self._update_registry(
+            alias,
+            status="lagging" if lag > self._lag_limit() else "healthy",
+            lag_seconds=lag,
+        )
         metrics.record_lag(alias, lag)
         return lag
 
@@ -243,8 +344,9 @@ class PrimaryReplicaRouter:
             return False
         too_far = lag > self._lag_limit()
         if too_far:
+            _local.lag_fallback = True
             logger.warning(
-                "Replica %s is %.1fs behind (limit %.1fs); reads stay on the primary.",
+                "Replica %s is %.1fs behind (limit %.1fs); falling back to primary for this request context.",
                 alias,
                 lag,
                 self._lag_limit(),
