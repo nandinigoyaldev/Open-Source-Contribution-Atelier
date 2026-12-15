@@ -626,3 +626,23 @@ class AccountDeletionRequest(models.Model):
 
     def __str__(self):
         return f"AccountDeletionRequest(user={self.user_id}, status={self.status})"
+
+
+class PasswordHistory(models.Model):
+    """Stores recent password hashes to prevent reuse on password reset."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="password_history",
+    )
+    password_hash = models.CharField(max_length=255)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "accounts_passwordhistory"
+        ordering = ["-created_at", "-id"]
+        indexes = [models.Index(fields=["user", "-created_at"])]
+
+    def __str__(self):
+        return f"PasswordHistory(user={self.user_id}, created_at={self.created_at})"
