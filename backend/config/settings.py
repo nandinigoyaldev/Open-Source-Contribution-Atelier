@@ -216,6 +216,8 @@ CORS_EXPOSE_HEADERS = [
     "X-RateLimit-Limit",
     "X-RateLimit-Remaining",
     "X-RateLimit-Reset",
+    "X-RateLimit-Tier",
+    "X-RateLimit-Policy",
     "Retry-After",
     # AI tutor daily token budget (see docs/API/rate-limits.md).
     "X-AI-Token-Budget-Limit",
@@ -223,8 +225,10 @@ CORS_EXPOSE_HEADERS = [
     "X-AI-Token-Budget-Reset",
     "X-AI-Token-Budget-Scope",
     "X-AI-Token-Budget-Warning",
+    # Version tag of a learning journal entry, for If-Match on the next save (issue #3734).
+    "ETag",
 ]
-CORS_ALLOW_HEADERS = [*default_cors_headers, "x-request-id"]
+CORS_ALLOW_HEADERS = [*default_cors_headers, "x-request-id", "if-match"]
 
 
 def _validate_cors_allowed_origins(origins: list[str]) -> list[str]:
@@ -374,6 +378,24 @@ DISABLE_RATE_LIMITING = os.getenv("DISABLE_RATE_LIMITING", "False").lower() in (
     "1",
     "yes",
 )
+# Token-bucket burst limits per organization subscription tier (apps/core/throttling.py)
+ORGANIZATION_TOKEN_BUCKET_TIERS = {
+    "free": {
+        "rate_per_minute": int(os.getenv("RATE_LIMIT_ORG_FREE_PER_MIN", "60")),
+        "capacity": int(os.getenv("RATE_LIMIT_ORG_FREE_BURST", "10")),
+    },
+    "pro": {
+        "rate_per_minute": int(os.getenv("RATE_LIMIT_ORG_PRO_PER_MIN", "300")),
+        "capacity": int(os.getenv("RATE_LIMIT_ORG_PRO_BURST", "30")),
+    },
+    "enterprise": {
+        "rate_per_minute": int(os.getenv("RATE_LIMIT_ORG_ENTERPRISE_PER_MIN", "1200")),
+        "capacity": int(os.getenv("RATE_LIMIT_ORG_ENTERPRISE_BURST", "100")),
+    },
+}
+ENABLE_TENANT_TOKEN_BUCKET_MIDDLEWARE = os.getenv(
+    "ENABLE_TENANT_TOKEN_BUCKET_MIDDLEWARE", "false"
+).lower() in ("true", "1", "yes", "on")
 
 # Chat WebSocket Rate Limiting
 CHAT_WS_RATE_LIMIT_MAX_REQUESTS = int(
@@ -425,6 +447,7 @@ MIDDLEWARE = [
     "apps.monitoring.middleware.tracing_middleware.TracingMiddleware",
     "apps.core.middleware.perf_tracking.PerformanceTrackingMiddleware",
     "apps.core.middleware.db_pool_monitor.DatabasePoolMonitorMiddleware",
+    "apps.core.middleware.db_pool_monitor.DatabaseConnectionReaperMiddleware",
     "apps.core.middleware.request_id.RequestIdMiddleware",
     "config.middleware.DatabaseConnectionGuardMiddleware",
     "corsheaders.middleware.CorsMiddleware",
@@ -492,6 +515,32 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
+# ── Database Connection Pooling & Keepalives ───────────────────────────────
+USE_PGBOUNCER = os.getenv("USE_PGBOUNCER", "false").lower() in (
+    "true",
+    "1",
+    "yes",
+    "on",
+)
+_default_conn_max_age = "0" if USE_PGBOUNCER else "60"
+CONN_MAX_AGE = int(os.getenv("CONN_MAX_AGE", _default_conn_max_age))
+CONN_HEALTH_CHECKS = os.getenv("CONN_HEALTH_CHECKS", "true").lower() in (
+    "true",
+    "1",
+    "yes",
+    "on",
+)
+DB_CONNECT_TIMEOUT = int(os.getenv("DB_CONNECT_TIMEOUT", "10"))
+DB_IDLE_IN_TRANSACTION_TIMEOUT_SECONDS = int(
+    os.getenv("DB_IDLE_IN_TRANSACTION_TIMEOUT_SECONDS", "300")
+)
+DB_REAPER_PROBE_INTERVAL_SECONDS = int(
+    os.getenv("DB_REAPER_PROBE_INTERVAL_SECONDS", "30")
+)
+DB_REAPER_TERMINATE_ORPHANS = os.getenv(
+    "DB_REAPER_TERMINATE_ORPHANS", "false"
+).lower() in ("true", "1", "yes", "on")
+
 if TESTING and not os.getenv("DATABASE_URL"):
     DATABASES = {
         "default": {
@@ -507,16 +556,14 @@ else:
     DATABASES = {
         "default": dj_database_url.config(
             default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
-            conn_max_age=int(
-                os.getenv("CONN_MAX_AGE", "0")
-            ),  # PgBouncer uses transaction pooling, so conn_max_age=0
-            conn_health_checks=True,
+            conn_max_age=CONN_MAX_AGE,
+            conn_health_checks=CONN_HEALTH_CHECKS,
         ),
         "replica": dj_database_url.config(
             env="REPLICA_DATABASE_URL",
             default=os.getenv("DATABASE_URL") or f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
-            conn_max_age=int(os.getenv("CONN_MAX_AGE", "0")),
-            conn_health_checks=True,
+            conn_max_age=CONN_MAX_AGE,
+            conn_health_checks=CONN_HEALTH_CHECKS,
         ),
     }
 
@@ -540,15 +587,32 @@ if _db_replica_host:
     DATABASES["read_replica"] = _read_replica
 
 for db_name, db_config in DATABASES.items():
-    if db_config.get("ENGINE") == "django.db.backends.postgresql":
+    db_config["CONN_MAX_AGE"] = CONN_MAX_AGE
+    db_config["CONN_HEALTH_CHECKS"] = CONN_HEALTH_CHECKS
+    if db_config.get("ENGINE") in (
+        "django.db.backends.postgresql",
+        "django_prometheus.db.backends.postgresql",
+    ):
         db_config["ENGINE"] = "django_prometheus.db.backends.postgresql"
         # Disable server-side cursors to avoid issues with PgBouncer transaction pooling
         db_config["DISABLE_SERVER_SIDE_CURSORS"] = True
+        opts = dict(db_config.get("OPTIONS") or {})
+        opts.setdefault("connect_timeout", DB_CONNECT_TIMEOUT)
+        opts.setdefault("keepalives", 1)
+        opts.setdefault(
+            "keepalives_idle", int(os.getenv("DB_TCP_KEEPALIVES_IDLE", "60"))
+        )
+        opts.setdefault(
+            "keepalives_interval", int(os.getenv("DB_TCP_KEEPALIVES_INTERVAL", "10"))
+        )
+        opts.setdefault(
+            "keepalives_count", int(os.getenv("DB_TCP_KEEPALIVES_COUNT", "5"))
+        )
+        db_config["OPTIONS"] = opts
     elif "sqlite3" in db_config.get("ENGINE", ""):
         db_config["ENGINE"] = "django_prometheus.db.backends.sqlite3"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
-CONN_MAX_AGE = int(os.getenv("CONN_MAX_AGE", "15"))
 DB_MAX_CONNECTIONS = int(os.getenv("DB_MAX_CONNECTIONS", "97"))
 
 DATABASE_ROUTERS = ["config.db_router.PrimaryReplicaRouter"]
@@ -577,6 +641,7 @@ REPLICA_MAX_LAG_SECONDS = float(
     os.getenv("REPLICA_MAX_LAG_SECONDS", str(READ_AFTER_WRITE_SECONDS))
 )
 REPLICA_LAG_CACHE_SECONDS = float(os.getenv("REPLICA_LAG_CACHE_SECONDS", "2"))
+REPLICA_MAX_LAG_SECONDS = float(os.getenv("REPLICA_MAX_LAG_SECONDS", "2.0"))
 
 # Seconds to wait before retrying a dead replica.
 REPLICA_DEAD_TIMEOUT = int(os.getenv("REPLICA_DEAD_TIMEOUT", "60"))
@@ -607,8 +672,21 @@ USE_TZ = True
 GRAPHQL_MAX_QUERY_LENGTH = int(os.getenv("GRAPHQL_MAX_QUERY_LENGTH", "10000"))
 GRAPHQL_MAX_DEPTH = int(os.getenv("GRAPHQL_MAX_DEPTH", "10"))
 GRAPHQL_MAX_COMPLEXITY = int(os.getenv("GRAPHQL_MAX_COMPLEXITY", "1000"))
+GRAPHQL_MAX_INTROSPECTION_DEPTH = int(
+    os.getenv("GRAPHQL_MAX_INTROSPECTION_DEPTH", "20")
+)
 GRAPHQL_MAX_VARIABLES_BYTES = int(os.getenv("GRAPHQL_MAX_VARIABLES_BYTES", "16384"))
 GRAPHQL_MAX_RESPONSE_BYTES = int(os.getenv("GRAPHQL_MAX_RESPONSE_BYTES", "1048576"))
+
+# Persisted queries: production serves only allowlisted ids, raw queries are a
+# dev escape hatch (defaults to DEBUG). See apps/graphql_gateway/persisted_queries.py.
+GRAPHQL_ALLOW_RAW_QUERIES = (
+    os.getenv("GRAPHQL_ALLOW_RAW_QUERIES", str(DEBUG)).lower() == "true"
+)
+GRAPHQL_PERSISTED_QUERIES_FILE = os.getenv(
+    "GRAPHQL_PERSISTED_QUERIES_FILE",
+    str(BASE_DIR / "apps" / "graphql_gateway" / "persisted_queries.json"),
+)
 
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
@@ -870,6 +948,7 @@ REST_FRAMEWORK = {
         # ── Sandbox ──────────────────────────────────────────────────────────
         "sandbox_anon": "10/minute",
         "sandbox_user": "10/minute",
+        "sandbox_git_tools": os.getenv("RATE_SANDBOX_GIT_TOOLS", "30/minute"),
         "help_request": "5/hour",
         # ── Authentication ───────────────────────────────────────────────────
         "auth_login": os.getenv("RATE_AUTH_LOGIN", "5/minute"),
@@ -897,6 +976,8 @@ REST_FRAMEWORK = {
         "events_list": os.getenv("RATE_EVENTS_LIST", "60/minute"),
         # AI Tutor
         "ai_tutor": os.getenv("RATE_AI_TUTOR", "10/minute"),
+        # Admin webhook replay (apps.webhooks.throttles)
+        "webhook_replay": os.getenv("RATE_WEBHOOK_REPLAY", "10/minute"),
     },
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "rest_framework_simplejwt.authentication.JWTAuthentication",
@@ -1304,6 +1385,20 @@ UPLOAD_ALLOWED_TYPES = (
 )
 UPLOAD_AVATAR_ALLOWED_TYPES = ("jpeg", "png", "webp", "gif", "svg")
 
+# Resumable (offset-tracked) chunked uploads; see apps/uploads/resumable.py.
+UPLOAD_RESUMABLE_CHUNK_SIZE = int(
+    os.getenv("UPLOAD_RESUMABLE_CHUNK_SIZE", str(5 * 1024 * 1024))
+)
+UPLOAD_RESUMABLE_MAX_CHUNK_SIZE = int(
+    os.getenv("UPLOAD_RESUMABLE_MAX_CHUNK_SIZE", str(8 * 1024 * 1024))
+)
+# A session with no accepted chunk for this long is expired and its data deleted
+# (apps.uploads.tasks.expire_resumable_uploads, a Django-Q schedule every 15 minutes).
+UPLOAD_RESUMABLE_TTL_HOURS = int(os.getenv("UPLOAD_RESUMABLE_TTL_HOURS", "24"))
+UPLOAD_RESUMABLE_MAX_ACTIVE_PER_USER = int(
+    os.getenv("UPLOAD_RESUMABLE_MAX_ACTIVE_PER_USER", "10")
+)
+
 CLAMAV_HOST = os.getenv("CLAMAV_HOST", "127.0.0.1")
 CLAMAV_PORT = int(os.getenv("CLAMAV_PORT", "3310"))
 CLAMAV_SOCKET = os.getenv("CLAMAV_SOCKET", "")
@@ -1494,6 +1589,8 @@ EXPORT_MAX_BYTES = int(os.getenv("EXPORT_MAX_BYTES", str(512 * 1024 * 1024)))
 EXPORT_TTL_HOURS = int(os.getenv("EXPORT_TTL_HOURS", "24"))
 # Exports a user can have queued or running at once.
 EXPORT_MAX_ACTIVE_PER_USER = int(os.getenv("EXPORT_MAX_ACTIVE_PER_USER", "2"))
+# Default batch size for direct streaming queryset exports (.iterator(chunk_size=...)).
+STREAMING_EXPORT_CHUNK_SIZE = int(os.getenv("STREAMING_EXPORT_CHUNK_SIZE", "1000"))
 
 # ──────────────────────────────────────────
 # Certificate Signing (Ed25519)
@@ -1542,4 +1639,27 @@ CELERY_BEAT_SCHEDULE = {
         "task": "monitoring.requeue_orphaned_runs",
         "schedule": 60.0,
     },
+    "reap-orphan-db-connections": {
+        "task": "core.reap_orphan_db_connections",
+        "schedule": 60.0,
+    },
 }
+
+# Plugin hook sandbox (apps.plugins.sandbox). Off by default: hooks run
+# in-process. When enabled, hooks run in a subprocess with the limits below;
+# arguments and return values must be JSON serializable and Django is not
+# configured inside the worker. This is a resource guard, not a security boundary.
+PLUGIN_SANDBOX_ENABLED = os.environ.get("PLUGIN_SANDBOX_ENABLED", "").lower() in (
+    "1",
+    "true",
+    "yes",
+)
+PLUGIN_SANDBOX_DEFAULT_LIMITS = {
+    "timeout_seconds": 5,
+    "cpu_seconds": 5,
+    "memory_mb": 512,
+}
+# Per-plugin overrides, e.g. {"github_stats": {"timeout_seconds": 2, "memory_mb": 128}}
+PLUGIN_SANDBOX_LIMITS = {}
+PLUGIN_SANDBOX_CIRCUIT_THRESHOLD = 3  # consecutive violations before disabling
+PLUGIN_SANDBOX_CIRCUIT_COOLDOWN = 300  # seconds before a trial run is allowed

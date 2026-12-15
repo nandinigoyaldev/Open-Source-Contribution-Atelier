@@ -10,6 +10,7 @@ from .models import (
     Organization,
     QuizDraft,
 )
+from .services.markdown import sanitize_comment_markdown
 
 
 def to_camel_case(snake_str):
@@ -140,6 +141,9 @@ class LessonFeedbackSerializer(CamelCaseModelSerializer):
             "updated_at",
         ]
 
+    def validate_comment(self, value):
+        return sanitize_comment_markdown(value)
+
 
 class LessonFeedbackCreateSerializer(serializers.ModelSerializer):
     """Serializer for creating lesson feedback."""
@@ -154,6 +158,9 @@ class LessonFeedbackCreateSerializer(serializers.ModelSerializer):
         if not 1 <= value <= 5:
             raise serializers.ValidationError("Rating must be between 1 and 5 stars.")
         return value
+
+    def validate_comment(self, value):
+        return sanitize_comment_markdown(value)
 
     def validate(self, attrs):
         user = self.context["request"].user

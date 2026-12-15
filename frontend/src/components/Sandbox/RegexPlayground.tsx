@@ -6,6 +6,7 @@ import { MatchHighlighter } from "./regex/MatchHighlighter";
 import { CheatSheet } from "./regex/CheatSheet";
 import type { RegexFlags, RegexMatch } from "./regex/types";
 import { formatFlags, PRESETS, GROUP_COLORS } from "./regex/patternLibrary";
+import CopyButton from "../ui/CopyButton";
 
 export function RegexPlayground() {
   const [pattern, setPattern] = useState("");
@@ -84,6 +85,22 @@ export function RegexPlayground() {
     loadPreset(PRESETS[idx]);
   }, [loadPreset]);
 
+  const handleReset = useCallback(() => {
+    setPattern("");
+    setFlags({ g: true, i: false, m: false, s: false });
+    setTestString("");
+    setSelectedPreset(null);
+  }, []);
+
+  const isAtDefaults =
+    pattern === "" &&
+    testString === "" &&
+    flags.g === true &&
+    flags.i === false &&
+    flags.m === false &&
+    flags.s === false &&
+    selectedPreset === null;
+
   const flagStr = formatFlags(flags);
   const regexPreview = pattern ? `/${pattern}/${flagStr || ""}` : "/.../";
 
@@ -155,6 +172,8 @@ export function RegexPlayground() {
         error={error}
         onPatternChange={(p) => { setPattern(p); setSelectedPreset(null); }}
         onFlagToggle={toggleFlag}
+        onReset={handleReset}
+        isAtDefaults={isAtDefaults}
       />
 
       {/* Live preview */}
@@ -165,6 +184,13 @@ export function RegexPlayground() {
           <span className="text-[10px] font-bold text-muted/60 dark:text-[#9b8f80]/60">•</span>
           <span className="text-[10px] font-mono font-bold text-muted dark:text-[#9b8f80]">
             {matches.length} match{matches.length !== 1 ? "es" : ""}
+          </span>
+          <span className="ml-auto">
+            <CopyButton
+              text={regexPreview}
+              label="Copy pattern"
+              copiedLabel="Pattern copied!"
+            />
           </span>
         </div>
       )}
