@@ -29,13 +29,11 @@ const INCOMING_MARKER = ">".repeat(7);
 export function classifyConflictLines(content: string): ConflictLine[] {
   const lines = content.split("\n");
   const result: ConflictLine[] = [];
-  let stage: "normal" | "current" | "incoming" = "normal";
-  let depth = 0;
+  const stack: Array<"current" | "incoming"> = [];
 
   for (const line of lines) {
     if (line.startsWith(CURRENT_MARKER)) {
-      depth += 1;
-      stage = "current";
+      stack.push("current");
       result.push({
         text: line,
         kind: "current-marker",
@@ -43,14 +41,13 @@ export function classifyConflictLines(content: string): ConflictLine[] {
       });
       continue;
     }
-    if (line.startsWith(SEPARATOR) && stage === "current") {
-      stage = "incoming";
+    if (line.startsWith(SEPARATOR) && stack[stack.length - 1] === "current") {
+      stack[stack.length - 1] = "incoming";
       result.push({ text: line, kind: "separator" });
       continue;
     }
-    if (line.startsWith(INCOMING_MARKER) && depth > 0) {
-      depth -= 1;
-      if (depth === 0) stage = "normal";
+    if (line.startsWith(INCOMING_MARKER) && stack.length > 0) {
+      stack.pop();
       result.push({
         text: line,
         kind: "incoming-marker",
@@ -58,7 +55,7 @@ export function classifyConflictLines(content: string): ConflictLine[] {
       });
       continue;
     }
-    result.push({ text: line, kind: stage });
+    result.push({ text: line, kind: stack[stack.length - 1] ?? "normal" });
   }
 
   return result;
