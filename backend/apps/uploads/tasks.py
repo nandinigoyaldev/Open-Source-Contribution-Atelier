@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from apps.notifications.models import Notification
 
-from .models import UploadScanHistory, UploadSession
+from .models import ResumableUpload, UploadScanHistory, UploadSession
 from .scanner import ScannerUnavailable, ScanTimeout, scan_file
 
 logger = logging.getLogger(__name__)
@@ -257,3 +257,46 @@ def enqueue_upload_scan(
         max_retries=max_retries,
         q_options=q_options if q_options else None,
     )
+
+
+def expire_resumable_uploads(batch_size: int = 200) -> dict:
+    """
+    Django-Q task: expire abandoned resumable uploads and delete their temporary data.
+
+    A session still in progress whose ``expires_at`` has passed is locked, re-checked, its
+    temp file removed and its status set to expired, all in one transaction per session. A
+    chunk that arrived meanwhile has moved ``expires_at`` forward, so the re-check skips that
+    session; a crash before the commit leaves it in progress for the next run. Running the
+    task twice is harmless. Scheduled every 15 minutes by ``UploadsConfig``.
+    """
+    from .resumable import remove_temp_data
+
+    summary = {"expired": 0, "files_removed": 0}
+    candidates = list(
+        ResumableUpload.objects.filter(
+            status=ResumableUpload.Status.IN_PROGRESS,
+            expires_at__lte=timezone.now(),
+        ).values_list("pk", flat=True)[:batch_size]
+    )
+    for pk in candidates:
+        with transaction.atomic():
+            upload = (
+                ResumableUpload.objects.select_for_update()
+                .filter(
+                    pk=pk,
+                    status=ResumableUpload.Status.IN_PROGRESS,
+                    expires_at__lte=timezone.now(),
+                )
+                .first()
+            )
+            if upload is None:
+                continue
+            if remove_temp_data(upload):
+                summary["files_removed"] += 1
+            upload.status = ResumableUpload.Status.EXPIRED
+            upload.error_message = "Expired: no chunk arrived before the deadline."
+            upload.save(update_fields=["status", "error_message", "updated_at"])
+            summary["expired"] += 1
+    if summary["expired"]:
+        logger.info("Expired %d abandoned resumable uploads", summary["expired"])
+    return summary

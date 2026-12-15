@@ -1,4 +1,5 @@
 import secrets
+import uuid
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import check_password, make_password
@@ -91,6 +92,18 @@ class OAuthToken(models.Model):
     refresh_token_expires_at = models.DateTimeField(null=True, blank=True)
     is_revoked = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
+    # Refresh-token rotation bookkeeping. Every token issued from the same
+    # authorization shares a family so reuse of a rotated token can revoke it.
+    family_id = models.UUIDField(null=True, blank=True, db_index=True, editable=False)
+    rotated_at = models.DateTimeField(null=True, blank=True)
+    replaced_by = models.OneToOneField(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="predecessor",
+        editable=False,
+    )
 
     def save(self, *args, **kwargs):
         if self.access_token:
@@ -131,6 +144,11 @@ class OAuthToken(models.Model):
         ):
             return False
         return True
+
+    def save(self, *args, **kwargs):
+        if self.family_id is None and self._state.adding:
+            self.family_id = uuid.uuid4()
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"Token for {self.client.name}"

@@ -1,0 +1,5 @@
+; PgBouncer authentication file template.
+; Copy to userlist.txt and replace with real SCRAM-SHA-256 hashes or MD5/plaintext secrets in dev.
+; Format: "username" "password_or_scram_hash"
+"atelier_user" "atelier_password"
+"pgbouncer_exporter" "exporter_readonly_password"

@@ -17,10 +17,14 @@ ALLOWED_PREFIXES = (
     "git clone",
     "git remote",
     "git log",
+    # Rewrites the simulated history to purge a leaked secret (#3551). It only
+    # ever runs in services/filter_repo.py, never against a real repository.
+    "git filter-repo",
 )
 
 
 from ..linter import lint_command
+from .secret_scanner import command_secret_feedback, default_scanner
 
 
 @dataclass
@@ -33,6 +37,15 @@ class VerificationResult:
 def verify_git_command(command: str, expected_command: str) -> VerificationResult:
     normalized = command.strip()
     expected = expected_command.strip()
+
+    # A token in a command (a remote URL, a commit message) is a leak in itself.
+    secrets = default_scanner.scan_text(normalized)
+    if secrets:
+        return VerificationResult(
+            accepted=False,
+            feedback=command_secret_feedback(secrets),
+            score_delta=0,
+        )
 
     # Perform syntax checking / linting before validation
     lint_result = lint_command(normalized)
