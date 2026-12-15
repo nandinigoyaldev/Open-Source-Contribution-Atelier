@@ -178,3 +178,83 @@ class HandlerToggleView(generics.GenericAPIView):
         handler.save()
 
         return Response({"status": handler.status})
+
+
+class EventStreamExportView(generics.GenericAPIView):
+    """
+    GET /api/events/export/?format=csv|ndjson
+
+    Streams visible domain events in bounded chunks via Django's
+    ``.iterator(chunk_size=1000)``, supporting HTTP ``Range`` headers for
+    multi-part resume and appending a trailing SHA-256 checksum.
+    """
+
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [EventListRateThrottle]
+
+    def get(self, request):
+        from django.utils import timezone
+
+        from apps.data_exports import streaming
+
+        try:
+            export_format, chunk_size, since, until, after_pk = (
+                streaming.parse_export_request_params(request, default_format="ndjson")
+            )
+        except ValueError as exc:
+            return Response(
+                {"error": "invalid_parameters", "detail": str(exc)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        queryset = _visible_events_queryset(request.user)
+        event_type = request.query_params.get("event_type")
+        if event_type:
+            queryset = queryset.filter(event_type=event_type)
+
+        status_param = request.query_params.get("status")
+        if status_param:
+            queryset = queryset.filter(status=status_param)
+
+        try:
+            queryset = streaming.apply_stream_filters(
+                queryset,
+                time_field="occurred_at",
+                since=since,
+                until=until,
+                after_pk=after_pk,
+            )
+        except ValueError as exc:
+            return Response(
+                {"error": "invalid_parameters", "detail": str(exc)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        columns = [
+            "id",
+            "event_type",
+            "event_name",
+            "version",
+            "status",
+            "priority",
+            "retry_count",
+            "actor_id",
+            "content_type_id",
+            "object_id",
+            "data",
+            "metadata",
+            "occurred_at",
+            "processed_at",
+            "created_at",
+        ]
+        queryset = queryset.order_by("occurred_at", "id").values(*columns)
+        stamp = timezone.now().strftime("%Y%m%dT%H%M%SZ")
+        return streaming.streaming_queryset_response(
+            queryset,
+            request=request,
+            columns=columns,
+            export_format=export_format,
+            filename=f"domain_events_{stamp}.{export_format}",
+            chunk_size=chunk_size,
+            extra_metadata={"dataset": "domain_events"},
+        )

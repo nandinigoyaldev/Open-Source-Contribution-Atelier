@@ -2,6 +2,10 @@ from typing import Any, Dict, List, Optional, Union
 
 from apps.sandbox.ast_verifier import ASTVerifier, parse_git_command
 from apps.sandbox.history_capture import HistoryEvent, parse_terminal_session
+from apps.sandbox.services.secret_scanner import (
+    command_secret_feedback,
+    default_scanner,
+)
 from apps.sandbox.step_grades import StepGradingResult, grade_session
 
 
@@ -18,6 +22,14 @@ class SandboxVerifier:
         """
         Verifies a single Git command against the AST allowlist.
         """
+        secrets = default_scanner.scan_text(command_str)
+        if secrets:
+            return {
+                "is_valid": False,
+                "reason": command_secret_feedback(secrets),
+                "ast": None,
+            }
+
         val_result = ASTVerifier.verify_command(command_str, lesson_slug=lesson_slug)
         return {
             "is_valid": val_result.is_valid,
@@ -34,6 +46,16 @@ class SandboxVerifier:
                 else None
             ),
         }
+
+    @classmethod
+    def scan_commit(cls, diff: str) -> Dict[str, Any]:
+        """
+        The simulated pre-receive hook (#3551): checks the lines a commit adds
+        for secrets. ``accepted`` is False when the commit must be refused;
+        ``warning`` explains why and how to fix it.
+        """
+        report = default_scanner.scan_diff(diff)
+        return {"accepted": not report.blocked, **report.as_dict()}
 
     @classmethod
     def evaluate_session(

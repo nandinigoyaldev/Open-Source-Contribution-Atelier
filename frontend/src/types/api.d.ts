@@ -5417,16 +5417,40 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Retrieve, update, or delete a journal entry. */
+        /**
+         * @description Retrieve, update, or delete a journal entry.
+         *
+         *     Updates use optimistic concurrency (issue #3734): GET returns the entry's
+         *     ``version`` and an ``ETag``; PUT/PATCH must send that version back and are
+         *     refused with 409 plus the current entry when someone saved in between.
+         */
         get: operations["api_learning_journal_entries_retrieve"];
-        /** @description Retrieve, update, or delete a journal entry. */
+        /**
+         * @description Retrieve, update, or delete a journal entry.
+         *
+         *     Updates use optimistic concurrency (issue #3734): GET returns the entry's
+         *     ``version`` and an ``ETag``; PUT/PATCH must send that version back and are
+         *     refused with 409 plus the current entry when someone saved in between.
+         */
         put: operations["api_learning_journal_entries_update"];
         post?: never;
-        /** @description Retrieve, update, or delete a journal entry. */
+        /**
+         * @description Retrieve, update, or delete a journal entry.
+         *
+         *     Updates use optimistic concurrency (issue #3734): GET returns the entry's
+         *     ``version`` and an ``ETag``; PUT/PATCH must send that version back and are
+         *     refused with 409 plus the current entry when someone saved in between.
+         */
         delete: operations["api_learning_journal_entries_destroy"];
         options?: never;
         head?: never;
-        /** @description Retrieve, update, or delete a journal entry. */
+        /**
+         * @description Retrieve, update, or delete a journal entry.
+         *
+         *     Updates use optimistic concurrency (issue #3734): GET returns the entry's
+         *     ``version`` and an ``ETag``; PUT/PATCH must send that version back and are
+         *     refused with 409 plus the current entry when someone saved in between.
+         */
         patch: operations["api_learning_journal_entries_partial_update"];
         trace?: never;
     };
@@ -8697,6 +8721,23 @@ export interface paths {
         patch: operations["api_sandbox_files_partial_update"];
         trace?: never;
     };
+    "/api/sandbox/filter-repo/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Run ``git filter-repo`` over a simulated history. */
+        post: operations["api_sandbox_filter_repo_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sandbox/license-scenarios/": {
         parameters: {
             query?: never;
@@ -9102,6 +9143,23 @@ export interface paths {
         head?: never;
         /** @description ViewSet for CodeReviewThread model. */
         patch: operations["api_sandbox_review_threads_partial_update"];
+        trace?: never;
+    };
+    "/api/sandbox/secret-scan/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Simulated pre-receive hook: refuse a commit that contains secrets. */
+        post: operations["api_sandbox_secret_scan_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/sandbox/snapshots/": {
@@ -10330,6 +10388,57 @@ export interface paths {
          *     Reduces application server memory usage by having clients PUT payloads directly to S3/CDN.
          */
         post: operations["api_uploads_presigned_url_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/uploads/resumable/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["api_uploads_resumable_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/uploads/resumable/{session_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description GET the session state, PATCH one chunk, DELETE to abort. */
+        get: operations["api_uploads_resumable_retrieve"];
+        put?: never;
+        post?: never;
+        /** @description GET the session state, PATCH one chunk, DELETE to abort. */
+        delete: operations["api_uploads_resumable_destroy"];
+        options?: never;
+        head?: never;
+        /** @description GET the session state, PATCH one chunk, DELETE to abort. */
+        patch: operations["api_uploads_resumable_partial_update"];
+        trace?: never;
+    };
+    "/api/uploads/resumable/{session_id}/finalize/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["api_uploads_resumable_finalize_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15691,16 +15800,40 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Retrieve, update, or delete a journal entry. */
+        /**
+         * @description Retrieve, update, or delete a journal entry.
+         *
+         *     Updates use optimistic concurrency (issue #3734): GET returns the entry's
+         *     ``version`` and an ``ETag``; PUT/PATCH must send that version back and are
+         *     refused with 409 plus the current entry when someone saved in between.
+         */
         get: operations["api_v1_api_learning_journal_entries_retrieve"];
-        /** @description Retrieve, update, or delete a journal entry. */
+        /**
+         * @description Retrieve, update, or delete a journal entry.
+         *
+         *     Updates use optimistic concurrency (issue #3734): GET returns the entry's
+         *     ``version`` and an ``ETag``; PUT/PATCH must send that version back and are
+         *     refused with 409 plus the current entry when someone saved in between.
+         */
         put: operations["api_v1_api_learning_journal_entries_update"];
         post?: never;
-        /** @description Retrieve, update, or delete a journal entry. */
+        /**
+         * @description Retrieve, update, or delete a journal entry.
+         *
+         *     Updates use optimistic concurrency (issue #3734): GET returns the entry's
+         *     ``version`` and an ``ETag``; PUT/PATCH must send that version back and are
+         *     refused with 409 plus the current entry when someone saved in between.
+         */
         delete: operations["api_v1_api_learning_journal_entries_destroy"];
         options?: never;
         head?: never;
-        /** @description Retrieve, update, or delete a journal entry. */
+        /**
+         * @description Retrieve, update, or delete a journal entry.
+         *
+         *     Updates use optimistic concurrency (issue #3734): GET returns the entry's
+         *     ``version`` and an ``ETag``; PUT/PATCH must send that version back and are
+         *     refused with 409 plus the current entry when someone saved in between.
+         */
         patch: operations["api_v1_api_learning_journal_entries_partial_update"];
         trace?: never;
     };
@@ -18971,6 +19104,23 @@ export interface paths {
         patch: operations["api_v1_api_sandbox_files_partial_update"];
         trace?: never;
     };
+    "/api/v1/api/sandbox/filter-repo/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Run ``git filter-repo`` over a simulated history. */
+        post: operations["api_v1_api_sandbox_filter_repo_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/api/sandbox/license-scenarios/": {
         parameters: {
             query?: never;
@@ -19376,6 +19526,23 @@ export interface paths {
         head?: never;
         /** @description ViewSet for CodeReviewThread model. */
         patch: operations["api_v1_api_sandbox_review_threads_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/api/sandbox/secret-scan/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Simulated pre-receive hook: refuse a commit that contains secrets. */
+        post: operations["api_v1_api_sandbox_secret_scan_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/api/sandbox/snapshots/": {
@@ -20610,6 +20777,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/api/uploads/resumable/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["api_v1_api_uploads_resumable_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/uploads/resumable/{session_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description GET the session state, PATCH one chunk, DELETE to abort. */
+        get: operations["api_v1_api_uploads_resumable_retrieve"];
+        put?: never;
+        post?: never;
+        /** @description GET the session state, PATCH one chunk, DELETE to abort. */
+        delete: operations["api_v1_api_uploads_resumable_destroy"];
+        options?: never;
+        head?: never;
+        /** @description GET the session state, PATCH one chunk, DELETE to abort. */
+        patch: operations["api_v1_api_uploads_resumable_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/api/uploads/resumable/{session_id}/finalize/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["api_v1_api_uploads_resumable_finalize_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/api/uploads/start/": {
         parameters: {
             query?: never;
@@ -20688,6 +20906,39 @@ export interface paths {
         get: operations["api_v1_api_users_me_learning_path_retrieve"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api/webhooks/admin/replay/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description POST /api/webhooks/admin/replay/
+         *
+         *     Send webhook deliveries again, for staff only. See docs/WEBHOOKS.md.
+         *
+         *     * ``{"delivery_id": 12}`` replays one delivery (``404`` if there is no such
+         *       delivery, ``409`` with the reason if it cannot be replayed, ``503`` if
+         *       the task queue refused it).
+         *     * ``{"filter": {...}, "limit": 50}`` replays the oldest matching deliveries,
+         *       at most ``MAX_BATCH`` per request (see ``WebhookReplayRequestSerializer``).
+         *     * ``"dry_run": true`` only reports what would be replayed.
+         *
+         *     A delivery that already succeeded, or still has a send queued, is listed
+         *     under ``skipped`` and nothing is sent for it. A replay goes out with
+         *     ``X-Webhook-Replay: true`` and the same ``X-Webhook-Delivery-Id``, and each
+         *     one is written to the admin audit log. Requests are rate limited per user.
+         */
+        post: operations["api_v1_api_webhooks_admin_replay_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -21311,6 +21562,39 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["api_v1_oauth_token_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/webhooks/admin/replay/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description POST /api/webhooks/admin/replay/
+         *
+         *     Send webhook deliveries again, for staff only. See docs/WEBHOOKS.md.
+         *
+         *     * ``{"delivery_id": 12}`` replays one delivery (``404`` if there is no such
+         *       delivery, ``409`` with the reason if it cannot be replayed, ``503`` if
+         *       the task queue refused it).
+         *     * ``{"filter": {...}, "limit": 50}`` replays the oldest matching deliveries,
+         *       at most ``MAX_BATCH`` per request (see ``WebhookReplayRequestSerializer``).
+         *     * ``"dry_run": true`` only reports what would be replayed.
+         *
+         *     A delivery that already succeeded, or still has a send queued, is listed
+         *     under ``skipped`` and nothing is sent for it. A replay goes out with
+         *     ``X-Webhook-Replay: true`` and the same ``X-Webhook-Delivery-Id``, and each
+         *     one is written to the admin audit log. Requests are rate limited per user.
+         */
+        post: operations["api_webhooks_admin_replay_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -22928,6 +23212,13 @@ export interface components {
          * @enum {string}
          */
         FeedbackTypeEnum: "mentor_on_mentee" | "mentee_on_mentor";
+        FilterRepoRequest: {
+            command: string;
+            commits: {
+                [key: string]: unknown;
+            }[];
+            expressions?: string;
+        };
         /**
          * @description * `boolean` - Boolean
          *     * `percentage` - Percentage Rollout
@@ -23034,7 +23325,7 @@ export interface components {
             start_date: string;
             /** Format: date-time */
             end_date: string;
-            created_by: number;
+            readonly created_by: number;
             readonly created_by_username: string;
             readonly participant_count: string;
             /** Format: date-time */
@@ -23137,7 +23428,7 @@ export interface components {
             is_pinned?: boolean;
             parent?: number | null;
             readonly upvotes: number;
-            user: number;
+            readonly user: number;
             readonly username: string;
             readonly reply_count: string;
             /** Format: date-time */
@@ -23152,7 +23443,7 @@ export interface components {
             flashcard_deck?: number | null;
             metadata?: unknown;
             readonly upvotes: number;
-            shared_by: number;
+            readonly shared_by: number;
             readonly shared_by_username: string;
             /** Format: date-time */
             readonly created_at: string;
@@ -23506,8 +23797,7 @@ export interface components {
             linked_flashcard_decks?: unknown;
             readonly xp_earned: number;
             readonly word_count: number;
-            /** Format: int64 */
-            version?: number;
+            readonly version: number;
             client_id?: string;
             is_bookmarked?: boolean;
             readonly reactions_count: string;
@@ -25474,8 +25764,7 @@ export interface components {
             linked_flashcard_decks?: unknown;
             readonly xp_earned?: number;
             readonly word_count?: number;
-            /** Format: int64 */
-            version?: number;
+            readonly version?: number;
             client_id?: string;
             is_bookmarked?: boolean;
             readonly reactions_count?: string;
@@ -26905,6 +27194,12 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        SecretScanRequest: {
+            diff?: string;
+            files?: {
+                [key: string]: string;
+            };
+        };
         SessionSkillTag: {
             readonly skill_tag: components["schemas"]["SkillTag"];
             /**
@@ -27383,6 +27678,13 @@ export interface components {
             readonly status: components["schemas"]["WebhookDeliveryStatusEnum"];
             readonly status_code: number | null;
             readonly response_body: string;
+            /** @description How many times this delivery has been replayed by hand. Anything above zero is sent with the X-Webhook-Replay header. */
+            readonly replay_count: number;
+            /**
+             * Format: date-time
+             * @description When this delivery was last replayed.
+             */
+            readonly last_replayed_at: string | null;
             /** Format: date-time */
             readonly created_at: string;
             readonly logs: components["schemas"]["WebhookDeliveryLog"][];
@@ -45051,6 +45353,43 @@ export interface operations {
             };
         };
     };
+    api_sandbox_filter_repo_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FilterRepoRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["FilterRepoRequest"];
+                "multipart/form-data": components["schemas"]["FilterRepoRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
     api_sandbox_license_scenarios_list: {
         parameters: {
             query?: never;
@@ -45979,6 +46318,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CodeReviewThread"];
+                };
+            };
+        };
+    };
+    api_sandbox_secret_scan_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SecretScanRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SecretScanRequest"];
+                "multipart/form-data": components["schemas"]["SecretScanRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
@@ -48947,6 +49323,104 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_uploads_resumable_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_uploads_resumable_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_uploads_resumable_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_uploads_resumable_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_uploads_resumable_finalize_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -66376,6 +66850,43 @@ export interface operations {
             };
         };
     };
+    api_v1_api_sandbox_filter_repo_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FilterRepoRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["FilterRepoRequest"];
+                "multipart/form-data": components["schemas"]["FilterRepoRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
     api_v1_api_sandbox_license_scenarios_list: {
         parameters: {
             query?: never;
@@ -67304,6 +67815,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CodeReviewThread"];
+                };
+            };
+        };
+    };
+    api_v1_api_sandbox_secret_scan_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SecretScanRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SecretScanRequest"];
+                "multipart/form-data": components["schemas"]["SecretScanRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
@@ -70285,6 +70833,104 @@ export interface operations {
             };
         };
     };
+    api_v1_api_uploads_resumable_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_uploads_resumable_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_uploads_resumable_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_uploads_resumable_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_uploads_resumable_finalize_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     api_v1_api_uploads_start_create: {
         parameters: {
             query?: never;
@@ -70369,6 +71015,24 @@ export interface operations {
         };
     };
     api_v1_api_users_me_learning_path_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_api_webhooks_admin_replay_create: {
         parameters: {
             query?: never;
             header?: never;
@@ -71408,6 +72072,24 @@ export interface operations {
         };
     };
     api_v1_oauth_token_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_webhooks_admin_replay_create: {
         parameters: {
             query?: never;
             header?: never;

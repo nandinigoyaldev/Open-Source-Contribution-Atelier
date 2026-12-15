@@ -36,10 +36,15 @@ class Command(BaseCommand):
 
         if dlq_id:
             self.stdout.write(f"Replaying DLQ entry {dlq_id}...")
-            replay_delivery(dlq_id)
-            self.stdout.write(
-                self.style.SUCCESS(f"Queued replay for DLQ entry {dlq_id}.")
-            )
+            if replay_delivery(dlq_id):
+                self.stdout.write(
+                    self.style.SUCCESS(f"Queued replay for DLQ entry {dlq_id}.")
+                )
+            else:
+                # e.g. it succeeded since, or a replay is already queued
+                self.stdout.write(
+                    f"DLQ entry {dlq_id} was not replayed, see the log for why."
+                )
             return
 
         qs = DeadLetterWebhook.objects.all()
@@ -52,9 +57,10 @@ class Command(BaseCommand):
             return
 
         self.stdout.write(f"Replaying {count} DLQ entries...")
-        for entry in qs:
-            replay_delivery(entry.id)
+        queued = sum(1 for entry in qs if replay_delivery(entry.id))
 
         self.stdout.write(
-            self.style.SUCCESS(f"Successfully queued {count} webhook(s) for replay.")
+            self.style.SUCCESS(
+                f"Successfully queued {queued} of {count} webhook(s) for replay."
+            )
         )

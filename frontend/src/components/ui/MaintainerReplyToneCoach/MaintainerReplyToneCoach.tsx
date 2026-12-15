@@ -17,8 +17,12 @@ import {
   EtiquetteExample,
   TONE_COACH_LESSON_SLUG,
   TONE_COACH_XP,
+  TONE_PRESETS,
+  TonePreset,
+  shouldConfirmPresetSwitch,
 } from "../../../lib/maintainerReplyToneCoach";
 import { useUserProgress } from "../../../hooks/useUserProgress";
+import { AccessibleModal } from "../AccessibleModal";
 import toast from "react-hot-toast";
 
 export type MaintainerReplyToneCoachProps = {
@@ -36,6 +40,11 @@ export function MaintainerReplyToneCoach({
     useState<EtiquetteExample[]>(ETIQUETTE_EXAMPLES);
   const [copied, setCopied] = useState(false);
   const [xpClaimed, setXpClaimed] = useState(false);
+  // Preset currently shown as selected, the text we seeded for it, and a
+  // preset waiting for the learner to confirm replacing their own edits.
+  const [activePresetId, setActivePresetId] = useState<string | null>(null);
+  const [seededText, setSeededText] = useState<string | null>(null);
+  const [pendingPreset, setPendingPreset] = useState<TonePreset | null>(null);
   const { syncProgress, isLessonCompleted } = useUserProgress();
 
   useEffect(() => {
@@ -83,6 +92,23 @@ export function MaintainerReplyToneCoach({
         /* progress API optional — ignore failures */
       }
     }
+  };
+
+  const activePreset = TONE_PRESETS.find((p) => p.id === activePresetId);
+
+  const seedPreset = (preset: TonePreset) => {
+    setDraft(preset.text);
+    setSeededText(preset.text);
+    setActivePresetId(preset.id);
+    setPendingPreset(null);
+  };
+
+  const choosePreset = (preset: TonePreset) => {
+    if (shouldConfirmPresetSwitch(draft, seededText)) {
+      setPendingPreset(preset);
+      return;
+    }
+    seedPreset(preset);
   };
 
   const copySuggestion = async () => {
@@ -134,6 +160,49 @@ export function MaintainerReplyToneCoach({
             >
               {analysis.score}/100 · {scoreLabel(analysis.score)}
             </div>
+          )}
+        </div>
+
+        <div className="mb-4" data-testid="tone-presets">
+          <p
+            id="tone-presets-label"
+            className="mb-2 text-[10px] font-black uppercase tracking-wider text-muted dark:text-[#c4bbae]"
+          >
+            Start from a tone
+          </p>
+          <div
+            role="group"
+            aria-labelledby="tone-presets-label"
+            className="flex flex-wrap gap-2"
+          >
+            {TONE_PRESETS.map((preset) => {
+              const isActive = preset.id === activePresetId;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => choosePreset(preset)}
+                  className={`rounded-xl border-2 border-black px-4 py-2 text-xs font-black shadow-card-sm transition hover:-translate-y-0.5 dark:border-[#2e2924] ${
+                    isActive
+                      ? "bg-teal-200 text-black dark:bg-teal-700"
+                      : "bg-white dark:bg-[#151411] dark:text-[#f0ebe2]"
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+          </div>
+          {activePreset && (
+            <p
+              className="mt-2 text-xs font-bold text-muted dark:text-[#c4bbae]"
+              aria-live="polite"
+              data-testid="tone-preset-description"
+            >
+              {activePreset.description} Edit the text below, then see how the
+              coach rates it.
+            </p>
           )}
         </div>
 
@@ -287,6 +356,35 @@ export function MaintainerReplyToneCoach({
           ))}
         </div>
       </section>
+
+      <AccessibleModal
+        isOpen={pendingPreset !== null}
+        onClose={() => setPendingPreset(null)}
+        title="Replace your draft?"
+        description={
+          pendingPreset
+            ? `Switching to the “${pendingPreset.label}” preset will discard the changes you made to your draft.`
+            : undefined
+        }
+        className="w-full max-w-md rounded-[2rem] border-4 border-black bg-white p-6 shadow-card dark:bg-[#1f1c18] dark:border-[#2e2924] dark:text-[#f0ebe2]"
+      >
+        <div className="flex flex-wrap justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => setPendingPreset(null)}
+            className="rounded-xl border-2 border-black bg-white px-4 py-2 text-xs font-black dark:bg-[#151411] dark:border-[#2e2924]"
+          >
+            Keep my draft
+          </button>
+          <button
+            type="button"
+            onClick={() => pendingPreset && seedPreset(pendingPreset)}
+            className="rounded-xl border-2 border-black bg-amber-200 px-4 py-2 text-xs font-black text-black shadow-card-sm dark:bg-amber-800"
+          >
+            Replace draft
+          </button>
+        </div>
+      </AccessibleModal>
     </div>
   );
 }
