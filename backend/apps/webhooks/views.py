@@ -1,20 +1,37 @@
 import json
+from typing import cast
 
 import requests
 from django.utils import timezone
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import DeadLetterWebhook, WebhookDelivery, WebhookEndpoint
-from .serializers import WebhookDeliverySerializer, WebhookEndpointSerializer
-from .services.safe_client import SafeHTTPClient, SSRFProtectionError
-from .tasks import deliver_webhook
+from apps.audit.admin_events import record_admin_event, target_type_for
+from apps.audit.models import AuditEvent
+from apps.core.permissions import IsStaffMember
+from apps.core.throttling import SlidingWindowUserThrottle
 
-# A delivery can be retried by hand only from one of these states.
-REPLAYABLE_STATUSES = ("failed", "dead")
+from .models import WebhookDelivery, WebhookEndpoint
+from .replay import (
+    SKIP_ENQUEUE_FAILED,
+    WEBHOOK_DELIVERY_REPLAYED,
+    build_batch_queryset,
+    claim_for_replay,
+    mark_dead_letter_replayed,
+    replay_delivery_later,
+    replay_skip_reason,
+)
+from .serializers import (
+    WebhookDeliverySerializer,
+    WebhookEndpointSerializer,
+    WebhookReplayRequestSerializer,
+)
+from .services.safe_client import SafeHTTPClient, SSRFProtectionError
+from .tasks import deliver_webhook, enqueue_delivery
+from .throttles import WebhookReplayRateThrottle
 
 
 class WebhookEndpointViewSet(viewsets.ModelViewSet):
@@ -163,9 +180,7 @@ class WebhookDeliveryViewSet(viewsets.ReadOnlyModelViewSet):
         # Claim the delivery with one conditional UPDATE. Two clicks (or two
         # tabs) at the same time cannot both pass this, so only one request
         # sends the webhook and the other gets a 409.
-        claimed = WebhookDelivery.objects.filter(
-            pk=delivery.pk, status__in=REPLAYABLE_STATUSES
-        ).update(status="pending", attempt_count=0, next_retry_at=None)
+        claimed = claim_for_replay(delivery.pk, request.user)
         if not claimed:
             delivery.refresh_from_db()
             return Response(
@@ -179,9 +194,7 @@ class WebhookDeliveryViewSet(viewsets.ReadOnlyModelViewSet):
                 status=status.HTTP_409_CONFLICT,
             )
 
-        DeadLetterWebhook.objects.filter(delivery=delivery).update(
-            replayed=True, replayed_at=timezone.now()
-        )
+        mark_dead_letter_replayed(delivery.pk)
         delivery.refresh_from_db()
 
         try:
@@ -241,8 +254,105 @@ class WebhookDeliveryViewSet(viewsets.ReadOnlyModelViewSet):
         return Response({"failed_ratio": ratio, "total": total, "failed": failed})
 
 
-
 from .security import build_signature_headers, serialize_payload
+
+
+class AdminWebhookReplayView(APIView):
+    """
+    POST /api/webhooks/admin/replay/
+
+    Send webhook deliveries again, for staff only. See docs/WEBHOOKS.md.
+
+    * ``{"delivery_id": 12}`` replays one delivery (``404`` if there is no such
+      delivery, ``409`` with the reason if it cannot be replayed, ``503`` if
+      the task queue refused it).
+    * ``{"filter": {...}, "limit": 50}`` replays the oldest matching deliveries,
+      at most ``MAX_BATCH`` per request (see ``WebhookReplayRequestSerializer``).
+    * ``"dry_run": true`` only reports what would be replayed.
+
+    A delivery that already succeeded, or still has a send queued, is listed
+    under ``skipped`` and nothing is sent for it. A replay goes out with
+    ``X-Webhook-Replay: true`` and the same ``X-Webhook-Delivery-Id``, and each
+    one is written to the admin audit log. Requests are rate limited per user.
+    """
+
+    permission_classes = [IsStaffMember]
+    # The user's normal hourly budget, plus the tighter replay limit.
+    throttle_classes = [SlidingWindowUserThrottle, WebhookReplayRateThrottle]
+
+    def post(self, request):
+        serializer = WebhookReplayRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = cast(dict, serializer.validated_data)
+        dry_run = data["dry_run"]
+        delivery_id = data.get("delivery_id")
+
+        if delivery_id is not None:
+            delivery = (
+                WebhookDelivery.objects.select_related("endpoint")
+                .filter(pk=delivery_id)
+                .first()
+            )
+            if delivery is None:
+                raise NotFound(f"Delivery {delivery_id} not found.")
+            deliveries, matched = [delivery], 1
+        else:
+            queryset = build_batch_queryset(data["filter"])
+            matched = queryset.count()
+            deliveries = list(queryset[: data["limit"]])
+
+        queued, skipped = [], []
+        for delivery in deliveries:
+            if dry_run:
+                reason = replay_skip_reason(delivery)
+            else:
+                reason = replay_delivery_later(
+                    delivery, actor=request.user, enqueue=enqueue_delivery
+                )
+            if reason is not None:
+                skipped.append({"id": delivery.pk, "reason": reason})
+                continue
+            queued.append(delivery.pk)
+            if not dry_run:
+                self._audit(request, delivery, batch=delivery_id is None)
+
+        body = {
+            "dry_run": dry_run,
+            "matched": matched,
+            "truncated": matched > len(deliveries),
+            "queued": queued,
+            "skipped": skipped,
+        }
+        if delivery_id is not None and not queued:
+            reason = skipped[0]["reason"]
+            body["error"] = f"Delivery {delivery_id} was not replayed: {reason}."
+            # The queue being down is our problem, not a conflict with the
+            # delivery's state, and nothing was changed: it can be retried.
+            if reason == SKIP_ENQUEUE_FAILED:
+                return Response(body, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+            return Response(body, status=status.HTTP_409_CONFLICT)
+        return Response(
+            body, status=status.HTTP_200_OK if dry_run else status.HTTP_202_ACCEPTED
+        )
+
+    @staticmethod
+    def _audit(request, delivery, batch):
+        # ``delivery`` is the row as read before the replay was claimed.
+        record_admin_event(
+            operation=WEBHOOK_DELIVERY_REPLAYED,
+            action=AuditEvent.ACTION_UPDATED,
+            target_type=target_type_for(WebhookDelivery),
+            target_id=delivery.pk,
+            request=request,
+            payload={
+                "endpoint_id": delivery.endpoint.pk,
+                "event_type": delivery.event_type,
+                "from_status": delivery.status,
+                "replay_count": delivery.replay_count + 1,
+                "batch": batch,
+            },
+            summary=f"Replayed webhook delivery #{delivery.pk}",
+        )
 
 
 class TestWebhookView(APIView):

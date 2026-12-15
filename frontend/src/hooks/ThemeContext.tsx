@@ -57,6 +57,7 @@ function useThemeValue(): ThemeContextValue {
         e.key === "theme" &&
         (e.newValue === "light" ||
           e.newValue === "dark" ||
+          e.newValue === "system" ||
           e.newValue === "high-contrast")
       ) {
         setThemeState(e.newValue as Theme);
@@ -72,12 +73,51 @@ function useThemeValue(): ThemeContextValue {
     return () => window.removeEventListener("storage", handleStorage);
   }, []);
 
+  // In system mode, follow OS theme changes live without a reload.
+  useEffect(() => {
+    if (typeof window === "undefined" || theme !== "system") return;
+    if (typeof window.matchMedia !== "function") return;
+
+    const colorQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    const contrastQuery = window.matchMedia("(prefers-contrast: more)");
+    const handleChange = () => {
+      applyThemeToDOM("system");
+    };
+
+    const add = (query: MediaQueryList) => {
+      if (typeof query.addEventListener === "function") {
+        query.addEventListener("change", handleChange);
+      } else {
+        query.addListener(handleChange);
+      }
+    };
+    const remove = (query: MediaQueryList) => {
+      if (typeof query.removeEventListener === "function") {
+        query.removeEventListener("change", handleChange);
+      } else {
+        query.removeListener(handleChange);
+      }
+    };
+
+    add(colorQuery);
+    add(contrastQuery);
+
+    return () => {
+      remove(colorQuery);
+      remove(contrastQuery);
+    };
+  }, [theme]);
+
   useEffect(() => {
     audioManager.setMuted(!soundEnabled);
   }, [soundEnabled]);
 
   const toggleTheme = useCallback(() => {
-    setThemeState((prev) => (prev === "light" ? "dark" : "light"));
+    setThemeState((prev) => {
+      if (prev === "light") return "dark";
+      if (prev === "dark") return "system";
+      return "light";
+    });
   }, []);
 
   const setTheme = useCallback((newTheme: Theme) => {

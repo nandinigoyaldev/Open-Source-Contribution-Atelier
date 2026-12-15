@@ -34,6 +34,8 @@ allowed_commands:
   push: {}
   diff: {}
   remote: {}
+  # Simulated history rewrite for purging a leaked secret (#3551).
+  filter-repo: {}
 
 denied_flags:
   - "--force"

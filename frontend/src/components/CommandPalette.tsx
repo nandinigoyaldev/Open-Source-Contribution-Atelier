@@ -6,6 +6,7 @@ import { Command } from "cmdk";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { useCustomShortcuts } from "../features/shortcuts/useCustomShortcuts";
 import { useTheme } from "../hooks/useTheme";
+import { fuzzyMatch } from "../lib/fuzzyMatch";
 import {
   useRecentCommands,
   type RecentCommand,
@@ -109,6 +110,30 @@ const navItems: NavItem[] = [
   },
 ];
 
+// Keep categories separate and preserve their original order for score ties.
+function filterCommands<T extends { label: string; description: string }>(
+  items: T[],
+  searchQuery: string,
+) {
+  if (!searchQuery) return items;
+  return items
+    .map((item, index) => ({
+      item,
+      index,
+      match:
+        fuzzyMatch(item.label, searchQuery) ||
+        fuzzyMatch(item.description, searchQuery),
+    }))
+    .filter((result) => result.match !== null)
+    .sort(
+      (a, b) =>
+        Number(b.match!.prefix) - Number(a.match!.prefix) ||
+        b.match!.score - a.match!.score ||
+        a.index - b.index,
+    )
+    .map(({ item }) => item);
+}
+
 export const CommandPalette: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -201,25 +226,12 @@ export const CommandPalette: React.FC = () => {
     [setTheme, navigate],
   );
 
-  // Manual Filtering Logic for optimal performance
   const filteredNavItems = useMemo(() => {
-    if (!searchQuery) return navItems;
-    const q = searchQuery.toLowerCase();
-    return navItems.filter(
-      (item) =>
-        item.label.toLowerCase().includes(q) ||
-        item.description.toLowerCase().includes(q),
-    );
+    return filterCommands(navItems, searchQuery);
   }, [searchQuery]);
 
   const filteredActions = useMemo(() => {
-    if (!searchQuery) return actions;
-    const q = searchQuery.toLowerCase();
-    return actions.filter(
-      (item) =>
-        item.label.toLowerCase().includes(q) ||
-        item.description.toLowerCase().includes(q),
-    );
+    return filterCommands(actions, searchQuery);
   }, [searchQuery, actions]);
 
   const searchResults = useMemo(() => {
@@ -249,23 +261,24 @@ export const CommandPalette: React.FC = () => {
   }, [searchQuery, index]);
 
   const highlightMatch = (text: string, query: string) => {
-    if (!query) return text;
-    const parts = text.split(new RegExp(`(${query})`, "gi"));
+    const match = fuzzyMatch(text, query);
+    if (!match || match.indices.length === 0) return text;
+    const indices = new Set(match.indices);
     return (
-      <>
-        {parts.map((part, i) =>
-          part.toLowerCase() === query.toLowerCase() ? (
+      <span aria-label={text}>
+        {text.split("").map((character, i) =>
+          indices.has(i) ? (
             <span
               key={i}
               className="bg-[#FFCC00] text-black font-extrabold px-0.5 rounded"
             >
-              {part}
+              {character}
             </span>
           ) : (
-            <span key={i}>{part}</span>
+            <React.Fragment key={i}>{character}</React.Fragment>
           ),
         )}
-      </>
+      </span>
     );
   };
 
@@ -382,206 +395,207 @@ export const CommandPalette: React.FC = () => {
     filteredActions.length > 0 ||
     searchResults.length > 0;
 
-  return (
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <AnimatePresence>
-      {isOpen &&
-        createPortal(
-          <div className="fixed inset-0 z-50 flex items-start justify-center pt-[10vh] sm:pt-[15vh] px-4">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/80 backdrop-blur-sm"
-              onClick={() => setIsOpen(false)}
-            />
+      {isOpen && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center pt-[10vh] sm:pt-[15vh] px-4">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/80 backdrop-blur-sm"
+            onClick={() => setIsOpen(false)}
+          />
 
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: -20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: -20 }}
-              transition={{ duration: 0.15 }}
-              ref={modalRef}
-              role="dialog"
-              aria-modal="true"
-              aria-label="Command Palette"
-              className="relative w-full max-w-2xl bg-[#0f0e0c] border-4 border-black rounded-2xl shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] overflow-hidden flex flex-col focus:outline-none z-10"
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95, y: -20 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95, y: -20 }}
+            transition={{ duration: 0.15 }}
+            ref={modalRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Command Palette"
+            className="relative w-full max-w-2xl bg-[#0f0e0c] border-4 border-black rounded-2xl shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] overflow-hidden flex flex-col focus:outline-none z-10"
+          >
+            {/* Cmdk overrides focus logic, but we still provide shouldFilter={false} to manage custom highlighting & scoring */}
+            <Command
+              shouldFilter={false}
+              className="flex flex-col w-full h-full bg-transparent"
             >
-              {/* Cmdk overrides focus logic, but we still provide shouldFilter={false} to manage custom highlighting & scoring */}
-              <Command
-                shouldFilter={false}
-                className="flex flex-col w-full h-full bg-transparent"
-              >
-                {/* Search Input Header */}
-                <div className="flex items-center px-4 py-4 border-b-4 border-black bg-[#151411]">
-                  <Search className="w-6 h-6 text-[#FFCC00] flex-shrink-0" />
-                  <Command.Input
-                    autoFocus
-                    className="flex-1 bg-transparent text-[#f0ebe2] placeholder-[#6b5a49] font-bold text-lg outline-none ml-3 w-full border-none ring-0"
-                    placeholder="Search pages, commands, and topics..."
-                    value={searchQuery}
-                    onValueChange={setSearchQuery}
-                  />
-                  <div className="flex items-center gap-2">
-                    {isLoading && (
-                      <span className="text-xs text-[#FFCC00] animate-pulse font-mono mr-2 hidden sm:inline-block">
-                        Loading Index...
-                      </span>
-                    )}
-                    <kbd
-                      title="Press Escape to close"
-                      className="rounded border border-gray-600 bg-gray-800 px-1.5 py-0.5 font-mono text-xs text-gray-200"
-                    >
-                      Esc
-                    </kbd>
-                    <button
-                      onClick={() => setIsOpen(false)}
-                      className="p-1 rounded-md hover:bg-[#2e2924] text-[#6b5a49] hover:text-[#f0ebe2] transition-colors"
-                      aria-label="Close"
-                    >
-                      <X className="w-5 h-5" />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Results Body */}
-                <Command.List
-                  className="flex-1 overflow-y-auto max-h-[60vh] p-2 space-y-2 bg-[#0f0e0c] scroll-smooth"
-                  style={{ overscrollBehavior: "contain" }}
-                >
-                  {!showRecents && !hasResults && (
-                    <Command.Empty className="p-8 text-center text-[#6b5a49] font-bold bg-[#151411] border-4 border-black rounded-xl shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] my-2 mx-2">
-                      No matches found for "{searchQuery}"
-                    </Command.Empty>
+              {/* Search Input Header */}
+              <div className="flex items-center px-4 py-4 border-b-4 border-black bg-[#151411]">
+                <Search className="w-6 h-6 text-[#FFCC00] flex-shrink-0" />
+                <Command.Input
+                  autoFocus
+                  className="flex-1 bg-transparent text-[#f0ebe2] placeholder-[#6b5a49] font-bold text-lg outline-none ml-3 w-full border-none ring-0"
+                  placeholder="Search pages, commands, and topics..."
+                  value={searchQuery}
+                  onValueChange={setSearchQuery}
+                />
+                <div className="flex items-center gap-2">
+                  {isLoading && (
+                    <span className="text-xs text-[#FFCC00] animate-pulse font-mono mr-2 hidden sm:inline-block">
+                      Loading Index...
+                    </span>
                   )}
-
-                  {showRecents && (
-                    <Command.Group
-                      heading={
-                        <div className="px-2 py-2 text-xs font-bold text-[#6b5a49] uppercase tracking-widest flex items-center">
-                          <Clock className="w-3 h-3 mr-1" /> Recent
-                        </div>
-                      }
-                    >
-                      {recentCommands.map((item) =>
-                        renderItem(
-                          `recent-${item.id}`,
-                          item.title,
-                          "Recently used",
-                          getIconForType(item.type),
-                          item.type,
-                          () => handleSelectRecent(item),
-                        ),
-                      )}
-                    </Command.Group>
-                  )}
-
-                  {filteredNavItems.length > 0 && (
-                    <Command.Group
-                      heading={
-                        <div className="px-2 py-2 text-xs font-bold text-[#6b5a49] uppercase tracking-widest mt-2">
-                          Pages
-                        </div>
-                      }
-                    >
-                      {filteredNavItems.map((item) =>
-                        renderItem(
-                          item.id,
-                          highlightMatch(item.label, searchQuery),
-                          highlightMatch(item.description, searchQuery),
-                          <item.icon className="w-5 h-5 flex-shrink-0" />,
-                          item.type,
-                          () => handleSelectNav(item),
-                        ),
-                      )}
-                    </Command.Group>
-                  )}
-
-                  {filteredActions.length > 0 && (
-                    <Command.Group
-                      heading={
-                        <div className="px-2 py-2 text-xs font-bold text-[#6b5a49] uppercase tracking-widest mt-2">
-                          Actions
-                        </div>
-                      }
-                    >
-                      {filteredActions.map((item) =>
-                        renderItem(
-                          item.id,
-                          highlightMatch(item.label, searchQuery),
-                          highlightMatch(item.description, searchQuery),
-                          <item.icon className="w-5 h-5 flex-shrink-0" />,
-                          item.type,
-                          () => handleSelectAction(item),
-                        ),
-                      )}
-                    </Command.Group>
-                  )}
-
-                  {searchResults.length > 0 && (
-                    <Command.Group
-                      heading={
-                        <div className="px-2 py-2 text-xs font-bold text-[#6b5a49] uppercase tracking-widest mt-2">
-                          Lessons & Topics
-                        </div>
-                      }
-                    >
-                      {searchResults.map((entry) => {
-                        const title = entry.subtitle
-                          ? `${entry.title} (${entry.subtitle})`
-                          : entry.title;
-                        return renderItem(
-                          entry.id,
-                          highlightMatch(title, searchQuery),
-                          highlightMatch(entry.content, searchQuery),
-                          getIconForType(entry.type),
-                          entry.type,
-                          () => handleSelectSearchResult(entry),
-                        );
-                      })}
-                    </Command.Group>
-                  )}
-                </Command.List>
-              </Command>
-
-              {/* Footer */}
-              <div className="px-4 py-3 border-t-4 border-black bg-[#151411] flex items-center justify-between text-xs text-[#6b5a49] font-mono shrink-0">
-                <div className="flex items-center space-x-4">
-                  <span className="flex items-center">
-                    <kbd className="bg-black rounded px-1.5 py-0.5 mr-1 text-[#f0ebe2] border border-[#2e2924]">
-                      ↑↓
-                    </kbd>{" "}
-                    navigate
-                  </span>
-                  <span className="flex items-center">
-                    <kbd className="bg-black rounded px-1.5 py-0.5 mr-1 text-[#f0ebe2] border border-[#2e2924]">
-                      ↵
-                    </kbd>{" "}
-                    select
-                  </span>
-                  <span className="hidden sm:flex items-center">
-                    <kbd className="bg-black rounded px-1.5 py-0.5 mr-1 text-[#f0ebe2] border border-[#2e2924]">
-                      esc
-                    </kbd>{" "}
-                    close
-                  </span>
-                </div>
-                <div className="hidden sm:block text-right">
-                  Press{" "}
-                  {labels("search.toggle").map((label, i) => (
-                    <React.Fragment key={label}>
-                      {i > 0 && " / "}
-                      <kbd className="bg-black rounded px-1.5 py-0.5 text-[#f0ebe2] border border-[#2e2924]">
-                        {label}
-                      </kbd>
-                    </React.Fragment>
-                  ))}{" "}
-                  anywhere
+                  <kbd
+                    title="Press Escape to close"
+                    className="rounded border border-gray-600 bg-gray-800 px-1.5 py-0.5 font-mono text-xs text-gray-200"
+                  >
+                    Esc
+                  </kbd>
+                  <button
+                    onClick={() => setIsOpen(false)}
+                    className="p-1 rounded-md hover:bg-[#2e2924] text-[#6b5a49] hover:text-[#f0ebe2] transition-colors"
+                    aria-label="Close"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
                 </div>
               </div>
-            </motion.div>
-          </div>,
-          document.body,
-        )}
-    </AnimatePresence>
+
+              {/* Results Body */}
+              <Command.List
+                className="flex-1 overflow-y-auto max-h-[60vh] p-2 space-y-2 bg-[#0f0e0c] scroll-smooth"
+                style={{ overscrollBehavior: "contain" }}
+              >
+                {!showRecents && !hasResults && (
+                  <Command.Empty className="p-8 text-center text-[#6b5a49] font-bold bg-[#151411] border-4 border-black rounded-xl shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] my-2 mx-2">
+                    No matches found for "{searchQuery}"
+                  </Command.Empty>
+                )}
+
+                {showRecents && (
+                  <Command.Group
+                    heading={
+                      <div className="px-2 py-2 text-xs font-bold text-[#6b5a49] uppercase tracking-widest flex items-center">
+                        <Clock className="w-3 h-3 mr-1" /> Recent
+                      </div>
+                    }
+                  >
+                    {recentCommands.map((item) =>
+                      renderItem(
+                        `recent-${item.id}`,
+                        item.title,
+                        "Recently used",
+                        getIconForType(item.type),
+                        item.type,
+                        () => handleSelectRecent(item),
+                      ),
+                    )}
+                  </Command.Group>
+                )}
+
+                {filteredNavItems.length > 0 && (
+                  <Command.Group
+                    heading={
+                      <div className="px-2 py-2 text-xs font-bold text-[#6b5a49] uppercase tracking-widest mt-2">
+                        Pages
+                      </div>
+                    }
+                  >
+                    {filteredNavItems.map((item) =>
+                      renderItem(
+                        item.id,
+                        highlightMatch(item.label, searchQuery),
+                        highlightMatch(item.description, searchQuery),
+                        <item.icon className="w-5 h-5 flex-shrink-0" />,
+                        item.type,
+                        () => handleSelectNav(item),
+                      ),
+                    )}
+                  </Command.Group>
+                )}
+
+                {filteredActions.length > 0 && (
+                  <Command.Group
+                    heading={
+                      <div className="px-2 py-2 text-xs font-bold text-[#6b5a49] uppercase tracking-widest mt-2">
+                        Actions
+                      </div>
+                    }
+                  >
+                    {filteredActions.map((item) =>
+                      renderItem(
+                        item.id,
+                        highlightMatch(item.label, searchQuery),
+                        highlightMatch(item.description, searchQuery),
+                        <item.icon className="w-5 h-5 flex-shrink-0" />,
+                        item.type,
+                        () => handleSelectAction(item),
+                      ),
+                    )}
+                  </Command.Group>
+                )}
+
+                {searchResults.length > 0 && (
+                  <Command.Group
+                    heading={
+                      <div className="px-2 py-2 text-xs font-bold text-[#6b5a49] uppercase tracking-widest mt-2">
+                        Lessons & Topics
+                      </div>
+                    }
+                  >
+                    {searchResults.map((entry) => {
+                      const title = entry.subtitle
+                        ? `${entry.title} (${entry.subtitle})`
+                        : entry.title;
+                      return renderItem(
+                        entry.id,
+                        highlightMatch(title, searchQuery),
+                        highlightMatch(entry.content, searchQuery),
+                        getIconForType(entry.type),
+                        entry.type,
+                        () => handleSelectSearchResult(entry),
+                      );
+                    })}
+                  </Command.Group>
+                )}
+              </Command.List>
+            </Command>
+
+            {/* Footer */}
+            <div className="px-4 py-3 border-t-4 border-black bg-[#151411] flex items-center justify-between text-xs text-[#6b5a49] font-mono shrink-0">
+              <div className="flex items-center space-x-4">
+                <span className="flex items-center">
+                  <kbd className="bg-black rounded px-1.5 py-0.5 mr-1 text-[#f0ebe2] border border-[#2e2924]">
+                    ↑↓
+                  </kbd>{" "}
+                  navigate
+                </span>
+                <span className="flex items-center">
+                  <kbd className="bg-black rounded px-1.5 py-0.5 mr-1 text-[#f0ebe2] border border-[#2e2924]">
+                    ↵
+                  </kbd>{" "}
+                  select
+                </span>
+                <span className="hidden sm:flex items-center">
+                  <kbd className="bg-black rounded px-1.5 py-0.5 mr-1 text-[#f0ebe2] border border-[#2e2924]">
+                    esc
+                  </kbd>{" "}
+                  close
+                </span>
+              </div>
+              <div className="hidden sm:block text-right">
+                Press{" "}
+                {labels("search.toggle").map((label, i) => (
+                  <React.Fragment key={label}>
+                    {i > 0 && " / "}
+                    <kbd className="bg-black rounded px-1.5 py-0.5 text-[#f0ebe2] border border-[#2e2924]">
+                      {label}
+                    </kbd>
+                  </React.Fragment>
+                ))}{" "}
+                anywhere
+              </div>
+            </div>
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>,
+    document.body,
   );
 };

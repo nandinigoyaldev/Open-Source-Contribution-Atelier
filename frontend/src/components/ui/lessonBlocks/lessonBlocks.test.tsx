@@ -536,3 +536,98 @@ describe("error handling", () => {
     expect(screen.getByText("fixed")).toBeInTheDocument();
   });
 });
+
+describe("comment variant and link hardening (#3565)", () => {
+  it("neutralizes obfuscated schemes and nested markdown links", () => {
+    const { container } = renderMd(
+      [
+        "[tab](java\tscript:alert(1))",
+        "[entity](&#106;&#97;vascript:alert(1))",
+        "[[inner](javascript:alert(1))](https://example.com)",
+        "[docs](https://en.wikipedia.org/wiki/Foo_(bar))",
+      ].join("\n\n"),
+    );
+
+    const anchors = Array.from(container.querySelectorAll("a"));
+    expect(anchors.map((a) => a.getAttribute("href"))).toEqual([
+      "#",
+      "#",
+      "https://example.com",
+      "https://en.wikipedia.org/wiki/Foo_(bar)",
+    ]);
+    expect(container.innerHTML).not.toContain("javascript:");
+  });
+
+  it("enforces strict comment DOMPurify + block rules in comment variant", () => {
+    const { container } = render(
+      <MarkdownRenderer
+        variant="comment"
+        loadGlossaryFn={noGlossary}
+        content={[
+          '<iframe src="https://evil.test"></iframe>',
+          '<img src="https://evil.test/x.png" onerror="alert(1)">',
+          "![img](data:image/png;base64,AAAA)",
+          "**bold** `code` and [ok](https://example.com)",
+          "",
+          "- list item",
+        ].join("\n")}
+      />,
+    );
+
+    expect(container.querySelector("iframe")).toBeNull();
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("strong")).toHaveTextContent("bold");
+    expect(container.querySelector("code")).toHaveTextContent("code");
+    expect(container.querySelector("a")).toHaveAttribute(
+      "href",
+      "https://example.com",
+    );
+    expect(container.querySelector("a")).toHaveAttribute(
+      "rel",
+      "noopener noreferrer",
+    );
+    expect(container.querySelector("ul li")).toHaveTextContent("list item");
+  });
+
+  it("preserves apostrophes in safe links and code samples in comment variant", () => {
+    expect(safeLinkHref("https://example.com/Bob's")).toBe(
+      "https://example.com/Bob's",
+    );
+
+    const { container } = render(
+      <MarkdownRenderer
+        variant="comment"
+        loadGlossaryFn={noGlossary}
+        content={[
+          "[Bob](https://example.com/Bob's)",
+          "",
+          "Inline `<img src=x>` here.",
+          "",
+          "```html",
+          '<img src="https://example.com/x.png">',
+          "```",
+          "",
+          '<img src="https://evil.test/outside.png">',
+        ].join("\n")}
+      />,
+    );
+
+    expect(container.querySelector("a")).toHaveAttribute(
+      "href",
+      "https://example.com/Bob's",
+    );
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("code")).toHaveTextContent("<img src=x>");
+    expect(container.textContent).toContain(
+      '<img src="https://example.com/x.png">',
+    );
+  });
+
+  it("handles many unmatched opening brackets linearly without hanging", () => {
+    const start = performance.now();
+    const { container } = renderMd("[".repeat(20000));
+    const elapsed = performance.now() - start;
+    expect(container.textContent).toHaveLength(20000);
+    expect(elapsed).toBeLessThan(1000);
+  });
+});
