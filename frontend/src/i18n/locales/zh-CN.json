@@ -7,5 +7,11 @@
   "badge.view": "View my <link>badges</link>",
   "dashboard.welcome": "Welcome back, {name}",
   "lesson.title": "Lesson {number}: {title}",
-  "error.not_found": "Page not found."
+  "error.not_found": "Page not found.",
+  "recommendation.reason.weak-quiz-topic": "因为最近这个主题的测验有点难——快速复习会有帮助。",
+  "recommendation.reason.weak-coding-topic": "因为最近的编程练习有点难——这节课可以补齐短板。",
+  "recommendation.reason.ready-for-challenge": "因为你表现很好——是时候检验一下技能了。",
+  "recommendation.reason.keep-streak": "因为今天完成一节短课可以保持你的连续记录。",
+  "recommendation.reason.ready-to-contribute": "因为你已经准备好为开源做贡献了。",
+  "recommendation.reason.unknown": "根据你最近的活动为你推荐。"
 }

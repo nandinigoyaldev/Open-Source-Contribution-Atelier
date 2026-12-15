@@ -7,5 +7,11 @@
   "badge.view": "View my <link>badges</link>",
   "dashboard.welcome": "Welcome back, {name}",
   "lesson.title": "Lesson {number}: {title}",
-  "error.not_found": "Page not found."
+  "error.not_found": "Page not found.",
+  "recommendation.reason.weak-quiz-topic": "لأن اختبارًا حديثًا في هذا الموضوع كان صعبًا — مراجعة سريعة ستساعد.",
+  "recommendation.reason.weak-coding-topic": "لأن تمرين برمجة حديثًا كان صعبًا — هذا الدرس يغطي الفجوات.",
+  "recommendation.reason.ready-for-challenge": "لأنك تبلي بلاءً حسنًا — حان وقت اختبار مهاراتك.",
+  "recommendation.reason.keep-streak": "لأن درسًا سريعًا اليوم يحافظ على سلسلتك.",
+  "recommendation.reason.ready-to-contribute": "لأنك جاهز للمساهمة في المصادر المفتوحة.",
+  "recommendation.reason.unknown": "موصى به لك بناءً على نشاطك الأخير."
 }

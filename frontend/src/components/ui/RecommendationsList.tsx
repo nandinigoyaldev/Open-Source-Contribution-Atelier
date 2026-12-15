@@ -3,6 +3,11 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fetchApi } from "../../lib/api";
 import { Link } from "react-router-dom";
 import { ArrowRight, BookOpen, Code, TerminalSquare, X } from "lucide-react";
+import { useTranslate } from "../../i18n/useTranslate";
+import {
+  getRecommendationReasonFallback,
+  getRecommendationReasonKey,
+} from "../../lib/recommendationReason";
 
 export interface Recommendation {
   id: number;
@@ -14,6 +19,7 @@ export interface Recommendation {
 }
 
 export function RecommendationsList() {
+  const { t } = useTranslate();
   const queryClient = useQueryClient();
   const { data, isLoading } = useQuery<
     Recommendation[] | { results: Recommendation[] }
@@ -108,7 +114,13 @@ export function RecommendationsList() {
           </div>
 
           <p className="text-sm font-bold text-muted dark:text-[#c4bbae] mb-2">
-            {rec.reason}
+            {(() => {
+              const key = getRecommendationReasonKey(rec.reason);
+              const translated = t(key);
+              return translated === key
+                ? getRecommendationReasonFallback(rec.reason)
+                : translated;
+            })()}
           </p>
 
           <Link
