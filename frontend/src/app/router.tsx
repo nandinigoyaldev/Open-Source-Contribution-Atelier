@@ -220,6 +220,12 @@ const CollabNotesPage = lazy(() =>
   })),
 );
 
+const JournalEntryPage = lazy(() =>
+  import("../pages/JournalEntryPage").then((module) => ({
+    default: module.JournalEntryPage,
+  })),
+);
+
 const PrDiffSummarizerPage = lazy(() =>
   import("../pages/PrDiffSummarizerPage").then((module) => ({
     default: module.PrDiffSummarizerPage,
@@ -907,6 +913,15 @@ function routeElements() {
           element={
             <ProtectedRoute>
               <CollabNotesPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/journal/:entryId"
+          element={
+            <ProtectedRoute>
+              <JournalEntryPage />
             </ProtectedRoute>
           }
         />
