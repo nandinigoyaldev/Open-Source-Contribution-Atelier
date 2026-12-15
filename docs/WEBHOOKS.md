@@ -153,7 +153,59 @@ Rejected requests are written to the `audit` logger as one JSON line (`event`, `
 - **Update Endpoint**: `PATCH /api/webhooks/endpoints/{id}/`
 - **Delete Endpoint**: `DELETE /api/webhooks/endpoints/{id}/`
 - **List Deliveries**: `GET /api/webhooks/deliveries/` (View history of webhook dispatches and their statuses).
-- **Retry a failed delivery**: `POST /api/webhooks/deliveries/{id}/replay/`. Only the owner of the endpoint can call it (another signed-in user gets a `404`, an anonymous caller a `401`). It works on a delivery that is `failed` or `dead`; for any other status, including one that is already being retried, it answers `409` with the current status, so a double click sends the webhook once. The response has the refreshed `delivery`.
+- **Retry a failed delivery**: `POST /api/webhooks/deliveries/{id}/replay/`. Only the owner of the endpoint can call it (another signed-in user gets a `404`, an anonymous caller a `401`). It works on a delivery that is `failed` or `dead`; for any other status, including one that is already being retried, it answers `409` with the current status, so a double click sends the webhook once. The response has the refreshed `delivery`. The retry is marked as a replay (see below).
+
+### Replaying deliveries (admins)
+
+When a consumer has fixed its handler, staff can send failed deliveries again without touching the database:
+
+**POST** `/api/webhooks/admin/replay/`
+
+```json
+{"delivery_id": 812}
+```
+
+```json
+{
+  "filter": {
+    "endpoint_id": 14,
+    "event_type": "lesson.completed",
+    "created_after": "2026-12-01T00:00:00Z",
+    "created_before": "2026-12-02T00:00:00Z"
+  },
+  "limit": 50,
+  "dry_run": true
+}
+```
+
+- Send either `delivery_id` (one delivery) or `filter` (a batch), not both. A filter needs at least one of `endpoint_id`, `event_type`, `dedupe_key` (one logical event, on every endpoint it went to), `created_after` or `created_before`. `status` is `["failed", "dead"]` unless given.
+- A batch takes the oldest matching deliveries, at most `limit` (default 50, at most 100). `truncated: true` means more matched; send the same request again for the next ones, the ones already queued no longer match.
+- `dry_run: true` changes nothing and answers `200` with what would be queued.
+- Otherwise the answer is `202` with `matched`, `truncated`, `queued` (delivery ids) and `skipped` (`{"id", "reason"}`). For a single `delivery_id` that was not queued it is `409` with the reason, `503` if the task queue was down (nothing was changed, try again), or `404` if there is no such delivery.
+
+Only `failed` and `dead` deliveries are ever sent again. The skip reasons:
+
+| Reason | Meaning |
+| --- | --- |
+| `already_succeeded` | The delivery got a `2xx` before. It is not sent again, so the consumer never sees a duplicate of an event it accepted. |
+| `in_flight` | It is `pending` or `retrying`: a send is still queued, or another replay got there first. |
+| `endpoint_inactive` | The endpoint is switched off. |
+| `circuit_open` | The endpoint's circuit breaker is open (suspended, or cooling down after repeated failures), so the send would fail straight away. The owner can reset it with `POST /api/webhooks/endpoints/{id}/reset-circuit/`. |
+| `enqueue_failed` | The task queue refused the job. The delivery was put back as it was. |
+
+Access and limits: staff and superusers only (other signed-in users get `403`, anonymous callers `401`). An organization-scoped RBAC `Admin` role is not enough, because a replay can reach any tenant's endpoint. Each user gets `10/minute` (`RATE_WEBHOOK_REPLAY`, throttle scope `webhook_replay`); a batch counts as one request. Every replayed delivery is written to the admin audit log as `webhook_delivery.replayed` (see [AUDIT_EVENTS.md](AUDIT_EVENTS.md)).
+
+How a replay is marked: the delivery's `replay_count` goes up and `last_replayed_at` and `last_replayed_by` are set (the deliveries API shows `replay_count` and `last_replayed_at`), and the request carries:
+
+| Header | Value |
+| --- | --- |
+| `X-Webhook-Replay` | `true` on a replay (and its automatic retries), absent on a first send. |
+| `X-Webhook-Replay-Count` | How many times the delivery has been replayed. |
+| `X-Webhook-Delivery-Id` | Unchanged: the same id the first send had. |
+
+Like `X-Webhook-Delivery-Id`, these headers are not covered by the signature, so treat them as a hint for deduplication, not as proof.
+
+The owner's retry button, the `replay_dead_webhooks` command and the dead letter admin action also send only `failed` or `dead` deliveries, and mark their replays the same way.
 
 ## 5. Delivery and Retry Behavior
 Our event dispatch service utilizes Celery for asynchronous processing, ensuring reliable delivery without blocking the main application flow.
@@ -163,7 +215,7 @@ Our event dispatch service utilizes Celery for asynchronous processing, ensuring
 - **Failures**: Persistent failures can be reviewed via the Deliveries API (`/api/webhooks/deliveries/`), where the HTTP status code and response body snippet are logged.
 
 ## 6. Guidelines for Integrating Third-Party Services
-1. **Idempotency**: Webhooks may occasionally be delivered more than once. Ensure your event handlers are idempotent. Every request carries an `X-Webhook-Delivery-Id` header. It is the same value on every retry and on a replay from the dead letter queue, so store it and ignore a request whose id you have already processed.
+1. **Idempotency**: Webhooks may occasionally be delivered more than once. Ensure your event handlers are idempotent. Every request carries an `X-Webhook-Delivery-Id` header. It is the same value on every retry and on every replay, so store it and ignore a request whose id you have already processed. A replay also carries `X-Webhook-Replay: true`: if you already processed that id, answer `2xx` and drop it; if you never did (your handler was failing), process it now.
 2. **Response Time**: Respond to webhook requests quickly (with a `2xx` status code). Offload heavy processing to your own asynchronous queues to prevent timeouts.
 3. **Security**: Always validate the `X-Webhook-Signature-V2` header and the timestamp window to prevent spoofing and replay attacks. Use HTTPS for your `target_url` to ensure payloads are encrypted in transit.
 
