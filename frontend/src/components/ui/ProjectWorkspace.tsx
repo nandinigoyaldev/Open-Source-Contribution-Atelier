@@ -229,7 +229,10 @@ export function ProjectWorkspace() {
             </div>
             <div
               id="tour-sandbox-editor"
-              className="flex-1 overflow-auto bg-[#151411]"
+              tabIndex={-1}
+              role="region"
+              aria-label="Code editor"
+              className="flex-1 overflow-auto bg-[#151411] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500"
             >
               <CodeEditor
                 code={activeFile.content}

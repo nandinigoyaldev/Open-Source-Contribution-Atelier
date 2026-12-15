@@ -2,6 +2,7 @@ from django.conf import settings
 from django.db import models
 
 from apps.organizations.models import Organization
+from apps.rbac.cache import UserRoleQuerySet
 
 
 class Permission(models.Model):
@@ -27,7 +28,7 @@ class Role(models.Model):
 
 
 class UserRole(models.Model):
-    objects = models.Manager()
+    objects = models.Manager.from_queryset(UserRoleQuerySet)()
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="user_roles"
     )

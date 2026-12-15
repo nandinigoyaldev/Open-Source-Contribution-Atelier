@@ -17,6 +17,7 @@ from apps.graphql_gateway.limits import (
     check_query_length,
     check_response,
     check_variables,
+    log_rejected_query,
 )
 
 logger = logging.getLogger(__name__)
@@ -164,6 +165,7 @@ class GraphQLRouter:
             ast = parse(query)
             check_document(ast, variables)
         except GraphQLLimitError as e:
+            log_rejected_query(query, e)
             return e.as_response()
         except GraphQLError as e:
             # A syntax error only describes the caller's own query.
@@ -190,6 +192,7 @@ class GraphQLRouter:
         try:
             check_response(merged)
         except GraphQLLimitError as e:
+            log_rejected_query(query, e)
             return e.as_response()
         return merged
 

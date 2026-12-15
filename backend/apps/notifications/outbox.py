@@ -481,14 +481,12 @@ def purge_dispatched(now=None, batch: int = 1000) -> int:
         return 0
     now = now or timezone.now()
     cutoff = now - timedelta(days=days)
-    deleted = 0
-    while True:
-        ids = list(
-            NotificationOutbox.objects.filter(
-                status=DISPATCHED, dispatched_at__lt=cutoff
-            ).values_list("pk", flat=True)[:batch]
-        )
-        if not ids:
-            return deleted
-        NotificationOutbox.objects.filter(pk__in=ids).delete()
-        deleted += len(ids)
+    # Share bounded, conditional deletion rather than dropping status predicates.
+    from apps.notifications.retention import _delete_in_batches
+
+    if isinstance(batch, bool) or not isinstance(batch, int) or batch < 1:
+        raise ValueError("batch must be a positive integer")
+    return _delete_in_batches(
+        NotificationOutbox.objects.filter(status=DISPATCHED, dispatched_at__lt=cutoff),
+        batch,
+    )
