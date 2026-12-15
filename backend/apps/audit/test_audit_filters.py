@@ -394,3 +394,37 @@ class AuditListAccessTests(APITestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["count"], 1)
+
+
+class EventTypeAndActorIdFilterTests(SimpleTestCase):
+    """event_type / actor_id parameter names (issue #3732)."""
+
+    def test_event_type_is_an_alias_for_action(self):
+        filters, errors = parse("event_type=created")
+        self.assertEqual(errors, {})
+        self.assertEqual(filters.action, "created")
+
+    def test_unknown_event_type_is_an_error_listing_allowed_values(self):
+        filters, errors = parse("event_type=bogus")
+        self.assertEqual(filters.action, "")
+        self.assertIn("event_type", errors)
+        self.assertIn("created", errors["event_type"][0])
+
+    def test_actor_id_filters_by_numeric_id(self):
+        filters, errors = parse("actor_id=42")
+        self.assertEqual(errors, {})
+        self.assertEqual(filters.actor, "42")
+
+    def test_non_numeric_actor_id_is_an_error(self):
+        filters, errors = parse("actor_id=alice")
+        self.assertIn("actor_id", errors)
+
+    def test_event_type_actor_id_and_dates_combine(self):
+        filters, errors = parse(
+            "event_type=updated&actor_id=7&start_date=2026-01-01&end_date=2026-01-31"
+        )
+        self.assertEqual(errors, {})
+        self.assertEqual(filters.action, "updated")
+        self.assertEqual(filters.actor, "7")
+        self.assertIsNotNone(filters.start)
+        self.assertIsNotNone(filters.end)
