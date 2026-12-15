@@ -11,6 +11,11 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
 from apps.graphql_gateway.gateway import execute_graphql, get_graphql_router
+from apps.graphql_gateway.persisted_queries import (
+    PersistedQueryError,
+    extract_query_id,
+    resolve_query,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -38,23 +43,31 @@ class GraphQLGatewayView(APIView):
 
     def _handle_request(self, request):
         if request.method == "GET":
-            query = request.query_params.get("query", "")
-            variables = request.query_params.get("variables", "{}")
+            body = dict(request.query_params.items())
+            variables = body.get("variables", "{}")
             try:
                 variables = json.loads(variables)
             except json.JSONDecodeError:
                 variables = {}
+            extensions = body.get("extensions")
+            if extensions:
+                try:
+                    body["extensions"] = json.loads(extensions)
+                except json.JSONDecodeError:
+                    body["extensions"] = None
         else:
             if not isinstance(request.data, Mapping):
                 return Response(
                     {"errors": [{"message": "Body must be a JSON object"}]},
                     status=400,
                 )
-            query = request.data.get("query", "")
-            variables = request.data.get("variables", {})
+            body = request.data
+            variables = body.get("variables", {})
 
-        if not query or not isinstance(query, str):
-            return Response({"errors": [{"message": "Query is required"}]}, status=400)
+        try:
+            query = resolve_query(extract_query_id(body), body.get("query"))
+        except PersistedQueryError as e:
+            return Response(e.as_response(), status=e.status)
 
         # Pass Authorization header down to subgraphs
         auth_header = request.headers.get("Authorization")

@@ -6,11 +6,17 @@ from .views import (
     I18nTelemetrySummaryView,
     I18nTelemetryView,
     PerformanceDashboardView,
+    TelemetryStreamExportView,
 )
 
 urlpatterns = [
     path(
         "performance/", PerformanceDashboardView.as_view(), name="performance-dashboard"
+    ),
+    path(
+        "telemetry/export/",
+        TelemetryStreamExportView.as_view(),
+        name="telemetry-stream-export",
     ),
     path("i18n/detect/", I18nDetectView.as_view(), name="i18n-detect"),
     path("i18n/telemetry/", I18nTelemetryView.as_view(), name="i18n-telemetry"),

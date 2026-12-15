@@ -10,6 +10,7 @@ from .views import (
     BadgePreviewView,
     BadgeVerificationView,
     BufferMetricsView,
+    BulkProgressMeView,
     BulkProgressUpdateView,
     BulkSyncProgressView,
     CertificateVerificationView,
@@ -86,6 +87,7 @@ urlpatterns = [
     ),
     # Progress
     path("me/", MyProgressView.as_view(), name="my-progress"),
+    path("me/bulk/", BulkProgressMeView.as_view(), name="my-progress-bulk"),
     path("bulk-sync/", BulkSyncProgressView.as_view(), name="bulk-sync"),
     path("bulk-update/", BulkProgressUpdateView.as_view(), name="bulk-update"),
     path(

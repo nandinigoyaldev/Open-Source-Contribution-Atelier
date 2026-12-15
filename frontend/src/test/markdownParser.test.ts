@@ -91,4 +91,10 @@ describe("markdownParserCore", () => {
 
     expect(html).toContain("katex");
   }, 30000);
+
+  it("rejects obfuscated and protocol-relative URLs in safeUrl", () => {
+    expect(safeUrl("java\tscript:alert(1)")).toBe("#");
+    expect(safeUrl("//evil.example.com")).toBe("#");
+    expect(safeUrl("https://example.com/ok")).toBe("https://example.com/ok");
+  });
 });
