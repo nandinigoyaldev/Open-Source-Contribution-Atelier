@@ -1,4 +1,4 @@
-﻿import { Sun, Moon, Eye } from "lucide-react";
+﻿import { Sun, Moon, Eye, Monitor } from "lucide-react";
 import { useTheme } from "../../hooks/useTheme";
 import { FOCUS_RING } from "../../lib/a11yFocus";
 
@@ -14,9 +14,18 @@ export {
 } from "../../lib/a11yFocus";
 
 function themeToggleLabel(theme: string): string {
-  if (theme === "dark") return "Switch to light mode";
+  if (theme === "dark") return "Switch to system mode";
+  if (theme === "system") return "Switch to light mode";
   if (theme === "high-contrast") return "Switch to light mode";
   return "Switch to dark mode";
+}
+
+function themeToggleTitle(theme: string): string {
+  if (theme === "dark") return "Dark mode (click for system)";
+  if (theme === "system") return "System mode (click for light)";
+  if (theme === "high-contrast")
+    return "High contrast mode (click for light)";
+  return "Light mode (click for dark)";
 }
 
 export function ThemeToggle({
@@ -27,6 +36,7 @@ export function ThemeToggle({
   const { theme, toggleTheme, setTheme } = useTheme();
   const isHighContrast = theme === "high-contrast";
   const isDark = theme === "dark";
+  const isSystem = theme === "system";
 
   return (
     <div
@@ -41,11 +51,11 @@ export function ThemeToggle({
         onClick={toggleTheme}
         aria-label={themeToggleLabel(theme)}
         aria-pressed={isDark}
-        title={
-          isDark ? "Dark mode (click for light)" : "Light mode (click for dark)"
-        }
+        title={themeToggleTitle(theme)}
       >
-        {isDark || isHighContrast ? (
+        {isSystem ? (
+          <Monitor size={iconSize} aria-hidden="true" />
+        ) : isDark || isHighContrast ? (
           <Sun size={iconSize} aria-hidden="true" />
         ) : (
           <Moon size={iconSize} aria-hidden="true" />

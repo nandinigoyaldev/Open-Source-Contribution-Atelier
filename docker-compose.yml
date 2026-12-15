@@ -42,12 +42,22 @@ services:
     environment:
       - DATABASE_URL=postgres://${POSTGRES_USER:-atelier_user}:${POSTGRES_PASSWORD:-atelier_password}@db:5432/${POSTGRES_DB:-atelier}
       - MAX_CLIENT_CONN=1000
-      - DEFAULT_POOL_SIZE=20
+      - DEFAULT_POOL_SIZE=25
+      - MIN_POOL_SIZE=5
+      - RESERVE_POOL_SIZE=5
       - POOL_MODE=transaction
+      - SERVER_IDLE_TIMEOUT=60
+      - IDLE_TRANSACTION_TIMEOUT=300
+      - IGNORE_STARTUP_PARAMETERS=extra_float_digits,options
     ports:
       - "6432:6432"
     depends_on:
       - db
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 6432 -U ${POSTGRES_USER:-atelier_user}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   backend:
     build:
@@ -63,6 +73,9 @@ services:
       - ./backend:/app
     environment:
       - DATABASE_URL=postgres://${POSTGRES_USER:-atelier_user}:${POSTGRES_PASSWORD:-atelier_password}@pgbouncer:6432/${POSTGRES_DB:-atelier}
+      - USE_PGBOUNCER=true
+      - CONN_MAX_AGE=0
+      - CONN_HEALTH_CHECKS=true
       - REDIS_URL=redis://redis:6379/0
       - MEILI_URL=http://meilisearch:7700
       - MEILI_MASTER_KEY=masterKey123
@@ -105,6 +118,9 @@ services:
       - ./backend:/app
     environment:
       - DATABASE_URL=postgres://${POSTGRES_USER:-atelier_user}:${POSTGRES_PASSWORD:-atelier_password}@pgbouncer:6432/${POSTGRES_DB:-atelier}
+      - USE_PGBOUNCER=true
+      - CONN_MAX_AGE=0
+      - CONN_HEALTH_CHECKS=true
       - REDIS_URL=redis://redis:6379/0
       - MEILI_URL=http://meilisearch:7700
       - MEILI_MASTER_KEY=masterKey123

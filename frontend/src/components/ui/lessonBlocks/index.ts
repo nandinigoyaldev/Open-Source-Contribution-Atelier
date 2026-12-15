@@ -45,6 +45,16 @@ export function createDefaultLessonBlockRegistry(): LessonBlockRegistry {
   return createLessonBlockRegistry(builtInLessonBlocks);
 }
 
+/** Strict registry for user-submitted comments (omits image and shortcode blocks). */
+export function createCommentBlockRegistry(): LessonBlockRegistry {
+  const excludedIds = new Set(["shortcode", "html-image", "markdown-image"]);
+  return createLessonBlockRegistry(
+    builtInLessonBlocks.filter((handler) => !excludedIds.has(handler.id)),
+  );
+}
+
+export const commentBlockRegistry = createCommentBlockRegistry();
+
 /**
  * The registry the lesson renderer uses. Register a new curriculum block type here:
  *

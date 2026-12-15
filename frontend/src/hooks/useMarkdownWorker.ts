@@ -38,6 +38,8 @@ const SANITIZE_CONFIG = {
     "href",
     "src",
     "alt",
+    "rel",
+    "target",
     "start",
     "class",
     "style",
@@ -47,9 +49,38 @@ const SANITIZE_CONFIG = {
   ],
 } satisfies DOMPurify.Config;
 
-function sanitizeHtml(html: string): string {
+const COMMENT_SANITIZE_CONFIG = {
+  ALLOWED_TAGS: [
+    "b",
+    "i",
+    "strong",
+    "em",
+    "code",
+    "pre",
+    "blockquote",
+    "a",
+    "p",
+    "ul",
+    "ol",
+    "li",
+    "br",
+    "div",
+    "span",
+  ],
+  ALLOWED_ATTR: ["href", "rel", "target", "class", "start"],
+  ALLOWED_URI_REGEXP: /^(?:https?:\/\/|mailto:|\/(?!\/)|#)/i,
+} satisfies DOMPurify.Config;
+
+export type MarkdownWorkerVariant = "curriculum" | "comment";
+
+function sanitizeHtml(
+  html: string,
+  variant: MarkdownWorkerVariant = "curriculum",
+): string {
   if (typeof window === "undefined") return "";
-  return DOMPurify.sanitize(html, SANITIZE_CONFIG);
+  const config =
+    variant === "comment" ? COMMENT_SANITIZE_CONFIG : SANITIZE_CONFIG;
+  return DOMPurify.sanitize(html, config);
 }
 
 export interface UseMarkdownWorkerResult {
@@ -65,8 +96,11 @@ export interface UseMarkdownWorkerResult {
  * (e.g. during SSR/prerender). The result is sanitized with DOMPurify before
  * being returned, so it is safe to inject via dangerouslySetInnerHTML.
  */
-export function useMarkdownWorker(content: string): UseMarkdownWorkerResult {
-  const [html, setHtml] = useState(() => sanitizeHtml(""));
+export function useMarkdownWorker(
+  content: string,
+  variant: MarkdownWorkerVariant = "curriculum",
+): UseMarkdownWorkerResult {
+  const [html, setHtml] = useState(() => sanitizeHtml("", variant));
   const [isParsing, setIsParsing] = useState(false);
   const requestIdRef = useRef(0);
 
@@ -87,7 +121,7 @@ export function useMarkdownWorker(content: string): UseMarkdownWorkerResult {
           parsed = await parseMarkdownToHtml(content);
         }
         if (cancelled || requestId !== requestIdRef.current) return;
-        setHtml(sanitizeHtml(parsed));
+        setHtml(sanitizeHtml(parsed, variant));
       } finally {
         if (!cancelled && requestId === requestIdRef.current) {
           setIsParsing(false);
@@ -99,7 +133,7 @@ export function useMarkdownWorker(content: string): UseMarkdownWorkerResult {
     return () => {
       cancelled = true;
     };
-  }, [content]);
+  }, [content, variant]);
 
   return { html, isParsing };
 }
