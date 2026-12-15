@@ -13,11 +13,13 @@ from apps.study_groups.models import (
     GroupChallenge,
     GroupChallengeParticipant,
     GroupGoal,
-    GroupInvite,
-    GroupMembership,
     GroupMessage,
     GroupResource,
-    StudyGroup,
+)
+from apps.study_groups.tests.factories import (
+    GroupInviteFactory,
+    GroupMembershipFactory,
+    StudyGroupFactory,
 )
 
 
@@ -28,62 +30,49 @@ class StudyGroupModelTest(TestCase):
         self.user = User.objects.create_user(username="owner", password="pass123")
 
     def test_create_group(self):
-        group = StudyGroup.objects.create(
-            name="Open Source Learners",
-            slug="open-source-learners",
-            owner=self.user,
+        group = StudyGroupFactory(
+            name="Open Source Learners", slug="open-source-learners", owner=self.user
         )
         self.assertEqual(group.member_count, 1)
         self.assertEqual(group.total_xp, 0)
         self.assertFalse(group.is_archived)
 
     def test_str(self):
-        group = StudyGroup.objects.create(
-            name="Test Group",
-            slug="test-group",
-            owner=self.user,
-            member_count=5,
+        group = StudyGroupFactory(
+            name="Test Group", slug="test-group", owner=self.user, member_count=5
         )
         self.assertIn("Test Group", str(group))
         self.assertIn("5 members", str(group))
 
     def test_is_full(self):
-        group = StudyGroup.objects.create(
-            name="Tiny",
-            slug="tiny",
-            owner=self.user,
-            max_members=2,
-            member_count=2,
+        group = StudyGroupFactory(
+            name="Tiny", slug="tiny", owner=self.user, max_members=2, full=True
         )
         self.assertTrue(group.is_full)
 
     def test_not_full(self):
-        group = StudyGroup.objects.create(
-            name="Big",
-            slug="big",
-            owner=self.user,
-            max_members=100,
-            member_count=5,
+        group = StudyGroupFactory(
+            name="Big", slug="big", owner=self.user, max_members=100, member_count=5
         )
         self.assertFalse(group.is_full)
 
     def test_is_member(self):
-        group = StudyGroup.objects.create(name="G", slug="g", owner=self.user)
-        GroupMembership.objects.create(user=self.user, group=group, role="owner")
+        group = StudyGroupFactory(owner=self.user)
+        GroupMembershipFactory(user=self.user, group=group, owner=True)
         self.assertTrue(group.is_member(self.user))
 
     def test_not_member(self):
         user2 = User.objects.create_user(username="other", password="pass123")
-        group = StudyGroup.objects.create(name="G", slug="g", owner=self.user)
+        group = StudyGroupFactory(owner=self.user)
         self.assertFalse(group.is_member(user2))
 
     def test_get_member_role(self):
-        group = StudyGroup.objects.create(name="G", slug="g", owner=self.user)
-        GroupMembership.objects.create(user=self.user, group=group, role="owner")
+        group = StudyGroupFactory(owner=self.user)
+        GroupMembershipFactory(user=self.user, group=group, owner=True)
         self.assertEqual(group.get_member_role(self.user), "owner")
 
     def test_get_member_role_none(self):
-        group = StudyGroup.objects.create(name="G", slug="g", owner=self.user)
+        group = StudyGroupFactory(owner=self.user)
         self.assertIsNone(group.get_member_role(self.user))
 
 
@@ -92,38 +81,28 @@ class GroupMembershipModelTest(TestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(username="testuser", password="pass123")
-        self.group = StudyGroup.objects.create(
-            name="Test", slug="test", owner=self.user
-        )
+        self.group = StudyGroupFactory(name="Test", slug="test", owner=self.user)
 
     def test_create_membership(self):
-        m = GroupMembership.objects.create(
-            user=self.user, group=self.group, role="member"
-        )
+        m = GroupMembershipFactory(user=self.user, group=self.group)
         self.assertEqual(m.role, "member")
         self.assertEqual(m.status, "active")
 
     def test_str(self):
-        m = GroupMembership.objects.create(user=self.user, group=self.group)
+        m = GroupMembershipFactory(user=self.user, group=self.group)
         self.assertIn("testuser", str(m))
         self.assertIn("Test", str(m))
 
     def test_is_officer_owner(self):
-        m = GroupMembership.objects.create(
-            user=self.user, group=self.group, role="owner"
-        )
+        m = GroupMembershipFactory(user=self.user, group=self.group, owner=True)
         self.assertTrue(m.is_officer)
 
     def test_is_officer_admin(self):
-        m = GroupMembership.objects.create(
-            user=self.user, group=self.group, role="admin"
-        )
+        m = GroupMembershipFactory(user=self.user, group=self.group, admin=True)
         self.assertTrue(m.is_officer)
 
     def test_not_officer(self):
-        m = GroupMembership.objects.create(
-            user=self.user, group=self.group, role="member"
-        )
+        m = GroupMembershipFactory(user=self.user, group=self.group)
         self.assertFalse(m.is_officer)
 
 
@@ -132,39 +111,34 @@ class GroupInviteModelTest(TestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(username="inviter", password="pass123")
-        self.group = StudyGroup.objects.create(name="G", slug="g", owner=self.user)
+        self.group = StudyGroupFactory(owner=self.user)
 
     def test_create_invite(self):
-        invite = GroupInvite.objects.create(
+        invite = GroupInviteFactory(
             group=self.group,
             invited_by=self.user,
             email="test@example.com",
             token="abc123",
-            expires_at=timezone.now() + timedelta(days=7),
         )
         self.assertEqual(invite.status, "pending")
 
     def test_str(self):
-        invite = GroupInvite.objects.create(
+        invite = GroupInviteFactory(
             group=self.group,
             invited_by=self.user,
             email="test@example.com",
             token="xyz",
-            expires_at=timezone.now() + timedelta(days=7),
         )
         self.assertIn("test@example.com", str(invite))
 
     def test_is_expired(self):
-        invite = GroupInvite.objects.create(
-            group=self.group,
-            invited_by=self.user,
-            token="expired",
-            expires_at=timezone.now() - timedelta(hours=1),
+        invite = GroupInviteFactory(
+            group=self.group, invited_by=self.user, token="expired", expired=True
         )
         self.assertTrue(invite.is_expired)
 
     def test_not_expired(self):
-        invite = GroupInvite.objects.create(
+        invite = GroupInviteFactory(
             group=self.group,
             invited_by=self.user,
             token="valid",
@@ -178,7 +152,7 @@ class GroupResourceModelTest(TestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(username="user1", password="pass123")
-        self.group = StudyGroup.objects.create(name="G", slug="g", owner=self.user)
+        self.group = StudyGroupFactory(owner=self.user)
 
     def test_create_resource(self):
         r = GroupResource.objects.create(
@@ -206,7 +180,7 @@ class GroupActivityModelTest(TestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(username="user1", password="pass123")
-        self.group = StudyGroup.objects.create(name="G", slug="g", owner=self.user)
+        self.group = StudyGroupFactory(owner=self.user)
 
     def test_create_activity(self):
         a = GroupActivity.objects.create(
@@ -234,7 +208,7 @@ class GroupChallengeModelTest(TestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(username="user1", password="pass123")
-        self.group = StudyGroup.objects.create(name="G", slug="g", owner=self.user)
+        self.group = StudyGroupFactory(owner=self.user)
 
     def test_create_challenge(self):
         c = GroupChallenge.objects.create(
@@ -278,7 +252,7 @@ class GroupChallengeParticipantTest(TestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(username="user1", password="pass123")
-        self.group = StudyGroup.objects.create(name="G", slug="g", owner=self.user)
+        self.group = StudyGroupFactory(owner=self.user)
         self.challenge = GroupChallenge.objects.create(
             group=self.group,
             created_by=self.user,
@@ -311,7 +285,7 @@ class GroupGoalModelTest(TestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(username="user1", password="pass123")
-        self.group = StudyGroup.objects.create(name="G", slug="g", owner=self.user)
+        self.group = StudyGroupFactory(owner=self.user)
 
     def test_create_goal(self):
         g = GroupGoal.objects.create(
@@ -339,7 +313,7 @@ class GroupMessageModelTest(TestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(username="user1", password="pass123")
-        self.group = StudyGroup.objects.create(name="G", slug="g", owner=self.user)
+        self.group = StudyGroupFactory(owner=self.user)
 
     def test_create_message(self):
         m = GroupMessage.objects.create(

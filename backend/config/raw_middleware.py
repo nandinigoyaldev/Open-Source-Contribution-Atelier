@@ -75,23 +75,48 @@ class ReadAfterWriteMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        # Expose user_id on the thread-local so the router can see it
+        # Expose user_id and session force-primary flag on thread-local
         user_id = resolve_user_id(request)
         _local.user_id = user_id
+        _local.lag_fallback = False
+
+        session = getattr(request, "session", None)
+        force_flag = False
+        if session is not None:
+            try:
+                force_flag = bool(
+                    session.pop("force_primary_db_once", False)
+                    or session.get("force_primary_db", False)
+                )
+            except Exception:
+                force_flag = False
+        _local.force_primary_db = force_flag
 
         try:
             response = self.get_response(request)
 
-            # After a mutating request, flag the user as dirty
-            if user_id and request.method in WRITE_METHODS:
-                mark_user_dirty(user_id)
-                logger.debug(
-                    "ReadAfterWrite: user %s dirtied after %s %s",
-                    user_id,
-                    request.method,
-                    request.path,
-                )
+            # After a mutating request, flag the user as dirty (and set one-shot
+            # redirect flag when a session is present)
+            if request.method in WRITE_METHODS:
+                if user_id:
+                    mark_user_dirty(user_id)
+                    logger.debug(
+                        "ReadAfterWrite: user %s dirtied after %s %s",
+                        user_id,
+                        request.method,
+                        request.path,
+                    )
+                if (
+                    session is not None
+                    and 300 <= getattr(response, "status_code", 200) < 400
+                ):
+                    try:
+                        session["force_primary_db_once"] = True
+                    except Exception:
+                        pass
             return response
         finally:
             # Clean up thread-local to prevent bleed between requests
             _local.user_id = None
+            _local.force_primary_db = False
+            _local.lag_fallback = False

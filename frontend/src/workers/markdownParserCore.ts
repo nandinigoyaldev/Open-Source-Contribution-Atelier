@@ -8,7 +8,7 @@
  * consuming hook additionally sanitizes the result with DOMPurify.
  */
 
-const SAFE_URL_PATTERN = /^(https?:\/\/|mailto:|\/|#)/i;
+const SAFE_URL_PATTERN = /^(https?:\/\/|mailto:|\/(?!\/)|#)/i;
 
 export function escapeHtml(text: string): string {
   return text
@@ -19,9 +19,34 @@ export function escapeHtml(text: string): string {
     .replace(/'/g, "&#39;");
 }
 
+function hasControlOrBackslash(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f || code === 0x5c) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function stripAsciiControlAndSpace(value: string): string {
+  let out = "";
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code > 0x20 && code !== 0x7f) {
+      out += value[i];
+    }
+  }
+  return out;
+}
+
 export function safeUrl(url: string): string {
   const trimmed = url.trim();
-  return SAFE_URL_PATTERN.test(trimmed) ? trimmed : "#";
+  if (!trimmed || hasControlOrBackslash(trimmed)) {
+    return "#";
+  }
+  const compact = stripAsciiControlAndSpace(trimmed);
+  return SAFE_URL_PATTERN.test(compact) ? trimmed : "#";
 }
 
 type KatexModule = typeof import("katex");

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { NotFoundPage } from "../pages/NotFoundPage";
+import "../lib/i18n";
 
 describe("NotFoundPage edge cases and rendering", () => {
   beforeEach(() => {
@@ -44,5 +45,20 @@ describe("NotFoundPage edge cases and rendering", () => {
     const link = screen.getByRole("link", { name: /Back to Home/i });
     expect(link).toBeInTheDocument();
     expect(link.getAttribute("href")).toBe("/");
+  });
+
+  it.each([
+    ["/dashbord", "/dashboard", "/dashboard"],
+    ["/unknown-page", "Search the atelier", "/search"],
+  ])("offers a recovery link for %s", (pathname, label, href) => {
+    render(
+      <MemoryRouter initialEntries={[pathname]}>
+        <NotFoundPage routes={["/dashboard"]} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: label })).toHaveAttribute(
+      "href",
+      href,
+    );
   });
 });
