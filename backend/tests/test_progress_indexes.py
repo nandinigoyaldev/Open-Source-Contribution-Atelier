@@ -80,3 +80,22 @@ class TestXPEventIndexes:
 
     def test_user_created_index_applied_by_migration(self):
         assert "idx_xp_user_created" in _get_db_index_names(XPEvent)
+
+
+@pytest.mark.django_db
+class TestLessonProgressCoveringIndex:
+    """The (user, lesson) hot lookup gets a covering composite index."""
+
+    def test_covering_index_defined_on_meta(self):
+        index = next(
+            idx
+            for idx in LessonProgress._meta.indexes
+            if idx.name == "idx_progress_user_lesson_cover"
+        )
+        assert index.fields == ["user", "lesson"]
+        assert index.include == ("completed", "score", "updated_at")
+
+    def test_covering_index_applied_by_migration(self):
+        assert "idx_progress_user_lesson_cover" in _get_db_index_names(
+            LessonProgress
+        )

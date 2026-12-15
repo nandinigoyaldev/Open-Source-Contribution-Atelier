@@ -318,6 +318,15 @@ class LessonProgress(models.Model):
                 fields=["user", "-updated_at"], name="idx_progress_user_updated"
             ),
             models.Index(fields=["updated_at"], name="idx_progress_updated"),
+            # Hot dashboard/lesson lookup is (user, lesson); the unique
+            # constraint already indexes that pair, so this covering index
+            # adds the columns those pages read (completed/score/updated_at)
+            # to allow index-only scans without touching the table.
+            models.Index(
+                fields=["user", "lesson"],
+                include=["completed", "score", "updated_at"],
+                name="idx_progress_user_lesson_cover",
+            ),
         ]
 
 
