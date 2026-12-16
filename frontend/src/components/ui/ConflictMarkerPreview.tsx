@@ -64,14 +64,14 @@ export function classifyConflictLines(content: string): ConflictLine[] {
 const LINE_STYLES: Record<ConflictLineKind, string> = {
   normal: "text-slate-800 dark:text-slate-200",
   "current-marker":
-    "bg-blue-600 font-bold text-white dark:bg-blue-500 dark:text-white",
+    "bg-blue-600 font-bold text-white dark:bg-blue-600 dark:text-white",
   current: "bg-blue-100 text-blue-950 dark:bg-blue-900/40 dark:text-blue-100",
   separator:
     "bg-amber-400 font-bold text-amber-950 dark:bg-amber-500 dark:text-amber-950",
   incoming:
     "bg-green-100 text-green-950 dark:bg-green-900/40 dark:text-green-100",
   "incoming-marker":
-    "bg-green-700 font-bold text-white dark:bg-green-600 dark:text-white",
+    "bg-green-700 font-bold text-white dark:bg-green-700 dark:text-white",
 };
 
 interface ConflictMarkerPreviewProps {
