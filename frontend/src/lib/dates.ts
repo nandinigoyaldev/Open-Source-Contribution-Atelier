@@ -2,6 +2,7 @@ import {
   format,
   formatDistanceToNow,
 } from "date-fns";
+
 import {
   ar,
   de,
@@ -31,7 +32,20 @@ const dateLocales: Record<string, Locale> = {
 };
 
 export function getDateLocale(locale: string): Locale {
-  return dateLocales[locale] ?? enUS;
+  // First, check for an exact locale match safely.
+  if (Object.prototype.hasOwnProperty.call(dateLocales, locale)) {
+    return dateLocales[locale];
+  }
+
+  // If exact match is unavailable, try the language prefix.
+  const language = locale.split("-")[0];
+
+  if (Object.prototype.hasOwnProperty.call(dateLocales, language)) {
+    return dateLocales[language];
+  }
+
+  // Fall back to English for unsupported locales.
+  return enUS;
 }
 
 export function safeParseDate(

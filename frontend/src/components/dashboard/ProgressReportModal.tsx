@@ -5,6 +5,8 @@ import { useAuth } from "../../features/auth/AuthContext";
 import { BADGES } from "../../constants/badges";
 import { ModuleProgressList } from "./ModuleProgressList";
 import type { ModuleData, PersonalStats } from "./types";
+import { useTranslate } from "../../i18n/useTranslate";
+import { formatDate } from "../../lib/format";
 
 interface ProgressReportModalProps {
   isOpen: boolean;
@@ -32,12 +34,14 @@ export function ProgressReportModal({
   isLessonCompleted,
 }: ProgressReportModalProps) {
   const { user } = useAuth();
+  const { locale } = useTranslate();
   const [isExporting, setIsExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
 
   const handleExportPDF = async () => {
     setIsExporting(true);
     setExportError(null);
+
     try {
       const token = "";
       const response = await fetch(
@@ -86,17 +90,21 @@ export function ProgressReportModal({
         <div className="space-y-6">
           <div className="text-center">
             <div className="text-5xl mb-2">📊</div>
+
             <h2 className="text-3xl font-black uppercase tracking-tight text-text dark:text-[#f0ebe2]">
               Progress Report
             </h2>
+
             <p className="font-mono text-xs text-primary uppercase tracking-widest font-black mt-1">
               The Open Source Contribution Atelier
             </p>
+
             <h3 className="text-xl font-black text-text mt-3 dark:text-[#f0ebe2]">
               {username}
             </h3>
+
             <p className="text-xs text-muted dark:text-[#c4bbae] mt-1">
-              Generated on {new Date().toLocaleDateString()}
+              Generated on {formatDate(new Date(), "PPP", locale)}
             </p>
           </div>
 
@@ -109,6 +117,7 @@ export function ProgressReportModal({
                 Curriculum
               </span>
             </div>
+
             <div className="text-center">
               <span className="block text-2xl font-black text-text dark:text-[#f0ebe2]">
                 {completedLessonsCount}/{totalLessonsCount}
@@ -117,6 +126,7 @@ export function ProgressReportModal({
                 Lessons
               </span>
             </div>
+
             <div className="text-center">
               <span className="block text-2xl font-black text-text dark:text-[#f0ebe2]">
                 {personalStats.total_xp ?? 0}
@@ -125,6 +135,7 @@ export function ProgressReportModal({
                 XP
               </span>
             </div>
+
             <div className="text-center">
               <span className="block text-2xl font-black text-text dark:text-[#f0ebe2]">
                 {personalStats.streak_days ?? 0}
@@ -144,6 +155,7 @@ export function ProgressReportModal({
             <h4 className="font-black text-xs uppercase tracking-wider text-muted dark:text-[#c4bbae] mb-3">
               Badges Earned ({earnedBadges.length}/{BADGES.length})
             </h4>
+
             {earnedBadges.length > 0 ? (
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {BADGES.filter((badge) => earnedBadges.includes(badge.id)).map(
@@ -182,11 +194,13 @@ export function ProgressReportModal({
               )}
               {isExporting ? "Generating PDF..." : "Export as PDF"}
             </button>
+
             <SocialShareButtons
               url="https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier"
               title={`I just hit ${personalStats.total_xp ?? 0} XP on the Open Source Contribution Atelier!`}
               hashtags="OpenSource,ContributionAtelier"
             />
+
             <button
               onClick={onClose}
               className="rounded-lg bg-white border-4 border-black px-6 py-3 font-black text-sm shadow-card-sm hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-card-sm cursor-pointer"
@@ -194,6 +208,7 @@ export function ProgressReportModal({
               Return to Dashboard
             </button>
           </div>
+
           {exportError && (
             <p className="text-red-500 text-sm font-bold">{exportError}</p>
           )}

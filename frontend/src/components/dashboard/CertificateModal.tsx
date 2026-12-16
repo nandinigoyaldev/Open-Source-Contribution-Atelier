@@ -3,6 +3,8 @@ import { Printer, X, Image, FileImage, Loader2 } from "lucide-react";
 import { toPng, toSvg } from "html-to-image";
 import { SocialShareButtons } from "../ui/SocialShareButtons";
 import type { CertificateResponse } from "./types";
+import { useTranslate } from "../../i18n/useTranslate";
+import { formatDate } from "../../lib/format";
 
 interface CertificateModalProps {
   isOpen: boolean;
@@ -19,6 +21,7 @@ export function CertificateModal({
 }: CertificateModalProps) {
   const certificateRef = useRef<HTMLDivElement>(null);
   const [isExporting, setIsExporting] = useState(false);
+  const { locale } = useTranslate();
 
   if (!isOpen) return null;
 
@@ -26,6 +29,7 @@ export function CertificateModal({
   const exportAsPng = async () => {
     if (!certificateRef.current) return;
     setIsExporting(true);
+
     try {
       const node = certificateRef.current;
       const isSafari = /^((?!chrome|android).)*safari/i.test(
@@ -46,6 +50,7 @@ export function CertificateModal({
           transformOrigin: "top left",
         },
       });
+
       const link = document.createElement("a");
       link.download = `Certificate-${username || "User"}.png`;
       link.href = dataUrl;
@@ -61,10 +66,12 @@ export function CertificateModal({
   const exportAsSvg = async () => {
     if (!certificateRef.current) return;
     setIsExporting(true);
+
     try {
       const dataUrl = await toSvg(certificateRef.current, {
         backgroundColor: "#FFF9F0",
       });
+
       const link = document.createElement("a");
       link.download = `Certificate-${username || "User"}.svg`;
       link.href = dataUrl;
@@ -92,9 +99,11 @@ export function CertificateModal({
           className="space-y-6 w-full border-4 border-dashed border-black/35 rounded-2xl p-6 sm:p-10 relative bg-[#FFF9F0]"
         >
           <div className="text-6xl mb-2">🎓</div>
+
           <h2 className="text-4xl sm:text-5xl font-black uppercase tracking-tight text-text">
             Certificate of Completion
           </h2>
+
           <p className="font-mono text-xs text-primary uppercase tracking-widest font-black">
             The Open Source Contribution Atelier
           </p>
@@ -103,6 +112,7 @@ export function CertificateModal({
             <p className="text-sm italic text-muted">
               This is officially awarded to
             </p>
+
             <h3 className="text-3xl sm:text-4xl font-black text-text underline decoration-accent decoration-wavy mt-2">
               {username}
             </h3>
@@ -119,6 +129,7 @@ export function CertificateModal({
               <span className="block text-[10px] text-muted uppercase font-bold">
                 Verification Hash
               </span>
+
               <span
                 className="font-mono text-xs font-black truncate block"
                 title={
@@ -130,16 +141,18 @@ export function CertificateModal({
                   "GENERATING..."}
               </span>
             </div>
+
             <div>
               <span className="block text-[10px] text-muted uppercase font-bold">
                 Issue Date
               </span>
+
               <span className="font-mono text-xs font-black block">
-                {certificateData?.certificate?.issued_at
-                  ? new Date(
-                      certificateData.certificate.issued_at,
-                    ).toLocaleDateString()
-                  : new Date().toLocaleDateString()}
+                {formatDate(
+                  certificateData?.certificate?.issued_at || new Date(),
+                  "PPP",
+                  locale,
+                )}
               </span>
             </div>
           </div>

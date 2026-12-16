@@ -10,6 +10,8 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { fetchApi } from "../../lib/api";
+import { useTranslate } from "../../i18n/useTranslate";
+import { formatDate } from "../../lib/format";
 
 interface QuestData {
   id: number;
@@ -33,14 +35,18 @@ function QuestCard({
   quest,
   onClaim,
   claiming,
+  locale,
 }: {
   quest: QuestData;
   onClaim: (id: number) => void;
   claiming: boolean;
+  locale: string;
 }) {
   const progressPct = Math.min(
     100,
-    Math.round((quest.progress / quest.quest.requirement_count) * 100),
+    Math.round(
+      (quest.progress / quest.quest.requirement_count) * 100,
+    ),
   );
 
   return (
@@ -59,17 +65,21 @@ function QuestCard({
             ) : (
               <Circle className="w-5 h-5 text-muted shrink-0" />
             )}
+
             <h4 className="font-bold text-sm text-text dark:text-[#f0ebe2] truncate">
               {quest.quest.title}
             </h4>
+
             <span className="text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-accent/10 text-accent shrink-0">
               {quest.quest.frequency === "daily" ? "24h" : "7d"}
             </span>
           </div>
+
           <p className="text-xs text-muted mt-1 ml-7">
             {quest.quest.description}
           </p>
         </div>
+
         <div className="text-right shrink-0">
           <div className="flex items-center gap-1 text-amber-600 font-bold text-sm">
             <Sparkles className="w-3.5 h-3.5" />
@@ -85,6 +95,7 @@ function QuestCard({
           </span>
           <span>{progressPct}%</span>
         </div>
+
         <div className="w-full h-2 bg-black/5 dark:bg-white/5 rounded-full overflow-hidden">
           <div
             className={`h-full rounded-full transition-all duration-500 ${
@@ -120,7 +131,7 @@ function QuestCard({
       {!quest.completed && (
         <div className="mt-2 ml-7 flex items-center gap-1 text-[10px] text-muted">
           <Timer className="w-3 h-3" />
-          Expires {new Date(quest.expires_at).toLocaleDateString()}
+          Expires {formatDate(quest.expires_at, "PPP", locale)}
         </div>
       )}
     </div>
@@ -130,6 +141,7 @@ function QuestCard({
 export function QuestsPanel() {
   const queryClient = useQueryClient();
   const [claimingId, setClaimingId] = useState<number | null>(null);
+  const { locale } = useTranslate();
 
   const { data: quests, isLoading } = useQuery({
     queryKey: ["myQuests"],
@@ -167,6 +179,7 @@ export function QuestsPanel() {
             Daily Quests
           </h3>
         </div>
+
         <div className="flex items-center justify-center py-8">
           <Loader2 className="w-6 h-6 animate-spin text-muted" />
         </div>
@@ -176,6 +189,7 @@ export function QuestsPanel() {
 
   const dailyQuests =
     quests?.filter((q) => q.quest.frequency === "daily") ?? [];
+
   const weeklyQuests =
     quests?.filter((q) => q.quest.frequency === "weekly") ?? [];
 
@@ -191,6 +205,7 @@ export function QuestsPanel() {
             Quests
           </h3>
         </div>
+
         {totalToday > 0 && (
           <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-1 rounded-full bg-accent/10 text-accent">
             {completedToday}/{totalToday} done
@@ -202,7 +217,9 @@ export function QuestsPanel() {
         <div className="text-center py-8 text-muted">
           <Sparkles className="w-8 h-8 mx-auto mb-2 opacity-50" />
           <p className="text-sm font-bold">No quests yet</p>
-          <p className="text-xs">Complete lessons to earn quests tomorrow!</p>
+          <p className="text-xs">
+            Complete lessons to earn quests tomorrow!
+          </p>
         </div>
       )}
 
@@ -211,6 +228,7 @@ export function QuestsPanel() {
           <h4 className="text-[10px] font-mono uppercase tracking-widest text-muted mb-2 px-1">
             Daily
           </h4>
+
           <div className="space-y-2">
             {dailyQuests.map((q) => (
               <QuestCard
@@ -218,6 +236,7 @@ export function QuestsPanel() {
                 quest={q}
                 onClaim={handleClaim}
                 claiming={claimingId === q.id}
+                locale={locale}
               />
             ))}
           </div>
@@ -229,6 +248,7 @@ export function QuestsPanel() {
           <h4 className="text-[10px] font-mono uppercase tracking-widest text-muted mb-2 px-1">
             Weekly
           </h4>
+
           <div className="space-y-2">
             {weeklyQuests.map((q) => (
               <QuestCard
@@ -236,6 +256,7 @@ export function QuestsPanel() {
                 quest={q}
                 onClaim={handleClaim}
                 claiming={claimingId === q.id}
+                locale={locale}
               />
             ))}
           </div>

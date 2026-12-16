@@ -11,9 +11,13 @@ import {
   Tooltip,
 } from "recharts";
 import type { AdminDashboardData } from "./types";
+import { useTranslate } from "../../i18n/useTranslate";
+import { formatDate } from "../../lib/format";
 
 export function AdminDashboard() {
   const { theme } = useTheme();
+  const { locale } = useTranslate();
+
   const [activePeers, setActivePeers] = useState<
     { user_id: number; username: string; room_id: string }[]
   >([]);
@@ -30,6 +34,7 @@ export function AdminDashboard() {
     socket.onmessage = (event) => {
       try {
         const data = JSON.parse(event.data);
+
         if (data.type === "active_peer_update") {
           if (data.event === "peer_joined") {
             setActivePeers((prev) => {
@@ -38,8 +43,10 @@ export function AdminDashboard() {
                   (p) =>
                     p.user_id === data.user_id && p.room_id === data.room_id,
                 )
-              )
+              ) {
                 return prev;
+              }
+
               return [
                 ...prev,
                 {
@@ -70,6 +77,7 @@ export function AdminDashboard() {
       socket.close();
     };
   }, []);
+
   const {
     data: adminData,
     isLoading: isAdminLoading,
@@ -103,11 +111,13 @@ export function AdminDashboard() {
   }
 
   const { system_stats, pending_prs } = adminData;
+
   const issueStatusData = [
     { name: "Open", value: system_stats.open_issues },
     { name: "In Progress", value: system_stats.in_progress_issues },
     { name: "Solved", value: system_stats.solved_issues },
   ];
+
   const COLORS = ["#ffcc00", "#ff9500", "#ff3b30"];
 
   return (
@@ -118,14 +128,17 @@ export function AdminDashboard() {
           <span className="font-black text-sm bg-white text-black px-4 py-2 rounded-full border-2 border-black rotate-[-2deg] inline-block shadow-card-sm mb-4 dark:bg-[#151411] dark:text-[#f0ebe2] dark:border-[#2e2924]">
             MAINTAINER CONTROL PANEL 🛠️
           </span>
+
           <h1 className="text-4xl sm:text-5xl font-black text-white drop-shadow-[3px_3px_0_#000] mb-4 dark:drop-shadow-none">
             Project Health & Cohort Monitor
           </h1>
+
           <p className="text-lg font-bold text-black bg-white/95 p-4 rounded-lg border-4 border-black shadow-card-sm inline-block max-w-lg leading-relaxed dark:bg-[#151411] dark:border-[#2e2924] dark:text-[#f0ebe2]">
             Track triage tasks, review practice codebases, and approve pending
             pull requests.
           </p>
         </div>
+
         <div className="absolute -right-10 -bottom-10 text-[10rem] opacity-25 rotate-12 pointer-events-none">
           📈
         </div>
@@ -137,7 +150,7 @@ export function AdminDashboard() {
           <div className="flex items-center gap-3">
             <span className="text-4xl">🚨</span>
             <div>
-              <h3 className=" text-xs uppercase tracking-widest text-muted dark:text-[#c4bbae]">
+              <h3 className="text-xs uppercase tracking-widest text-muted dark:text-[#c4bbae]">
                 System Issues
               </h3>
               <p className="text-4xl font-black text-primary drop-shadow-[2px_2px_0_#000] dark:drop-shadow-none">
@@ -145,6 +158,7 @@ export function AdminDashboard() {
               </p>
             </div>
           </div>
+
           <div className="mt-4 pt-4 border-t border-dashed border-muted/20 text-xs font-bold text-muted flex justify-between dark:text-[#c4bbae]">
             <span>Solved: {system_stats.solved_issues}</span>
             <span>Open: {system_stats.open_issues}</span>
@@ -155,7 +169,7 @@ export function AdminDashboard() {
           <div className="flex items-center gap-3">
             <span className="text-4xl">💻</span>
             <div>
-              <h3 className=" text-xs uppercase tracking-widest text-muted dark:text-[#c4bbae]">
+              <h3 className="text-xs uppercase tracking-widest text-muted dark:text-[#c4bbae]">
                 Pull Requests
               </h3>
               <p className="text-4xl font-black text-tertiary drop-shadow-[2px_2px_0_#000] dark:drop-shadow-none">
@@ -163,6 +177,7 @@ export function AdminDashboard() {
               </p>
             </div>
           </div>
+
           <div className="mt-4 pt-4 border-t border-dashed border-muted/20 text-xs font-bold text-muted flex justify-between dark:text-[#c4bbae]">
             <span>Merged: {system_stats.merged_prs}</span>
             <span>Pending: {system_stats.pending_prs}</span>
@@ -173,7 +188,7 @@ export function AdminDashboard() {
           <div className="flex items-center gap-3">
             <span className="text-4xl">👥</span>
             <div>
-              <h3 className=" text-xs uppercase tracking-widest text-muted dark:text-[#c4bbae]">
+              <h3 className="text-xs uppercase tracking-widest text-muted dark:text-[#c4bbae]">
                 Active Contributors
               </h3>
               <p className="text-4xl font-black text-accent drop-shadow-[2px_2px_0_#000] dark:drop-shadow-none">
@@ -181,6 +196,7 @@ export function AdminDashboard() {
               </p>
             </div>
           </div>
+
           <div className="mt-4 pt-4 border-t border-dashed border-muted/20 text-xs font-bold text-muted dark:text-[#c4bbae] flex flex-col gap-2">
             <div className="flex justify-between items-center">
               <span>Guided sandboxes:</span>
@@ -188,12 +204,14 @@ export function AdminDashboard() {
                 {system_stats.active_contributors} total
               </span>
             </div>
+
             <div className="flex justify-between items-center text-green-600 dark:text-green-400 font-bold">
               <span>● Live Active Peers:</span>
               <span className="font-mono bg-green-100 text-green-700 px-2 py-0.5 rounded text-[10px] animate-pulse border border-green-300 dark:bg-green-950/20 dark:text-green-400 dark:border-green-800">
                 {activePeers.length} online
               </span>
             </div>
+
             {activePeers.length > 0 && (
               <div className="mt-2 p-2 bg-surface-low border-2 border-black rounded-lg max-h-24 overflow-y-auto space-y-1 dark:bg-[#151411] dark:border-[#2e2924]">
                 {activePeers.map((peer, idx) => (
@@ -222,6 +240,7 @@ export function AdminDashboard() {
             <h2 className="text-2xl font-black mb-6 flex items-center gap-2">
               <span>🎯</span> Task Distribution
             </h2>
+
             <div className="h-[180px] sm:h-[220px] w-full flex justify-center items-center">
               {issueStatusData.reduce((sum, i) => sum + i.value, 0) > 0 ? (
                 <ResponsiveContainer width="100%" height="100%">
@@ -244,6 +263,7 @@ export function AdminDashboard() {
                         />
                       ))}
                     </Pie>
+
                     <Tooltip
                       contentStyle={{
                         backgroundColor:
@@ -266,6 +286,7 @@ export function AdminDashboard() {
               )}
             </div>
           </div>
+
           <div className="grid grid-cols-3 gap-2 mt-4 text-center">
             {issueStatusData.map((item, index) => (
               <div
@@ -293,6 +314,7 @@ export function AdminDashboard() {
         <h2 className="text-3xl font-black mb-6 flex items-center gap-2 text-black dark:text-[#f0ebe2]">
           <span>📬</span> Pending Pull Requests ({pending_prs.length})
         </h2>
+
         <div className="space-y-4">
           {pending_prs.length > 0 ? (
             pending_prs.map(
@@ -312,23 +334,28 @@ export function AdminDashboard() {
                       <span className="font-black text-[9px] bg-black text-white px-2 py-0.5 rounded-full">
                         PENDING REVIEW
                       </span>
+
                       <span className="text-xs font-bold text-muted dark:text-[#c4bbae]">
-                        Opened: {new Date(pr.created_at).toLocaleDateString()}
+                        Opened: {formatDate(pr.created_at, "PPP", locale)}
                       </span>
                     </div>
+
                     <h3 className="font-black text-xl mt-2 dark:text-[#f0ebe2]">
                       {pr.title}
                     </h3>
+
                     <p className="text-sm font-bold text-muted mt-1 dark:text-[#c4bbae]">
                       Submitted by:{" "}
                       <span className="text-primary">@{pr.contributor}</span> ·
                       Issue: {pr.issue_title}
                     </p>
                   </div>
+
                   <div className="flex gap-2 w-full md:w-auto">
                     <button className="grow md:grow-0 rounded-lg bg-surface-low border-2 border-black px-4 py-2 text-xs font-black hover:-translate-y-0.5 shadow-card-sm transition-all dark:bg-[#0f0e0c] dark:text-[#f0ebe2]">
                       Comment
                     </button>
+
                     <button className="grow md:grow-0 rounded-lg bg-[#c3c0ff] border-2 border-black px-4 py-2 text-xs font-black hover:-translate-y-0.5 shadow-card-sm transition-all">
                       Approve & Merge
                     </button>
