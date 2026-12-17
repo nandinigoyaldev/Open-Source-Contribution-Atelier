@@ -13,3 +13,14 @@ describe("LeaderboardRowSkeleton", () => {
     expect(row?.querySelectorAll(".animate-pulse")).toHaveLength(6);
   });
 });
+
+describe("LeaderboardRowsSkeleton", () => {
+  it("renders ten accessible-hidden animated rows while loading", () => {
+    const { getByRole, container } = render(<LeaderboardRowsSkeleton />);
+
+    expect(getByRole("status")).toHaveAttribute("aria-busy", "true");
+    expect(getByRole("status")).toHaveAttribute("aria-label", "Loading leaderboard");
+    expect(container.querySelectorAll('[aria-hidden="true"]')).toHaveLength(10);
+    expect(container.querySelectorAll(".animate-pulse")).toHaveLength(60);
+  });
+});
