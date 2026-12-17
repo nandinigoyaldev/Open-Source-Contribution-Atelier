@@ -1,7 +1,10 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { LeaderboardRowSkeleton } from "../components/ui/LeaderboardRowSkeleton";
+import {
+  LeaderboardRowSkeleton,
+  LeaderboardRowsSkeleton,
+} from "../components/ui/LeaderboardRowSkeleton";
 
 describe("LeaderboardRowSkeleton", () => {
   it("renders an accessible-hidden row with six animated placeholders", () => {
