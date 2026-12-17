@@ -27,3 +27,18 @@ export function LeaderboardRowSkeleton() {
     </div>
   );
 }
+
+/**
+ * Renders the ten placeholder rows used while leaderboard data is loading.
+ * The page can render this component in its loading branch once leaderboard
+ * data is available from a supported backend endpoint.
+ */
+export function LeaderboardRowsSkeleton() {
+  return (
+    <div aria-label="Loading leaderboard" aria-busy="true" role="status">
+      {Array.from({ length: 10 }, (_, index) => (
+        <LeaderboardRowSkeleton key={index} />
+      ))}
+    </div>
+  );
+}
