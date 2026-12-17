@@ -536,6 +536,7 @@ class TestInvoicePDFContentAndDownload:
         )
         inv = Invoices.create(
             user=member_user,
+            organization=membership_org,
             amount=Decimal("35.00"),
             status="paid",
         )
@@ -1052,7 +1053,7 @@ class TestCodeRabbitReviewRegressions:
         )
 
     def test_invoice_row_lock_uses_no_joins_on_cold_miss(self) -> None:
-        """Issue 1: select_for_update() must lock only billing_invoice without joins."""
+        """Issue 1 / Finding 6: select_for_update() must lock only billing_invoice without joins."""
         inv = Invoices.create(
             user=self.customer,
             organization=None,
@@ -1060,42 +1061,54 @@ class TestCodeRabbitReviewRegressions:
             amount=Decimal("30.00"),
             status="paid",
         )
-        # Force organization_id=NULL to cover nullable FK path too.
         Invoices.filter(pk=inv.pk).update(organization=None)
         inv.refresh_from_db()
 
-        select_for_update_calls: list[bool] = []
-        orig_sfu = Invoice._default_manager.get_queryset().select_for_update
+        from django.db.models.query import QuerySet
+
+        orig_sfu = QuerySet.select_for_update
+        orig_fetch_all = QuerySet._fetch_all
+        executed_locking_queries: list[tuple[str, bool]] = []
 
         def _spy_sfu(qs_self: Any, *args: Any, **kwargs: Any) -> Any:
-            select_for_update_calls.append(bool(qs_self.query.select_related))
-            return orig_sfu(*args, **kwargs)
+            return orig_sfu(qs_self, *args, **kwargs)
 
-        with patch(
-            "django.db.models.query.QuerySet.select_for_update",
-            autospec=True,
-            side_effect=_spy_sfu,
+        def _spy_fetch_all(qs_self: Any) -> Any:
+            if qs_self.query.select_for_update:
+                executed_locking_queries.append(
+                    (qs_self.model.__name__, bool(qs_self.query.select_related))
+                )
+            return orig_fetch_all(qs_self)
+
+        with (
+            patch.object(QuerySet, "select_for_update", _spy_sfu),
+            patch.object(QuerySet, "_fetch_all", _spy_fetch_all),
         ):
             pdf_bytes, _, regenerated = ensure_invoice_pdf(inv.pk)
 
         assert regenerated is True
-        assert select_for_update_calls == [False]
+        assert executed_locking_queries == [("Invoice", False)]
         assert "in_lock_no_join" in extract_pdf_text(pdf_bytes)
 
     def test_payment_failed_webhook_locks_subscription_without_joins(
         self, api_client: Any
     ) -> None:
-        """Issue 2: invoice.payment_failed must lock CustomerSubscription without joins."""
-        select_for_update_calls: list[tuple[str, bool]] = []
-        orig_sfu = (
-            CustomerSubscription._default_manager.get_queryset().select_for_update
-        )
+        """Issue 2 / Finding 6: invoice.payment_failed must lock CustomerSubscription without joins."""
+        from django.db.models.query import QuerySet
+
+        orig_sfu = QuerySet.select_for_update
+        orig_fetch_all = QuerySet._fetch_all
+        executed_locking_queries: list[tuple[str, bool]] = []
 
         def _spy_sfu(qs_self: Any, *args: Any, **kwargs: Any) -> Any:
-            select_for_update_calls.append(
-                (qs_self.model.__name__, bool(qs_self.query.select_related))
-            )
-            return orig_sfu(*args, **kwargs)
+            return orig_sfu(qs_self, *args, **kwargs)
+
+        def _spy_fetch_all(qs_self: Any) -> Any:
+            if qs_self.query.select_for_update:
+                executed_locking_queries.append(
+                    (qs_self.model.__name__, bool(qs_self.query.select_related))
+                )
+            return orig_fetch_all(qs_self)
 
         payload = {
             "id": "evt_reg_failed_1",
@@ -1110,10 +1123,9 @@ class TestCodeRabbitReviewRegressions:
                 }
             },
         }
-        with patch(
-            "django.db.models.query.QuerySet.select_for_update",
-            autospec=True,
-            side_effect=_spy_sfu,
+        with (
+            patch.object(QuerySet, "select_for_update", _spy_sfu),
+            patch.object(QuerySet, "_fetch_all", _spy_fetch_all),
         ):
             resp = api_client.post(
                 reverse("stripe-webhook"),
@@ -1121,7 +1133,6 @@ class TestCodeRabbitReviewRegressions:
                 content_type="application/json",
             )
             assert resp.status_code == 200
-            # Re-deliver same event ID to verify idempotency.
             dup_resp = api_client.post(
                 reverse("stripe-webhook"),
                 data=json.dumps(payload),
@@ -1131,7 +1142,7 @@ class TestCodeRabbitReviewRegressions:
 
         sub_sfu = [
             has_sr
-            for model, has_sr in select_for_update_calls
+            for model, has_sr in executed_locking_queries
             if model == "CustomerSubscription"
         ]
         assert sub_sfu and all(not has_sr for has_sr in sub_sfu)
@@ -1778,23 +1789,466 @@ class TestCodeRabbitReviewRegressions:
 
         # Trigger regeneration by changing invoice status.
         Invoices.filter(pk=inv.pk).update(status="paid")
-        from apps.billing.pdf_service import (
-            build_invoice_context,
-            compute_invoice_fingerprint,
-        )
+        saved_names: list[str] = []
+        orig_save = storage.save
 
-        inv.refresh_from_db()
-        expected_new_fp = compute_invoice_fingerprint(build_invoice_context(inv))
-        expected_new_name = f"invoices/invoice_{inv.pk}_{expected_new_fp[:16]}.pdf"
+        def _spy_storage_save(name: str, content: Any, **kwargs: Any) -> str:
+            saved_name = orig_save(name, content, **kwargs)
+            saved_names.append(saved_name)
+            return saved_name
 
-        with patch.object(
-            Invoice, "save", side_effect=RuntimeError("DB update failed")
+        with (
+            patch.object(storage, "save", side_effect=_spy_storage_save),
+            patch.object(Invoice, "save", side_effect=RuntimeError("DB update failed")),
         ):
             resp = api_client.get(url)
         assert resp.status_code == 500
+        assert len(saved_names) == 1
+        actual_new_name = saved_names[0]
+        assert actual_new_name != old_name
 
         inv.refresh_from_db()
         assert inv.pdf_file.name == old_name
         assert inv.pdf_version_hash == old_hash
         assert storage.exists(old_name)
-        assert not storage.exists(expected_new_name)
+        assert not storage.exists(actual_new_name)
+
+    def test_currency_minor_units_for_zero_decimal_and_two_decimal_currencies(
+        self, api_client: Any
+    ) -> None:
+        """Finding 1: JPY uses 0-decimal minor units while USD/EUR use 2-decimal minor units."""
+        jpy_payload = {
+            "id": "evt_jpy_1",
+            "type": "invoice.paid",
+            "created": int(timezone.now().timestamp()),
+            "data": {
+                "object": {
+                    "id": "in_jpy_1",
+                    "number": "INV-JPY-01",
+                    "customer": "cus_reg_123",
+                    "amount_paid": 1000,
+                    "total": 1000,
+                    "subtotal_excluding_tax": 1000,
+                    "currency": "jpy",
+                    "lines": {
+                        "has_more": False,
+                        "data": [
+                            {
+                                "id": "il_jpy_1",
+                                "description": "Tokyo Seat",
+                                "quantity": 1,
+                                "amount": 1000,
+                                "price": {"unit_amount": 1000},
+                            }
+                        ],
+                    },
+                }
+            },
+        }
+        assert (
+            api_client.post(
+                reverse("stripe-webhook"),
+                data=json.dumps(jpy_payload),
+                content_type="application/json",
+            ).status_code
+            == 200
+        )
+        jpy_inv = Invoices.get(stripe_invoice_id="in_jpy_1")
+        assert jpy_inv.amount == Decimal("1000.00")
+        assert jpy_inv.total_amount == Decimal("1000.00")
+
+        api_client.force_authenticate(user=self.customer)
+        jpy_resp = api_client.get(
+            reverse("invoice-download", kwargs={"pk": jpy_inv.pk})
+        )
+        assert jpy_resp.status_code == 200
+        jpy_text = extract_pdf_text(_read_streaming_bytes(jpy_resp))
+        assert "JPY 1000" in jpy_text
+        assert "JPY 10.00" not in jpy_text
+
+        # Failed-payment webhook also converts zero-decimal currency accurately.
+        jpy_fail = {
+            "id": "evt_jpy_fail_1",
+            "type": "invoice.payment_failed",
+            "created": int(timezone.now().timestamp()) + 1,
+            "data": {
+                "object": {
+                    "id": "in_jpy_fail_1",
+                    "customer": "cus_reg_123",
+                    "amount_due": 2500,
+                    "total": 2500,
+                    "currency": "jpy",
+                }
+            },
+        }
+        assert (
+            api_client.post(
+                reverse("stripe-webhook"),
+                data=json.dumps(jpy_fail),
+                content_type="application/json",
+            ).status_code
+            == 200
+        )
+        assert Invoices.get(stripe_invoice_id="in_jpy_fail_1").amount == Decimal(
+            "2500.00"
+        )
+
+    def test_inclusive_tax_uses_subtotal_excluding_tax_and_separates_credit_totals(
+        self, api_client: Any
+    ) -> None:
+        """Findings 2 & 5: prefer subtotal_excluding_tax and separate total_amount from amount_paid/due."""
+        # Finding 2: inclusive tax (subtotal=12000, subtotal_excluding_tax=10000, tax=2000, total=12000).
+        inclusive_payload = {
+            "id": "evt_inclusive_tax_1",
+            "type": "invoice.paid",
+            "created": int(timezone.now().timestamp()),
+            "data": {
+                "object": {
+                    "id": "in_inclusive_1",
+                    "customer": "cus_reg_123",
+                    "amount_paid": 12000,
+                    "total": 12000,
+                    "subtotal": 12000,
+                    "subtotal_excluding_tax": 10000,
+                    "tax": 2000,
+                    "currency": "usd",
+                }
+            },
+        }
+        assert (
+            api_client.post(
+                reverse("stripe-webhook"),
+                data=json.dumps(inclusive_payload),
+                content_type="application/json",
+            ).status_code
+            == 200
+        )
+        inc_inv = Invoices.get(stripe_invoice_id="in_inclusive_1")
+        assert inc_inv.subtotal == Decimal("100.00")
+        assert inc_inv.tax_amount == Decimal("20.00")
+        api_client.force_authenticate(user=self.customer)
+        inc_text = extract_pdf_text(
+            _read_streaming_bytes(
+                api_client.get(reverse("invoice-download", kwargs={"pk": inc_inv.pk}))
+            )
+        )
+        assert "$100.00" in inc_text
+        assert "$20.00" in inc_text
+        assert "$120.00" in inc_text
+        assert "Adjustments:" not in inc_text
+
+        # Finding 5: credit applied (total=10000, amount_paid=7500).
+        credit_payload = {
+            "id": "evt_credit_paid_1",
+            "type": "invoice.paid",
+            "created": int(timezone.now().timestamp()) + 1,
+            "data": {
+                "object": {
+                    "id": "in_credit_paid_1",
+                    "customer": "cus_reg_123",
+                    "amount_paid": 7500,
+                    "total": 10000,
+                    "subtotal_excluding_tax": 10000,
+                    "currency": "usd",
+                    "charge": "ch_credit_paid_1",
+                }
+            },
+        }
+        assert (
+            api_client.post(
+                reverse("stripe-webhook"),
+                data=json.dumps(credit_payload),
+                content_type="application/json",
+            ).status_code
+            == 200
+        )
+        cred_inv = Invoices.get(stripe_invoice_id="in_credit_paid_1")
+        assert cred_inv.total_amount == Decimal("100.00")
+        assert cred_inv.amount == Decimal("75.00")
+        cred_text = extract_pdf_text(
+            _read_streaming_bytes(
+                api_client.get(reverse("invoice-download", kwargs={"pk": cred_inv.pk}))
+            )
+        )
+        assert "Total Amount (USD): $100.00" in cred_text
+        assert "Amount Paid: $75.00" in cred_text
+        assert "Adjustments:" not in cred_text
+
+    def test_late_webhook_retry_uses_durable_billing_org_not_new_membership(
+        self, api_client: Any
+    ) -> None:
+        """Finding 3: late webhook retry must not assign invoice to customer's newly joined org."""
+        Subscriptions.filter(pk=self.sub.pk).update(organization=self.org_a)
+        # Customer moves to Org Beta before the invoice.paid webhook arrives.
+        Memberships.filter(user=self.customer, organization=self.org_a).delete()
+        Memberships.create(
+            user=self.customer,
+            organization=self.org_b,
+            role=OrganizationMembership.ROLE_MEMBER,
+        )
+        Profiles.filter(user=self.customer).update(organization=self.org_b)
+
+        payload = {
+            "id": "evt_late_retry_org",
+            "type": "invoice.paid",
+            "created": int(timezone.now().timestamp()),
+            "data": {
+                "object": {
+                    "id": "in_late_retry_org",
+                    "customer": "cus_reg_123",
+                    "amount_paid": 3000,
+                    "total": 3000,
+                    "currency": "usd",
+                }
+            },
+        }
+        assert (
+            api_client.post(
+                reverse("stripe-webhook"),
+                data=json.dumps(payload),
+                content_type="application/json",
+            ).status_code
+            == 200
+        )
+        inv = Invoices.get(stripe_invoice_id="in_late_retry_org")
+        assert inv.organization_id == self.org_a.pk
+
+        api_client.force_authenticate(user=self.admin_a)
+        assert (
+            api_client.get(
+                reverse("invoice-download", kwargs={"pk": inv.pk})
+            ).status_code
+            == 200
+        )
+        api_client.force_authenticate(user=self.admin_b)
+        assert (
+            api_client.get(
+                reverse("invoice-download", kwargs={"pk": inv.pk})
+            ).status_code
+            == 404
+        )
+
+    def test_already_paid_invoice_skips_line_pagination_and_existing_failed_skips_metadata(
+        self, api_client: Any
+    ) -> None:
+        """Findings 4, 10, & 11: skip pagination for already-paid/existing invoices; paginate outside lock."""
+        # Finding 4: already-paid invoice skips list_lines even when has_more=True.
+        Invoices.create(
+            user=self.customer,
+            organization=self.org_a,
+            stripe_invoice_id="in_already_paid_skip",
+            amount=Decimal("30.00"),
+            status="paid",
+        )
+        with patch(
+            "apps.billing.services.stripe.Invoice.list_lines",
+            side_effect=AssertionError("Should not paginate already paid invoice"),
+        ):
+            paid_dup = {
+                "id": "evt_already_paid_new_id",
+                "type": "invoice.paid",
+                "created": int(timezone.now().timestamp()),
+                "data": {
+                    "object": {
+                        "id": "in_already_paid_skip",
+                        "customer": "cus_reg_123",
+                        "amount_paid": 3000,
+                        "currency": "usd",
+                        "lines": {
+                            "has_more": True,
+                            "data": [{"id": "il_skip", "amount": 3000}],
+                        },
+                    }
+                },
+            }
+            assert (
+                api_client.post(
+                    reverse("stripe-webhook"),
+                    data=json.dumps(paid_dup),
+                    content_type="application/json",
+                ).status_code
+                == 200
+            )
+
+        # Finding 10: second payment_failed event for existing open invoice skips metadata pagination.
+        Invoices.create(
+            user=self.customer,
+            organization=self.org_a,
+            stripe_invoice_id="in_existing_open_fail",
+            amount=Decimal("30.00"),
+            status="open",
+        )
+        with patch(
+            "apps.billing.services.stripe.Invoice.list_lines",
+            side_effect=AssertionError("Should not paginate existing failed invoice"),
+        ):
+            fail_again = {
+                "id": "evt_fail_existing_2",
+                "type": "invoice.payment_failed",
+                "created": int(timezone.now().timestamp()) + 5,
+                "data": {
+                    "object": {
+                        "id": "in_existing_open_fail",
+                        "customer": "cus_reg_123",
+                        "amount_due": 3000,
+                        "currency": "usd",
+                        "lines": {
+                            "has_more": True,
+                            "data": [{"id": "il_skip_2", "amount": 3000}],
+                        },
+                    }
+                },
+            }
+            assert (
+                api_client.post(
+                    reverse("stripe-webhook"),
+                    data=json.dumps(fail_again),
+                    content_type="application/json",
+                ).status_code
+                == 200
+            )
+
+        # Finding 11: for a NEW failed invoice, list_lines runs BEFORE subscription select_for_update lock.
+        call_order: list[str] = []
+        from django.db.models.query import QuerySet
+
+        orig_sfu = QuerySet.select_for_update
+
+        def _order_sfu(qs_self: Any, *args: Any, **kwargs: Any) -> Any:
+            if qs_self.model.__name__ == "CustomerSubscription":
+                call_order.append("lock_sub")
+            return orig_sfu(qs_self, *args, **kwargs)
+
+        def _order_list_lines(*args: Any, **kwargs: Any) -> dict[str, Any]:
+            call_order.append("list_lines")
+            return {
+                "has_more": False,
+                "data": [
+                    {
+                        "id": "il_new_fail_2",
+                        "description": "Extra Item",
+                        "quantity": 1,
+                        "amount": 1000,
+                        "price": {"unit_amount": 1000},
+                    }
+                ],
+            }
+
+        with (
+            patch.object(QuerySet, "select_for_update", _order_sfu),
+            patch(
+                "apps.billing.services.stripe.Invoice.list_lines",
+                side_effect=_order_list_lines,
+            ),
+        ):
+            new_fail = {
+                "id": "evt_new_fail_paged",
+                "type": "invoice.payment_failed",
+                "created": int(timezone.now().timestamp()) + 10,
+                "data": {
+                    "object": {
+                        "id": "in_new_fail_paged",
+                        "customer": "cus_reg_123",
+                        "amount_due": 4000,
+                        "total": 4000,
+                        "currency": "usd",
+                        "lines": {
+                            "has_more": True,
+                            "data": [
+                                {
+                                    "id": "il_new_fail_1",
+                                    "description": "Base Item",
+                                    "quantity": 1,
+                                    "amount": 3000,
+                                    "price": {"unit_amount": 3000},
+                                }
+                            ],
+                        },
+                    }
+                },
+            }
+            assert (
+                api_client.post(
+                    reverse("stripe-webhook"),
+                    data=json.dumps(new_fail),
+                    content_type="application/json",
+                ).status_code
+                == 200
+            )
+        assert call_order.index("list_lines") < call_order.index("lock_sub")
+
+    def test_removing_last_membership_restricts_old_org_invoices_and_private_storage_cleanup(
+        self, api_client: Any
+    ) -> None:
+        """Findings 8 & 9: removing last membership denies old org invoices; PDFs use private storage."""
+        # Finding 8: user with no profile org loses last membership -> old org invoice restricted, null org retained.
+        solo_user = _make_user("solo_former_member")
+        Memberships.create(
+            organization=self.org_a,
+            user=solo_user,
+            role=OrganizationMembership.ROLE_MEMBER,
+        )
+        old_org_inv = Invoices.create(
+            user=solo_user,
+            organization=self.org_a,
+            stripe_invoice_id="in_solo_org_a",
+            amount=Decimal("20.00"),
+            status="paid",
+        )
+        personal_inv = Invoices.create(
+            user=solo_user,
+            organization=None,
+            stripe_invoice_id="in_solo_null",
+            amount=Decimal("10.00"),
+            status="paid",
+        )
+        Memberships.filter(user=solo_user, organization=self.org_a).delete()
+
+        api_client.force_authenticate(user=solo_user)
+        list_payload = api_client.get(reverse("invoice-list")).json()
+        items = (
+            list_payload.get("results", list_payload)
+            if isinstance(list_payload, dict)
+            else list_payload
+        )
+        listed_ids = {item["id"] for item in items}
+        assert personal_inv.pk in listed_ids
+        assert old_org_inv.pk not in listed_ids
+        assert (
+            api_client.get(
+                reverse("invoice-download", kwargs={"pk": old_org_inv.pk})
+            ).status_code
+            == 404
+        )
+        assert (
+            api_client.get(
+                reverse("invoice-download", kwargs={"pk": personal_inv.pk})
+            ).status_code
+            == 200
+        )
+
+        # Finding 9: PDFs use private storage (not public default_storage) and clean up legacy public copies.
+        from django.core.files.base import ContentFile
+        from django.core.files.storage import default_storage
+
+        personal_inv.refresh_from_db()
+        assert personal_inv.pdf_file.storage is not default_storage
+        with pytest.raises(ValueError):
+            _ = personal_inv.pdf_file.url
+
+        legacy_name = f"invoices/legacy_public_{personal_inv.pk}.pdf"
+        default_storage.save(legacy_name, ContentFile(b"%PDF-1.4\nlegacy"))
+        assert default_storage.exists(legacy_name)
+        Invoices.filter(pk=personal_inv.pk).update(
+            pdf_file=legacy_name, pdf_version_hash="stale_v2_hash"
+        )
+        from django.test import TestCase
+
+        with TestCase.captureOnCommitCallbacks(execute=True):
+            assert (
+                api_client.get(
+                    reverse("invoice-download", kwargs={"pk": personal_inv.pk})
+                ).status_code
+                == 200
+            )
+        assert not default_storage.exists(legacy_name)

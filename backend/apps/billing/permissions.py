@@ -127,7 +127,7 @@ def can_user_access_invoice(user, invoice) -> bool:
         if invoice_org_id is None:
             return True
         user_org_ids = get_user_member_organization_ids(user)
-        if not user_org_ids or invoice_org_id in user_org_ids:
+        if invoice_org_id in user_org_ids:
             return True
 
     if invoice_org_id is not None and invoice_org_id in get_admin_organization_ids(

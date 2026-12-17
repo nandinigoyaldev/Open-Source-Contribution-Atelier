@@ -33,6 +33,7 @@ from .permissions import (
     can_user_access_invoice,
     get_admin_organization_ids,
     get_user_member_organization_ids,
+    get_user_profile_organization_id,
     is_global_billing_admin,
 )
 from .serializers import (
@@ -76,14 +77,20 @@ class CheckoutSessionView(views.APIView):
             or not stripe.api_key
         )
 
+        checkout_org_id = get_user_profile_organization_id(request.user)
         if is_mock:
             # Instantly update subscription status locally for seamless local development
             sub, _ = CustomerSubscription.objects.get_or_create(
                 user=request.user,
-                defaults={"stripe_customer_id": f"cus_mock_{request.user.id}"},
+                defaults={
+                    "stripe_customer_id": f"cus_mock_{request.user.id}",
+                    "organization_id": checkout_org_id,
+                },
             )
             if not sub.stripe_customer_id:
                 sub.stripe_customer_id = f"cus_mock_{request.user.id}"
+            if sub.organization_id is None and checkout_org_id is not None:
+                sub.organization_id = checkout_org_id
             sub.stripe_subscription_id = f"sub_mock_{request.user.id}"
             sub.plan = plan
             sub.active = True
@@ -97,8 +104,15 @@ class CheckoutSessionView(views.APIView):
 
         try:
             sub, _ = CustomerSubscription.objects.get_or_create(
-                user=request.user, defaults={"stripe_customer_id": ""}
+                user=request.user,
+                defaults={
+                    "stripe_customer_id": "",
+                    "organization_id": checkout_org_id,
+                },
             )
+            if sub.organization_id is None and checkout_org_id is not None:
+                sub.organization_id = checkout_org_id
+                sub.save(update_fields=["organization"])
 
             if not sub.stripe_customer_id:
                 stripe_customer = call_with_circuit_breaker(
@@ -109,6 +123,18 @@ class CheckoutSessionView(views.APIView):
                 )
                 sub.stripe_customer_id = stripe_customer.id
                 sub.save()
+
+            session_metadata: dict[str, Any] = {
+                "user_id": request.user.id,
+                "plan_id": plan.id,
+            }
+            sub_org_id = sub.organization_id or checkout_org_id
+            session_kwargs: dict[str, Any] = {}
+            if sub_org_id is not None:
+                session_metadata["organization_id"] = str(sub_org_id)
+                session_kwargs["subscription_data"] = {
+                    "metadata": {"organization_id": str(sub_org_id)}
+                }
 
             # If user already has a subscription active on Stripe, they should use Customer Portal
             # but if they want to subscribe to a new plan, create a checkout session
@@ -126,7 +152,8 @@ class CheckoutSessionView(views.APIView):
                 mode="subscription",
                 success_url=settings.FRONTEND_URL + "/settings/billing?success=true",
                 cancel_url=settings.FRONTEND_URL + "/settings/billing?canceled=true",
-                metadata={"user_id": request.user.id, "plan_id": plan.id},
+                metadata=session_metadata,
+                **session_kwargs,
             )
             return Response({"checkout_url": session.url})
         except ServiceTemporarilyUnavailableError as e:
@@ -256,11 +283,9 @@ class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
         admin_org_ids = get_admin_organization_ids(user)
         member_org_ids = get_user_member_organization_ids(user)
 
-        own_q: Any = Q(user=user)
-        if member_org_ids:
-            own_q = own_q & (
-                Q(organization__isnull=True) | Q(organization_id__in=member_org_ids)
-            )
+        own_q: Any = Q(user=user) & (
+            Q(organization__isnull=True) | Q(organization_id__in=member_org_ids)
+        )
 
         if self.action in ("retrieve", "download"):
             scope_org_ids = admin_org_ids | member_org_ids

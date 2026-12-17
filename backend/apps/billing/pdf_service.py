@@ -16,7 +16,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.files.base import ContentFile
-from django.core.files.storage import FileSystemStorage
+from django.core.files.storage import FileSystemStorage, default_storage
 from django.db import transaction
 from django.utils import timezone
 from reportlab.lib import colors
@@ -28,8 +28,49 @@ from .models import Invoice
 
 logger = logging.getLogger(__name__)
 
-PDF_TEMPLATE_VERSION = "2"
+PDF_TEMPLATE_VERSION = "3"
 MONEY_QUANT = Decimal("0.01")
+
+# Stripe minor-unit contract:
+# https://docs.stripe.com/currencies#zero-decimal
+ZERO_DECIMAL_CURRENCIES = frozenset(
+    {
+        "BIF",
+        "CLP",
+        "DJF",
+        "GNF",
+        "JPY",
+        "KMF",
+        "KRW",
+        "MGA",
+        "PYG",
+        "RWF",
+        "UGX",
+        "VND",
+        "VUV",
+        "XAF",
+        "XOF",
+        "XPF",
+    }
+)
+THREE_DECIMAL_CURRENCIES = frozenset({"BHD", "JOD", "KWD", "OMR", "TND"})
+
+
+def currency_decimal_places(currency: Optional[str]) -> int:
+    code = (currency or "USD").strip().upper()
+    if code in ZERO_DECIMAL_CURRENCIES:
+        return 0
+    if code in THREE_DECIMAL_CURRENCIES:
+        return 3
+    return 2
+
+
+def currency_quant(currency: Optional[str]) -> Decimal:
+    places = currency_decimal_places(currency)
+    if places == 0:
+        return Decimal("1")
+    return Decimal("1").scaleb(-places)
+
 
 _LOCK_REGISTRY_GUARD = threading.Lock()
 _INVOICE_LOCKS: weakref.WeakValueDictionary[int, _InvoiceLockHolder] = (
@@ -71,8 +112,8 @@ def _to_decimal(
         return default
 
 
-def _quantize_money(value: Decimal) -> Decimal:
-    return value.quantize(MONEY_QUANT, rounding=ROUND_HALF_UP)
+def _quantize_money(value: Decimal, currency: str = "USD") -> Decimal:
+    return value.quantize(currency_quant(currency), rounding=ROUND_HALF_UP)
 
 
 def _format_rate(rate: Optional[Decimal]) -> str:
@@ -95,13 +136,15 @@ def _format_quantity(qty: Decimal) -> str:
 
 
 def _format_money(amount: Decimal, currency: str) -> str:
-    quantized = _quantize_money(amount)
+    places = currency_decimal_places(currency)
+    quantized = _quantize_money(amount, currency)
     code = (currency or "USD").upper()
     sign = "-" if quantized < 0 else ""
     abs_val = abs(quantized)
+    formatted_num = f"{abs_val:.{places}f}"
     if code == "USD":
-        return f"{sign}${abs_val:.2f}"
-    return f"{sign}{code} {abs_val:.2f}"
+        return f"{sign}${formatted_num}"
+    return f"{sign}{code} {formatted_num}"
 
 
 def _format_address(address: Any) -> list[str]:
@@ -197,8 +240,16 @@ def build_invoice_context(invoice: Invoice) -> dict[str, Any]:
     """
     issuer = get_issuer_organization_details()
     currency = (getattr(invoice, "currency", None) or "USD").upper()
-    final_amount = _quantize_money(
-        _to_decimal(invoice.amount, Decimal("0.00")) or Decimal("0.00")
+    zero_money = _quantize_money(Decimal("0"), currency)
+    settled_or_due_amount = _quantize_money(
+        _to_decimal(invoice.amount, Decimal("0.00")) or Decimal("0.00"),
+        currency,
+    )
+    explicit_total = _to_decimal(getattr(invoice, "total_amount", None), default=None)
+    final_amount = (
+        _quantize_money(explicit_total, currency)
+        if explicit_total is not None
+        else settled_or_due_amount
     )
 
     # Tax breakdown
@@ -210,7 +261,8 @@ def build_invoice_context(invoice: Invoice) -> dict[str, Any]:
                 continue
             rate = _to_decimal(entry.get("rate"), default=None)
             amount = _quantize_money(
-                _to_decimal(entry.get("amount"), Decimal("0.00")) or Decimal("0.00")
+                _to_decimal(entry.get("amount"), Decimal("0.00")) or Decimal("0.00"),
+                currency,
             )
             parsed_taxes.append(
                 {
@@ -224,15 +276,17 @@ def build_invoice_context(invoice: Invoice) -> dict[str, Any]:
 
     if parsed_taxes:
         total_tax = _quantize_money(
-            sum((t["amount"] for t in parsed_taxes), Decimal("0.00"))
+            sum((t["amount"] for t in parsed_taxes), Decimal("0.00")),
+            currency,
         )
     else:
         raw_tax_amount = _quantize_money(
             _to_decimal(getattr(invoice, "tax_amount", None), Decimal("0.00"))
-            or Decimal("0.00")
+            or Decimal("0.00"),
+            currency,
         )
         raw_tax_rate = _to_decimal(getattr(invoice, "tax_rate", None), default=None)
-        if raw_tax_amount != Decimal("0.00") or raw_tax_rate is not None:
+        if raw_tax_amount != zero_money or raw_tax_rate is not None:
             parsed_taxes = [
                 {
                     "name": "Tax",
@@ -246,10 +300,10 @@ def build_invoice_context(invoice: Invoice) -> dict[str, Any]:
                 {
                     "name": "Tax",
                     "rate": Decimal("0"),
-                    "amount": Decimal("0.00"),
+                    "amount": zero_money,
                 }
             ]
-            total_tax = Decimal("0.00")
+            total_tax = zero_money
 
     # Line items
     raw_items = getattr(invoice, "line_items", None) or []
@@ -264,21 +318,24 @@ def build_invoice_context(invoice: Invoice) -> dict[str, Any]:
                 quantity = Decimal("1")
             if item.get("total") is not None:
                 total = _quantize_money(
-                    _to_decimal(item.get("total"), Decimal("0.00")) or Decimal("0.00")
+                    _to_decimal(item.get("total"), Decimal("0.00")) or Decimal("0.00"),
+                    currency,
                 )
                 if item.get("unit_price") is not None:
                     unit_price = _quantize_money(
                         _to_decimal(item.get("unit_price"), Decimal("0.00"))
-                        or Decimal("0.00")
+                        or Decimal("0.00"),
+                        currency,
                     )
                 else:
-                    unit_price = _quantize_money(total / quantity)
+                    unit_price = _quantize_money(total / quantity, currency)
             else:
                 unit_price = _quantize_money(
                     _to_decimal(item.get("unit_price"), Decimal("0.00"))
-                    or Decimal("0.00")
+                    or Decimal("0.00"),
+                    currency,
                 )
-                total = _quantize_money(quantity * unit_price)
+                total = _quantize_money(quantity * unit_price, currency)
 
             parsed_items.append(
                 {
@@ -291,13 +348,14 @@ def build_invoice_context(invoice: Invoice) -> dict[str, Any]:
 
     explicit_subtotal = _to_decimal(getattr(invoice, "subtotal", None), default=None)
     if explicit_subtotal is not None:
-        subtotal = _quantize_money(explicit_subtotal)
+        subtotal = _quantize_money(explicit_subtotal, currency)
     elif parsed_items:
         subtotal = _quantize_money(
-            sum((item["total"] for item in parsed_items), Decimal("0.00"))
+            sum((item["total"] for item in parsed_items), Decimal("0.00")),
+            currency,
         )
     else:
-        subtotal = _quantize_money(final_amount - total_tax)
+        subtotal = _quantize_money(final_amount - total_tax, currency)
 
     if not parsed_items:
         plan_name = _resolve_plan_name(invoice)
@@ -315,7 +373,10 @@ def build_invoice_context(invoice: Invoice) -> dict[str, Any]:
             }
         ]
 
-    adjustment = _quantize_money(final_amount - (subtotal + total_tax))
+    adjustment = _quantize_money(final_amount - (subtotal + total_tax), currency)
+    show_amount_paid_or_due = (
+        explicit_total is not None and settled_or_due_amount != final_amount
+    )
 
     # Customer details
     user = invoice.user
@@ -384,6 +445,8 @@ def build_invoice_context(invoice: Invoice) -> dict[str, Any]:
             "total_tax": total_tax,
             "adjustment": adjustment,
             "final_amount": final_amount,
+            "amount_paid_or_due": settled_or_due_amount,
+            "show_amount_paid_or_due": show_amount_paid_or_due,
         },
     }
 
@@ -656,7 +719,7 @@ def render_invoice_pdf(context: dict[str, Any]) -> bytes:
             ]
         )
     summary_rows.append(["Total Tax:", _format_money(fin["total_tax"], currency)])
-    if fin["adjustment"] != Decimal("0.00"):
+    if fin["adjustment"] != _quantize_money(Decimal("0"), currency):
         summary_rows.append(
             ["Adjustments:", _format_money(fin["adjustment"], currency)]
         )
@@ -667,6 +730,13 @@ def render_invoice_pdf(context: dict[str, Any]) -> bytes:
             _format_money(fin["final_amount"], currency),
         ]
     )
+    if fin.get("show_amount_paid_or_due"):
+        settled_label = (
+            "Amount Paid:" if context["invoice"]["status"] == "PAID" else "Amount Due:"
+        )
+        summary_rows.append(
+            [settled_label, _format_money(fin["amount_paid_or_due"], currency)]
+        )
 
     summary_table = Table(summary_rows, colWidths=[146, 100])
     summary_table.setStyle(
@@ -859,6 +929,15 @@ def ensure_invoice_pdf(invoice_or_id: Invoice | int) -> tuple[bytes, Invoice, bo
                         logger.warning(
                             "Could not remove stale invoice PDF %s", old_name
                         )
+                    if default_storage is not storage:
+                        try:
+                            if default_storage.exists(old_name):
+                                default_storage.delete(old_name)
+                        except Exception:
+                            logger.warning(
+                                "Could not remove legacy public invoice PDF %s",
+                                old_name,
+                            )
 
             transaction.on_commit(_cleanup_old_file)
         try:

@@ -23,6 +23,7 @@ from .services import (
     extract_stripe_invoice_metadata,
     from_stripe_timestamp,
     record_paid_invoice,
+    stripe_amount_to_decimal,
     subscription_period_end,
     subscription_state,
 )
@@ -133,6 +134,18 @@ def _apply_checkout(session, occurred_at, period_end):
             sub.save()
         return StripeEvent.OUTCOME_STALE
 
+    raw_org_id = metadata.get("organization_id")
+    if raw_org_id not in (None, "") and (sub.organization_id is None or new_purchase):
+        try:
+            org_id = int(raw_org_id)
+        except (TypeError, ValueError):
+            org_id = None
+        if org_id is not None:
+            from apps.organizations.models import Organization
+
+            if Organization._default_manager.filter(pk=org_id).exists():
+                sub.organization_id = org_id
+
     sub.stripe_customer_id = customer_id
     sub.stripe_subscription_id = subscription_id
     if plan:
@@ -199,15 +212,31 @@ def _apply_invoice_paid(invoice):
 
 def _apply_invoice_payment_failed(invoice, occurred_at):
     invoice_id = invoice.get("id")
-    amount_due = Decimal(invoice.get("amount_due", 0)) / Decimal("100")
-    currency = invoice.get("currency", "usd").upper()
+    currency = (invoice.get("currency") or "usd").upper()[:3]
+    amount_due = stripe_amount_to_decimal(invoice.get("amount_due", 0), currency)
+
+    # Check subscription binding and fetch any paginated invoice line items
+    # BEFORE acquiring the CustomerSubscription row lock, and skip metadata
+    # extraction entirely when the invoice already exists.
+    customer_id = invoice.get("customer")
+    unlocked_sub = (
+        CustomerSubscription._default_manager.select_related("user", "plan")
+        .filter(stripe_customer_id=customer_id)
+        .first()
+    )
+    if not unlocked_sub or not unlocked_sub.user:
+        return StripeEvent.OUTCOME_UNMATCHED
+
+    meta = None
+    if not Invoice._default_manager.filter(stripe_invoice_id=invoice_id).exists():
+        meta = extract_stripe_invoice_metadata(unlocked_sub, invoice)
 
     # Lock only the CustomerSubscription row so PostgreSQL does not reject
     # FOR UPDATE across nullable outer joins, then load related data separately.
     locked_sub = (
         CustomerSubscription._default_manager.select_for_update()
         .only("pk")
-        .filter(stripe_customer_id=invoice.get("customer"))
+        .filter(stripe_customer_id=customer_id)
         .first()
     )
     if not locked_sub:
@@ -231,16 +260,18 @@ def _apply_invoice_payment_failed(invoice, occurred_at):
         outcome = StripeEvent.OUTCOME_APPLIED
 
     # The failed attempt happened either way, so a late one is still written down.
-    meta = extract_stripe_invoice_metadata(sub, invoice)
-    Invoice._default_manager.get_or_create(
-        stripe_invoice_id=invoice_id,
-        defaults={
-            "user": sub.user,
-            "amount": amount_due,
-            "status": "open",
-            **meta,
-        },
-    )
+    if not Invoice._default_manager.filter(stripe_invoice_id=invoice_id).exists():
+        if meta is None:
+            meta = extract_stripe_invoice_metadata(sub, invoice)
+        Invoice._default_manager.get_or_create(
+            stripe_invoice_id=invoice_id,
+            defaults={
+                "user": sub.user,
+                "amount": amount_due,
+                "status": "open",
+                **meta,
+            },
+        )
     Payment._default_manager.get_or_create(
         stripe_charge_id=f"ch_failed_{invoice_id}",
         defaults={

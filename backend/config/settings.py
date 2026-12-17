@@ -721,6 +721,9 @@ AWS_S3_OBJECT_PARAMETERS = {
     "CacheControl": "public, max-age=31536000, immutable",
 }
 
+INVOICE_PDF_DIR = os.getenv("INVOICE_PDF_DIR", str(BASE_DIR / "archives" / "invoices"))
+INVOICE_PDF_BUCKET = os.getenv("INVOICE_PDF_BUCKET", "").strip()
+
 STORAGES: dict[str, dict[str, object]] = {
     "default": {
         "BACKEND": (
@@ -729,6 +732,31 @@ STORAGES: dict[str, dict[str, object]] = {
             else "django.core.files.storage.FileSystemStorage"
         ),
     },
+    "invoice_pdfs": (
+        {
+            "BACKEND": "storages.backends.s3.S3Storage",
+            "OPTIONS": {
+                "bucket_name": INVOICE_PDF_BUCKET or AWS_STORAGE_BUCKET_NAME,
+                "location": "private/invoices",
+                "default_acl": "private",
+                "querystring_auth": True,
+                "custom_domain": None,
+                "file_overwrite": False,
+                "object_parameters": {
+                    "CacheControl": "private, no-store",
+                    "ServerSideEncryption": "AES256",
+                },
+            },
+        }
+        if (USE_S3_STORAGE or INVOICE_PDF_BUCKET)
+        else {
+            "BACKEND": "apps.billing.models.PrivateInvoiceFileSystemStorage",
+            "OPTIONS": {
+                "location": INVOICE_PDF_DIR,
+                "base_url": None,
+            },
+        }
+    ),
     "staticfiles": {
         "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
     },

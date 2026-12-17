@@ -8,7 +8,7 @@ import stripe
 from django.utils import timezone
 
 from .models import Invoice, Payment, SubscriptionPlan
-from .permissions import get_user_profile_organization_id
+from .pdf_service import currency_decimal_places, currency_quant
 
 logger = logging.getLogger(__name__)
 
@@ -60,10 +60,17 @@ def subscription_state(subscription):
     return state
 
 
-def _cents_to_decimal(value):
+def stripe_amount_to_decimal(value, currency="USD"):
+    """Convert Stripe minor-unit integer amount using the currency's decimal places."""
     if value is None:
         return None
-    return (Decimal(str(value)) / Decimal("100")).quantize(Decimal("0.01"))
+    places = currency_decimal_places(currency)
+    divisor = Decimal("10") ** places
+    return (Decimal(str(value)) / divisor).quantize(currency_quant(currency))
+
+
+def _cents_to_decimal(value):
+    return stripe_amount_to_decimal(value, "USD")
 
 
 class InvoiceLinePaginationError(RuntimeError):
@@ -147,6 +154,42 @@ def _fetch_all_invoice_lines(invoice):
     return lines
 
 
+def _resolve_durable_invoice_organization_id(sub, invoice):
+    """
+    Resolve the billed organization from durable billing records only
+    (Stripe invoice/subscription metadata or subscription.organization_id).
+    Never derive from mutable user profile/membership state during webhook retries.
+    """
+    metadata_sources = [invoice.get("metadata")]
+    sub_details = invoice.get("subscription_details")
+    if isinstance(sub_details, dict):
+        metadata_sources.append(sub_details.get("metadata"))
+    parent = invoice.get("parent")
+    if isinstance(parent, dict) and isinstance(
+        parent.get("subscription_details"), dict
+    ):
+        metadata_sources.append(parent["subscription_details"].get("metadata"))
+
+    for meta in metadata_sources:
+        if not isinstance(meta, dict):
+            continue
+        raw_org = meta.get("organization_id")
+        if raw_org in (None, ""):
+            continue
+        try:
+            org_id = int(raw_org)
+        except (TypeError, ValueError):
+            continue
+        from apps.organizations.models import Organization
+
+        orgs_mgr: Any = Organization._default_manager
+        if orgs_mgr.filter(pk=org_id).exists():
+            return org_id
+
+    sub_org_id = getattr(sub, "organization_id", None) if sub is not None else None
+    return sub_org_id
+
+
 def extract_stripe_invoice_metadata(sub, invoice):
     """Extract optional structured billing metadata from a Stripe invoice dict."""
     currency = (invoice.get("currency") or "usd").upper()[:3]
@@ -180,7 +223,9 @@ def extract_stripe_invoice_metadata(sub, invoice):
         else:
             name = tax_entry.get("name") or "Tax"
             percentage = tax_entry.get("rate")
-        tax_amt = _cents_to_decimal(tax_entry.get("amount", 0)) or Decimal("0.00")
+        tax_amt = stripe_amount_to_decimal(
+            tax_entry.get("amount", 0), currency
+        ) or Decimal("0").quantize(currency_quant(currency))
         tax_details.append(
             {
                 "name": str(name),
@@ -189,21 +234,24 @@ def extract_stripe_invoice_metadata(sub, invoice):
             }
         )
 
-    raw_tax = _cents_to_decimal(invoice.get("tax"))
+    zero_money = Decimal("0").quantize(currency_quant(currency))
+    raw_tax = stripe_amount_to_decimal(invoice.get("tax"), currency)
     if raw_tax is not None:
         tax_amount = raw_tax
     elif tax_details:
-        tax_amount = sum(
-            (Decimal(item["amount"]) for item in tax_details), Decimal("0.00")
-        )
+        tax_amount = sum((Decimal(item["amount"]) for item in tax_details), zero_money)
     else:
-        tax_amount = Decimal("0.00")
+        tax_amount = zero_money
 
     tax_rate = None
     if len(tax_details) == 1 and tax_details[0].get("rate") is not None:
         tax_rate = Decimal(str(tax_details[0]["rate"]))
 
-    subtotal = _cents_to_decimal(invoice.get("subtotal"))
+    raw_subtotal = invoice.get("subtotal_excluding_tax")
+    if raw_subtotal is None:
+        raw_subtotal = invoice.get("subtotal")
+    subtotal = stripe_amount_to_decimal(raw_subtotal, currency)
+    total_amount = stripe_amount_to_decimal(invoice.get("total"), currency)
 
     line_items = []
     lines = _fetch_all_invoice_lines(invoice)
@@ -213,7 +261,9 @@ def extract_stripe_invoice_metadata(sub, invoice):
         qty = line.get("quantity")
         if qty is None or qty <= 0:
             qty = 1
-        line_total = _cents_to_decimal(line.get("amount", 0)) or Decimal("0.00")
+        line_total = (
+            stripe_amount_to_decimal(line.get("amount", 0), currency) or zero_money
+        )
         price_obj = line.get("price") or {}
         unit_cents = (
             price_obj.get("unit_amount") if isinstance(price_obj, dict) else None
@@ -221,9 +271,11 @@ def extract_stripe_invoice_metadata(sub, invoice):
         if unit_cents is None:
             unit_cents = line.get("unit_amount_excluding_tax")
         if unit_cents is not None:
-            unit_price = _cents_to_decimal(unit_cents) or Decimal("0.00")
+            unit_price = stripe_amount_to_decimal(unit_cents, currency) or zero_money
         else:
-            unit_price = (line_total / Decimal(str(qty))).quantize(Decimal("0.01"))
+            unit_price = (line_total / Decimal(str(qty))).quantize(
+                currency_quant(currency)
+            )
         description = line.get("description") or (
             sub.plan.name if sub and getattr(sub, "plan", None) else "Subscription"
         )
@@ -244,14 +296,14 @@ def extract_stripe_invoice_metadata(sub, invoice):
     if isinstance(invoice.get("customer_address"), dict):
         customer_details["address"] = invoice["customer_address"]
 
-    org_id = get_user_profile_organization_id(sub.user) if sub and sub.user else None
-
+    org_id = _resolve_durable_invoice_organization_id(sub, invoice)
     return {
         "organization_id": org_id,
         "invoice_number": invoice_number,
         "currency": currency,
         "due_date": due_date,
         "subtotal": subtotal,
+        "total_amount": total_amount,
         "tax_amount": tax_amount,
         "tax_rate": tax_rate,
         "tax_details": tax_details,
@@ -267,8 +319,16 @@ def record_paid_invoice(sub, invoice):
     made it paid, so the caller can queue the PDF after commit, else None.
     """
     invoice_id = invoice.get("id")
-    amount_paid = Decimal(invoice.get("amount_paid", 0)) / 100
-    currency = invoice.get("currency", "usd").upper()
+    existing = (
+        Invoice._default_manager.filter(stripe_invoice_id=invoice_id)
+        .only("pk", "status")
+        .first()
+    )
+    if existing is not None and existing.status == "paid":
+        return None
+
+    currency = (invoice.get("currency") or "usd").upper()[:3]
+    amount_paid = stripe_amount_to_decimal(invoice.get("amount_paid", 0), currency)
     charge_id = invoice.get("charge")
     meta = extract_stripe_invoice_metadata(sub, invoice)
 

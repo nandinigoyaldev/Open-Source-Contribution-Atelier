@@ -5,6 +5,8 @@ from decimal import Decimal
 import django.db.models.deletion
 from django.db import migrations, models
 
+import apps.billing.models
+
 
 class Migration(migrations.Migration):
 
@@ -14,6 +16,17 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        migrations.AddField(
+            model_name="customersubscription",
+            name="organization",
+            field=models.ForeignKey(
+                blank=True,
+                null=True,
+                on_delete=django.db.models.deletion.SET_NULL,
+                related_name="subscriptions",
+                to="organizations.organization",
+            ),
+        ),
         migrations.AddField(
             model_name="invoice",
             name="currency",
@@ -79,6 +92,23 @@ class Migration(migrations.Migration):
             name="tax_rate",
             field=models.DecimalField(
                 blank=True, decimal_places=2, max_digits=5, null=True
+            ),
+        ),
+        migrations.AddField(
+            model_name="invoice",
+            name="total_amount",
+            field=models.DecimalField(
+                blank=True, decimal_places=2, max_digits=10, null=True
+            ),
+        ),
+        migrations.AlterField(
+            model_name="invoice",
+            name="pdf_file",
+            field=models.FileField(
+                blank=True,
+                null=True,
+                storage=apps.billing.models.get_invoice_pdf_storage,
+                upload_to="invoices/",
             ),
         ),
     ]

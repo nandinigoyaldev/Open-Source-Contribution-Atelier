@@ -1,8 +1,41 @@
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 from django.conf import settings
+from django.core.files.storage import FileSystemStorage, storages
 from django.db import models
+
+
+class PrivateInvoiceFileSystemStorage(FileSystemStorage):
+    """Local disk storage for private invoice PDFs with no public URL exposure."""
+
+    def url(self, name):
+        raise ValueError("Private invoice PDFs do not expose a public URL.")
+
+
+def get_invoice_pdf_storage():
+    """
+    Return private storage for generated invoice PDFs.
+
+    In S3 mode this writes under a private prefix/bucket with private ACL and
+    signed URLs only (never public `media/`). During tests using local disk,
+    isolate inside pytest's temporary `MEDIA_ROOT` unless S3 or an explicit
+    custom `STORAGES["invoice_pdfs"]` backend is configured.
+    """
+    if (
+        getattr(settings, "TESTING", False)
+        and not getattr(settings, "USE_S3_STORAGE", False)
+        and not getattr(settings, "INVOICE_PDF_BUCKET", "")
+    ):
+        configured = getattr(settings, "STORAGES", {}).get("invoice_pdfs", {})
+        if configured.get("BACKEND") in {
+            "django.core.files.storage.FileSystemStorage",
+            "apps.billing.models.PrivateInvoiceFileSystemStorage",
+        }:
+            private_dir = Path(settings.MEDIA_ROOT) / "_private_invoices"
+            return PrivateInvoiceFileSystemStorage(location=str(private_dir))
+    return storages["invoice_pdfs"]
 
 
 class SubscriptionPlan(models.Model):
@@ -23,8 +56,13 @@ class CustomerSubscription(models.Model):
         null=True,
         blank=True,
     )
-    # If organizations exist, we can optionally link it here as well
-    # organization = models.OneToOneField('organizations.Organization', on_delete=models.CASCADE, null=True, blank=True)
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="subscriptions",
+    )
 
     stripe_customer_id = models.CharField(max_length=100, unique=True)
     stripe_subscription_id = models.CharField(
@@ -100,6 +138,9 @@ class Invoice(models.Model):
     )
     invoice_number = models.CharField(max_length=100, blank=True, default="")
     amount = models.DecimalField(max_digits=10, decimal_places=2)
+    total_amount = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True
+    )
     currency = models.CharField(max_length=3, default="USD")
     status = models.CharField(
         max_length=50
@@ -117,7 +158,12 @@ class Invoice(models.Model):
     tax_details = models.JSONField(default=list, blank=True)
     line_items = models.JSONField(default=list, blank=True)
     customer_details = models.JSONField(default=dict, blank=True)
-    pdf_file = models.FileField(upload_to="invoices/", null=True, blank=True)
+    pdf_file = models.FileField(
+        upload_to="invoices/",
+        storage=get_invoice_pdf_storage,
+        null=True,
+        blank=True,
+    )
     pdf_version_hash = models.CharField(max_length=64, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -135,22 +181,11 @@ class Invoice(models.Model):
         if not inv.user_id:
             return None
         try:
-            profile = inv.user.user_profile
+            sub = inv.user.subscription
         except Exception:
-            profile = None
-        if profile is not None and profile.organization_id is not None:
-            return profile.organization_id
-
-        from apps.organizations.models import OrganizationMembership
-
-        memberships: Any = OrganizationMembership._default_manager
-        org_ids = list(
-            memberships.filter(user_id=inv.user_id)
-            .values_list("organization_id", flat=True)
-            .distinct()[:2]
-        )
-        if len(org_ids) == 1:
-            return org_ids[0]
+            sub = None
+        if sub is not None and getattr(sub, "organization_id", None) is not None:
+            return sub.organization_id
         return None
 
     def save(self, *args, **kwargs):
