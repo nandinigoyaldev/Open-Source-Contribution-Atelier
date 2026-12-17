@@ -10,6 +10,6 @@ describe("LeaderboardRowSkeleton", () => {
 
     expect(row).toHaveAttribute("aria-hidden", "true");
     expect(row).toHaveClass("flex", "w-full");
-    expect(row?.querySelectorAll(".animate-pulse")).toHaveLength(5);
+expect(row?.querySelectorAll(".animate-pulse")).toHaveLength(6);
   });
 });
