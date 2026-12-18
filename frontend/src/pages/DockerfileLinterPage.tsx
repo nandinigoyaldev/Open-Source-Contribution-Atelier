@@ -1,4 +1,4 @@
-﻿import React, { useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import DockerfileLinterSection, {
   LintIssue,
 } from '../components/docker/DockerfileLinter';
@@ -53,16 +53,19 @@ export function DockerfileLinterPage() {
   const editorRef = useRef<HTMLTextAreaElement>(null);
 
   const lintResults: (LintIssue & { severity: LintSeverity })[] =
-    initialLintResults.map((issue) => ({
-    ...issue,
-    snippet: getLineSnippet(dockerfileContent, issue.line),
-  }));
+    dockerfileContent === initialDockerfile
+      ? initialLintResults.map((issue) => ({
+          ...issue,
+          snippet: getLineSnippet(dockerfileContent, issue.line),
+        }))
+      : [];
 
   const errors = lintResults.filter((issue) => issue.severity === 'Error');
   const warnings = lintResults.filter((issue) => issue.severity === 'Warning');
   const conventions = lintResults.filter((issue) => issue.severity === 'Convention');
 
   const handleIssueClick = (lineNumber: number) => {
+    if (dockerfileContent !== initialDockerfile) return;
     const editor = editorRef.current;
 
     if (!editor) return;
@@ -74,7 +77,7 @@ export function DockerfileLinterPage() {
     editor.focus();
     editor.setSelectionRange(range.start, range.end);
 
-    const lineHeight = 20;
+    const lineHeight = Number.parseFloat(getComputedStyle(editor).lineHeight) || 20;
     editor.scrollTop = (lineNumber - 1) * lineHeight;
   };
 
