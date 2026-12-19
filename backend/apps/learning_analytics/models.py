@@ -635,3 +635,63 @@ class UserPathProgress(models.Model):
             f"({self.steps_completed_today} steps, "
             f"{self.xp_earned_today}xp)"
         )
+
+
+class Interaction(models.Model):
+    """
+    High-volume granular learner interaction telemetry event.
+
+    In PostgreSQL deployments this table (``learning_analytics_interaction``) is
+    monthly range-partitioned by ``created_at`` (with composite PK ``(id, created_at)``
+    at the database layer) for zero-downtime partition rotation and retention.
+    """
+
+    class InteractionType(models.TextChoices):
+        VIEW = "view", "Content View"
+        CLICK = "click", "UI Click"
+        CODE_RUN = "code_run", "Code Execution"
+        QUIZ_ANSWER = "quiz_answer", "Quiz Answer"
+        HINT_USED = "hint_used", "Hint Used"
+        BOOKMARK = "bookmark", "Bookmark"
+        SEARCH = "search", "Search"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="learning_interactions",
+    )
+    session = models.ForeignKey(
+        LearningSession,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="interactions",
+    )
+    interaction_type = models.CharField(
+        max_length=32,
+        choices=InteractionType.choices,
+        db_index=True,
+    )
+    target_type = models.CharField(max_length=100, blank=True, db_index=True)
+    target_id = models.CharField(max_length=64, blank=True)
+    metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    objects = models.Manager()
+
+    class Meta:
+        db_table = "learning_analytics_interaction"
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(
+                fields=["user", "created_at"],
+                name="idx_la_inter_user_created",
+            ),
+            models.Index(
+                fields=["interaction_type", "created_at"],
+                name="idx_la_inter_type_created",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.interaction_type} by {self.user_id} at {self.created_at}"
