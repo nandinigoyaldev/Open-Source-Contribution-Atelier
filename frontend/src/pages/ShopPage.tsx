@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fetchApi } from "../lib/api";
@@ -20,6 +20,7 @@ import {
   ShieldAlert,
   Flame,
   Check,
+  X,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { CARD_FOCUS_RING } from "../lib/a11yFocus";
@@ -165,7 +166,10 @@ export function ShopPage() {
   const [activeTab, setActiveTab] = useState<"store" | "vault">("store");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [purchasingId, setPurchasingId] = useState<number | null>(null);
-  const [confirmItem, setConfirmItem] = useState<ShopItemData | null>(null);
+  const [previewItem, setPreviewItem] = useState<ShopItemData | null>(null);
+  // Element that opened the preview, so focus can return to it on close.
+  const previewTriggerRef = useRef<HTMLElement | null>(null);
+  const previewDialogRef = useRef<HTMLDivElement | null>(null);
   const [equippedItemIds, setEquippedItemIds] = useState<number[]>(() => {
     try {
       const saved = localStorage.getItem("equipped_shop_items");
@@ -249,6 +253,81 @@ export function ShopPage() {
     return catalogItems.filter((i) => i.already_purchased);
   }, [catalogItems]);
 
+  // Preview modal: shows the item details, balance and post-purchase
+  // balance, and acts as the confirmation step before a purchase fires.
+  // The purchase is blocked inside the modal when the learner is short
+  // on XP or below the item's minimum level.
+  const previewShortfall = previewItem
+    ? Math.max(0, previewItem.cost - currentXp)
+    : 0;
+  const previewLevelLocked = Boolean(
+    previewItem?.min_level && currentLevel < previewItem.min_level,
+  );
+  const previewAlreadyOwned = Boolean(previewItem?.already_purchased);
+  const previewCanPurchase = Boolean(
+    previewItem &&
+      !previewAlreadyOwned &&
+      previewShortfall === 0 &&
+      !previewLevelLocked,
+  );
+
+  const openPreview = (item: ShopItemData, trigger?: HTMLElement | null) => {
+    previewTriggerRef.current = trigger ?? null;
+    setPreviewItem(item);
+  };
+
+  const closePreview = () => {
+    setPreviewItem(null);
+    previewTriggerRef.current?.focus();
+    previewTriggerRef.current = null;
+  };
+
+  // Move focus into the modal when it opens, keep Tab inside it, and
+  // let Escape close it. Focus returns to the opening card on close
+  // (see closePreview), so containment is handled here rather than
+  // with useFocusTrap, whose automatic restore would fight that.
+  useEffect(() => {
+    if (!previewItem) return;
+    previewDialogRef.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        closePreview();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const dialog = previewDialogRef.current;
+      if (!dialog) return;
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      );
+      if (focusable.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey) {
+        if (
+          document.activeElement === first ||
+          document.activeElement === dialog
+        ) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (
+        document.activeElement === last ||
+        document.activeElement === dialog
+      ) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [previewItem]);
+
   const purchaseMutation = useMutation({
     mutationFn: async (itemId: number) => {
       try {
@@ -289,7 +368,7 @@ export function ShopPage() {
       queryClient.invalidateQueries({ queryKey: ["contributorStats"] });
 
       toast.success(t("shop.success", { name: data.item || target?.name }));
-      setConfirmItem(null);
+      closePreview();
     },
     onError: (err: Error) => {
       toast.error(err.message || t("shop.failed"));
@@ -297,18 +376,10 @@ export function ShopPage() {
     onSettled: () => setPurchasingId(null),
   });
 
-  const handlePurchase = (item: ShopItemData) => {
-    if (currentXp < item.cost) {
-      toast.error(t("shop.insufficient", { count: item.cost - currentXp }));
-      return;
-    }
-    setConfirmItem(item);
-  };
-
   const executePurchase = () => {
-    if (!confirmItem) return;
-    setPurchasingId(confirmItem.id);
-    purchaseMutation.mutate(confirmItem.id);
+    if (!previewItem || !previewCanPurchase) return;
+    setPurchasingId(previewItem.id);
+    purchaseMutation.mutate(previewItem.id);
   };
 
   const toggleEquipItem = (id: number) => {
@@ -489,7 +560,19 @@ export function ShopPage() {
                 return (
                   <div
                     key={item.id}
-                    className="group relative rounded-[2rem] border-4 border-black bg-white dark:bg-[#1f1c18] dark:border-[#2e2924] p-6 shadow-card hover:-translate-y-1 transition-transform flex flex-col justify-between space-y-4 overflow-visible"
+                    data-testid={`shop-item-card-${item.id}`}
+                    tabIndex={0}
+                    role="button"
+                    aria-label={`Preview ${item.name}`}
+                    onClick={(event) => openPreview(item, event.currentTarget)}
+                    onKeyDown={(event) => {
+                      if (event.target !== event.currentTarget) return;
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        openPreview(item, event.currentTarget);
+                      }
+                    }}
+                    className="group relative rounded-[2rem] border-4 border-black bg-white dark:bg-[#1f1c18] dark:border-[#2e2924] p-6 shadow-card hover:-translate-y-1 transition-transform flex flex-col justify-between space-y-4 overflow-visible cursor-pointer"
                     title={isLocked ? lockRequirementText : undefined}
                   >
                     <div className="space-y-3">
@@ -583,7 +666,18 @@ export function ShopPage() {
                         </div>
                       ) : (
                         <button
-                          onClick={() => handlePurchase(item)}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            // Return focus to the card, not this button:
+                            // after a purchase the button is replaced by
+                            // the "Unlocked & Owned" indicator, so it
+                            // would no longer exist to receive focus.
+                            const card =
+                              event.currentTarget.closest<HTMLElement>(
+                                "[data-testid^='shop-item-card-']",
+                              );
+                            openPreview(item, card ?? event.currentTarget);
+                          }}
                           disabled={!canAfford}
                           title={lockRequirementText}
                           aria-label={
@@ -700,21 +794,56 @@ export function ShopPage() {
         </section>
       )}
 
-      {/* Confirmation Modal */}
-      {confirmItem && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="rounded-[2.5rem] border-4 border-black bg-white dark:bg-[#1f1c18] dark:border-[#2e2924] p-8 shadow-card max-w-md w-full space-y-6 animate-fadeIn">
+      {/* Preview Modal: item details, effect, balance and confirmation */}
+      {previewItem && (
+        <div
+          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+          onMouseDown={(event) => {
+            // Dismiss on mousedown, not click: a text-selection drag
+            // that starts inside the panel and ends on the backdrop
+            // must not close the preview.
+            if (event.target === event.currentTarget) {
+              // Stop the default mousedown focus change so the card
+              // keeps the focus closePreview restores to it.
+              event.preventDefault();
+              closePreview();
+            }
+          }}
+        >
+          <div
+            ref={previewDialogRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="shop-preview-title"
+            onMouseDown={(event) => event.stopPropagation()}
+            className="rounded-[2.5rem] border-4 border-black bg-white dark:bg-[#1f1c18] dark:border-[#2e2924] p-8 shadow-card max-w-md w-full space-y-6 animate-fadeIn relative"
+          >
+            <button
+              onClick={closePreview}
+              aria-label="Close preview"
+              className="absolute top-4 right-4 p-2 rounded-full border-2 border-black bg-white dark:bg-[#25211c] dark:text-[#f0ebe2] hover:bg-gray-100 transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
             <div className="text-center space-y-3">
               <div className="w-20 h-20 bg-amber-100 dark:bg-amber-900/30 border-4 border-black rounded-3xl mx-auto flex items-center justify-center text-5xl shadow-card">
-                {confirmItem.icon_emoji}
+                {previewItem.icon_emoji}
               </div>
-              <h3 className="text-2xl font-black dark:text-[#f0ebe2]">
-                {t("shop.unlock", { name: confirmItem.name })}
+              <h3
+                id="shop-preview-title"
+                className="text-2xl font-black dark:text-[#f0ebe2]"
+              >
+                {t("shop.unlock", { name: previewItem.name })}
               </h3>
+              <p className="text-xs font-bold text-gray-600 dark:text-[#c4bbae] leading-relaxed">
+                {previewItem.description}
+              </p>
               <p className="text-xs font-bold text-gray-600 dark:text-[#c4bbae]">
                 <Trans
                   i18nKey="shop.deduct"
-                  values={{ cost: confirmItem.cost }}
+                  values={{ cost: previewItem.cost }}
                   components={{
                     amount: (
                       <span className="font-black text-amber-600 dark:text-amber-400" />
@@ -722,26 +851,76 @@ export function ShopPage() {
                   }}
                 />
               </p>
+              {previewItem.benefit && (
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-900 dark:text-indigo-200 border-2 border-black rounded-xl text-xs font-extrabold shadow-card-sm">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />{" "}
+                  Effect: {previewItem.benefit}
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-2xl border-2 border-black bg-amber-50 dark:bg-amber-950/30 p-4 space-y-2 text-xs font-bold">
+              <div className="flex items-center justify-between">
+                <span className="text-gray-600 dark:text-[#c4bbae]">
+                  Current balance
+                </span>
+                <span className="font-black dark:text-[#f0ebe2]">
+                  {currentXp} XP
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-gray-600 dark:text-[#c4bbae]">Cost</span>
+                <span className="font-black text-amber-600 dark:text-amber-400">
+                  {previewItem.cost} XP
+                </span>
+              </div>
+              <div className="flex items-center justify-between border-t-2 border-dashed border-gray-300 dark:border-[#2e2924] pt-2">
+                <span className="text-gray-600 dark:text-[#c4bbae]">
+                  Balance after purchase
+                </span>
+                {previewShortfall > 0 ? (
+                  <span className="font-black text-red-600 dark:text-red-400">
+                    Need {previewShortfall} more XP
+                  </span>
+                ) : (
+                  <span className="font-black dark:text-[#f0ebe2]">
+                    {currentXp - previewItem.cost} XP
+                  </span>
+                )}
+              </div>
+              {previewLevelLocked && (
+                <p className="text-amber-700 dark:text-amber-300 pt-1">
+                  Unlocks at Level {previewItem.min_level} — you are Level{" "}
+                  {currentLevel}.
+                </p>
+              )}
+              {previewAlreadyOwned && (
+                <p className="text-green-700 dark:text-green-300 pt-1">
+                  You already own this item.
+                </p>
+              )}
             </div>
 
             <div className="flex gap-3">
               <button
-                onClick={() => setConfirmItem(null)}
+                onClick={closePreview}
                 className="flex-1 py-3 px-4 bg-gray-100 dark:bg-[#25211c] text-black dark:text-[#f0ebe2] font-black text-xs rounded-2xl border-2 border-black hover:bg-gray-200 transition-colors"
               >
                 {t("shop.cancel")}
               </button>
               <button
                 onClick={executePurchase}
-                disabled={purchaseMutation.isPending}
-                className="flex-1 py-3 px-4 bg-amber-400 hover:bg-amber-300 text-black font-black text-xs rounded-2xl border-2 border-black transition-colors flex items-center justify-center gap-2 shadow-card-sm disabled:opacity-50"
+                disabled={!previewCanPurchase || purchaseMutation.isPending}
+                className="flex-1 py-3 px-4 bg-amber-400 hover:bg-amber-300 text-black font-black text-xs rounded-2xl border-2 border-black transition-colors flex items-center justify-center gap-2 shadow-card-sm disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {purchaseMutation.isPending ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
+                ) : previewAlreadyOwned ? (
+                  <CheckCircle2 className="w-4 h-4" />
                 ) : (
                   <Sparkles className="w-4 h-4 fill-black" />
                 )}
-                Confirm Unlock
+                {previewAlreadyOwned ? "Already Owned" : "Confirm Unlock"}
               </button>
             </div>
           </div>
