@@ -264,3 +264,16 @@
     print-color-adjust: exact;
   }
 }
+
+/* RTL support & directional icon mirroring */
+.rtl-flip {
+  transition: transform 150ms ease;
+}
+
+[dir="rtl"] .rtl-flip {
+  transform: scaleX(-1);
+}
+
+[dir="rtl"] .rtl-progress {
+  transform: scaleX(-1);
+}

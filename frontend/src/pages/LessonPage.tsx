@@ -1,4 +1,4 @@
-import React, {
+﻿import React, {
   useCallback,
   useEffect,
   useMemo,
@@ -1029,7 +1029,7 @@ export function LessonPage() {
         <aside
           className={`transition-all duration-300 ${
             isZenMode
-              ? "-translate-x-full w-0 p-0 mr-0 opacity-0 hidden"
+              ? "-translate-x-full w-0 p-0 me-0 opacity-0 hidden"
               : "translate-x-0"
           }`}
         >
@@ -1192,7 +1192,7 @@ export function LessonPage() {
                     COMPLETED ✅
                   </div>
                 )}
-                <div className="self-start sm:self-center sm:ml-auto flex flex-wrap items-center gap-2">
+                <div className="self-start sm:self-center sm:ms-auto flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     aria-label="Zen Mode"
@@ -1529,7 +1529,7 @@ export function LessonPage() {
                                   setSelectedOption(idx);
                                 }}
                                 disabled={quizFeedback !== null}
-                                className={`w-full text-left p-4 rounded-lg border-4 border-black font-bold text-sm transition-all flex items-center justify-between ${bgColor}`}
+                                className={`w-full text-start p-4 rounded-lg border-4 border-black font-bold text-sm transition-all flex items-center justify-between ${bgColor}`}
                               >
                                 <span>{option}</span>
                                 <div
@@ -1678,7 +1678,7 @@ export function LessonPage() {
                     >
                       <h3 className="learning-section-title mb-4 flex items-center gap-2 text-text dark:text-[#f0ebe2]">
                         <span>💻</span> Sandbox terminal check
-                        <span className="ml-auto">
+                        <span className="ms-auto">
                           <ContextualGitCheatSheet
                             lessonSlug={lesson.slug}
                             moduleId={
@@ -1843,7 +1843,7 @@ export function LessonPage() {
                     {isCompleted ? (
                       <ChevronRight size={16} />
                     ) : (
-                      <Lock size={14} className="ml-1" />
+                      <Lock size={14} className="ms-1" />
                     )}
                   </Link>
                 ) : (
@@ -1917,7 +1917,7 @@ export function LessonPage() {
               className="flex-1 cursor-default"
               onClick={() => setIsCommitCoachOpen(false)}
             />
-            <aside className="h-full w-full max-w-md overflow-y-auto bg-surface-lowest border-l-4 border-black p-6 shadow-card space-y-4 dark:bg-[#0f0e0c] dark:border-[#2e2924]">
+            <aside className="h-full w-full max-w-md overflow-y-auto bg-surface-lowest border-s-4 border-black p-6 shadow-card space-y-4 dark:bg-[#0f0e0c] dark:border-[#2e2924]">
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <h2 className="learning-section-title text-text dark:text-[#f0ebe2]">
@@ -1949,7 +1949,7 @@ export function LessonPage() {
               className="flex-1 cursor-default"
               onClick={() => setIsHelpPanelOpen(false)}
             />
-            <aside className="h-full w-full max-w-md bg-surface-lowest border-l-4 border-black p-6 shadow-card space-y-4 dark:bg-[#0f0e0c] dark:border-[#2e2924]">
+            <aside className="h-full w-full max-w-md bg-surface-lowest border-s-4 border-black p-6 shadow-card space-y-4 dark:bg-[#0f0e0c] dark:border-[#2e2924]">
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <h2 className="learning-section-title">
