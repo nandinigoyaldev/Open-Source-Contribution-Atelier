@@ -501,6 +501,13 @@ input {
     visibility: hidden;
   }
 
+  /* Keep portfolio content visible when printing */
+  .portfolio-page,
+  .portfolio-page * {
+    visibility: visible;
+  }
+
+  /* Keep certificate printing supported */
   .certificate-printable,
   .certificate-printable * {
     visibility: visible;
@@ -515,7 +522,33 @@ input {
     border: none !important;
   }
 
-  /* Reset dark mode styles for printing */
+  /* Portfolio print layout */
+  .portfolio-page {
+    color: #000000 !important;
+    background: #ffffff !important;
+  }
+
+  /* Ensure readable text on white print surfaces, including dark mode */
+  html.dark .portfolio-page,
+  html.dark .portfolio-page * {
+    color: #000000 !important;
+  }
+
+  html.dark .portfolio-page .bg-white,
+  html.dark .portfolio-page .bg-surface,
+  html.dark .portfolio-page .bg-surface-low,
+  html.dark .portfolio-page .bg-surface-lowest {
+    background: #ffffff !important;
+  }
+
+  /* Avoid splitting portfolio cards across printed pages */
+  .portfolio-page article,
+  .portfolio-page [class*="project-card"] {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* Reset certificate dark mode styles */
   html.dark .certificate-printable,
   html.dark .certificate-printable * {
     color: #000000 !important;

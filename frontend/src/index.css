@@ -1,3 +1,4 @@
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -35,12 +36,15 @@
   .bg-primary {
     background-color: var(--bg-primary);
   }
+
   .text-primary {
     color: var(--text-primary);
   }
+
   .bg-card {
     background-color: var(--card-bg);
   }
+
   .border-theme {
     border-color: var(--border-color);
   }
@@ -51,30 +55,34 @@
   width: 6px;
   height: 6px;
 }
+
 .custom-scrollbar::-webkit-scrollbar-track {
   background: transparent;
 }
+
 .custom-scrollbar::-webkit-scrollbar-thumb {
   background: rgba(156, 163, 175, 0.4);
   border-radius: 9999px;
 }
+
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: rgba(156, 163, 175, 0.6);
 }
+
 .dark .custom-scrollbar::-webkit-scrollbar-thumb {
   background: rgba(148, 163, 184, 0.3);
 }
+
 .dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: rgba(148, 163, 184, 0.5);
 }
 
-/* Skeleton shimmer: a translucent band slides across via transform, which runs
-   on the compositor. Animating background-position repaints every card on each
-   frame and stutters in Firefox when many cards render at once. */
+/* Skeleton shimmer */
 .skeleton-shimmer {
   position: relative;
   overflow: hidden;
 }
+
 .skeleton-shimmer::after {
   content: "";
   position: absolute;
@@ -90,6 +98,7 @@
   will-change: transform;
   pointer-events: none;
 }
+
 .dark .skeleton-shimmer::after {
   background: linear-gradient(
     90deg,
@@ -98,11 +107,13 @@
     transparent
   );
 }
+
 @keyframes skeleton-slide {
   100% {
     transform: translateX(100%);
   }
 }
+
 @media (prefers-reduced-motion: reduce) {
   .skeleton-shimmer::after {
     animation: none;
@@ -115,10 +126,12 @@
   from {
     width: 0;
   }
+
   to {
     width: 100%;
   }
 }
+
 .animate-typing {
   animation: typing 3s steps(35, end) infinite;
 }
@@ -128,11 +141,13 @@
     transform: translateY(0) scale(1) rotate(0deg);
     opacity: 1;
   }
+
   100% {
     transform: translateY(-140px) scale(1.5) rotate(20deg);
     opacity: 0;
   }
 }
+
 .animate-float-heart {
   animation: float-heart 1s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
 }
@@ -141,10 +156,12 @@
   0% {
     transform: translateX(10%);
   }
+
   100% {
     transform: translateX(-100%);
   }
 }
+
 .animate-marquee {
   display: inline-block;
   animation: marquee 12s linear infinite;
@@ -152,18 +169,98 @@
 
 /* Keep status changes immediate and readable for people who request less motion. */
 @media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto !important; }
-  *, *::before, *::after {
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+
   .animate-fade-in {
     animation: reduced-page-fade 150ms ease-out both !important;
   }
 }
 
 @keyframes reduced-page-fade {
-  from { opacity: 0.9; }
-  to { opacity: 1; }
+  from {
+    opacity: 0.9;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* Portfolio page print stylesheet */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+    width: 100% !important;
+  }
+
+  body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .portfolio-page {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    color: #111827 !important;
+  }
+
+  .portfolio-print-layout {
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+    gap: 16px !important;
+  }
+
+  .portfolio-print-header,
+  .portfolio-print-history,
+  .portfolio-print-card > div {
+    background: #ffffff !important;
+    color: #111827 !important;
+    box-shadow: none !important;
+  }
+
+  .portfolio-print-header,
+  .portfolio-print-card > div {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .portfolio-print-card {
+    margin-top: 0 !important;
+  }
+
+  .portfolio-page table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+  }
+
+  .portfolio-page th,
+  .portfolio-page td {
+    color: #111827 !important;
+    border-color: #d1d5db !important;
+  }
+
+  .portfolio-page button,
+  .portfolio-page input,
+  .portfolio-page select {
+    print-color-adjust: exact;
+  }
 }
