@@ -593,23 +593,20 @@ class IntrospectionView(views.APIView):
         serializer.is_valid(raise_exception=True)
         token_str = serializer.validated_data["token"]
 
-        try:
-            token = OAuthToken.objects.select_related("client", "user").get(
-                access_token=token_str
-            )
-            is_valid = token.is_access_token_valid()
-            return Response(
-                {
-                    "active": is_valid,
-                    "client_id": token.client.client_id,
-                    "scope": token.scope,
-                    "sub": str(token.user.id) if token.user else None,
-                    "username": token.user.username if token.user else None,
-                    "exp": int(token.access_token_expires_at.timestamp()),
-                }
-            )
-        except OAuthToken.DoesNotExist:
+        token = OAuthToken.find_by_access_token(token_str)
+        if token is None:
             return Response({"active": False})
+        is_valid = token.is_access_token_valid()
+        return Response(
+            {
+                "active": is_valid,
+                "client_id": token.client.client_id,
+                "scope": token.scope,
+                "sub": str(token.user.id) if token.user else None,
+                "username": token.user.username if token.user else None,
+                "exp": int(token.access_token_expires_at.timestamp()),
+            }
+        )
 
 
 class RevocationView(views.APIView):
@@ -620,6 +617,12 @@ class RevocationView(views.APIView):
         serializer.is_valid(raise_exception=True)
         token_str = serializer.validated_data["token"]
 
+        from apps.core.fields import hash_token_for_lookup
+
+        digest = hash_token_for_lookup(token_str)
+        if digest:
+            OAuthToken.objects.filter(access_token_hash=digest).update(is_revoked=True)
+            OAuthToken.objects.filter(refresh_token_hash=digest).update(is_revoked=True)
         OAuthToken.objects.filter(access_token=token_str).update(is_revoked=True)
         OAuthToken.objects.filter(refresh_token=token_str).update(is_revoked=True)
         return Response({"status": "revoked"}, status=200)
