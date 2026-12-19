@@ -721,6 +721,9 @@ AWS_S3_OBJECT_PARAMETERS = {
     "CacheControl": "public, max-age=31536000, immutable",
 }
 
+INVOICE_PDF_DIR = os.getenv("INVOICE_PDF_DIR", str(BASE_DIR / "archives" / "invoices"))
+INVOICE_PDF_BUCKET = os.getenv("INVOICE_PDF_BUCKET", "").strip()
+
 STORAGES: dict[str, dict[str, object]] = {
     "default": {
         "BACKEND": (
@@ -729,6 +732,31 @@ STORAGES: dict[str, dict[str, object]] = {
             else "django.core.files.storage.FileSystemStorage"
         ),
     },
+    "invoice_pdfs": (
+        {
+            "BACKEND": "storages.backends.s3.S3Storage",
+            "OPTIONS": {
+                "bucket_name": INVOICE_PDF_BUCKET or AWS_STORAGE_BUCKET_NAME,
+                "location": "private/invoices",
+                "default_acl": "private",
+                "querystring_auth": True,
+                "custom_domain": None,
+                "file_overwrite": False,
+                "object_parameters": {
+                    "CacheControl": "private, no-store",
+                    "ServerSideEncryption": "AES256",
+                },
+            },
+        }
+        if (USE_S3_STORAGE or INVOICE_PDF_BUCKET)
+        else {
+            "BACKEND": "apps.billing.models.PrivateInvoiceFileSystemStorage",
+            "OPTIONS": {
+                "location": INVOICE_PDF_DIR,
+                "base_url": None,
+            },
+        }
+    ),
     "staticfiles": {
         "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
     },
@@ -834,6 +862,20 @@ DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "noreply@atelier.dev")
 # ── Frontend URL for password reset links ────────────────────────────────────
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
 SITE_NAME = os.getenv("SITE_NAME", "Open Source Contribution Atelier")
+
+# ── Billing & Invoice Organization Metadata ──────────────────────────────────
+# Optional overrides for PDF invoice issuer details. When blank, the billing
+# PDF builder falls back to SITE_NAME, DEFAULT_FROM_EMAIL, and FRONTEND_URL.
+BILLING_ORGANIZATION_NAME = os.getenv("BILLING_ORGANIZATION_NAME", "").strip()
+BILLING_ORGANIZATION_ADDRESS = os.getenv("BILLING_ORGANIZATION_ADDRESS", "").strip()
+BILLING_ORGANIZATION_EMAIL = os.getenv("BILLING_ORGANIZATION_EMAIL", "").strip()
+BILLING_ORGANIZATION_PHONE = os.getenv("BILLING_ORGANIZATION_PHONE", "").strip()
+BILLING_ORGANIZATION_WEBSITE = os.getenv("BILLING_ORGANIZATION_WEBSITE", "").strip()
+BILLING_ORGANIZATION_TAX_ID = os.getenv("BILLING_ORGANIZATION_TAX_ID", "").strip()
+BILLING_ORGANIZATION_REGISTRATION_NUMBER = os.getenv(
+    "BILLING_ORGANIZATION_REGISTRATION_NUMBER", ""
+).strip()
+INVOICE_PDF_CACHE_TTL = int(os.getenv("INVOICE_PDF_CACHE_TTL", "3600"))
 
 # ── Organization OIDC single sign-on (docs/ORGANIZATION_OIDC_SSO.md) ─────────
 # Redirect URI registered at each organization's identity provider. Empty means

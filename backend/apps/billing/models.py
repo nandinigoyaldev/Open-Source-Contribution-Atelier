@@ -1,5 +1,41 @@
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
 from django.conf import settings
+from django.core.files.storage import FileSystemStorage, storages
 from django.db import models
+
+
+class PrivateInvoiceFileSystemStorage(FileSystemStorage):
+    """Local disk storage for private invoice PDFs with no public URL exposure."""
+
+    def url(self, name):
+        raise ValueError("Private invoice PDFs do not expose a public URL.")
+
+
+def get_invoice_pdf_storage():
+    """
+    Return private storage for generated invoice PDFs.
+
+    In S3 mode this writes under a private prefix/bucket with private ACL and
+    signed URLs only (never public `media/`). During tests using local disk,
+    isolate inside pytest's temporary `MEDIA_ROOT` unless S3 or an explicit
+    custom `STORAGES["invoice_pdfs"]` backend is configured.
+    """
+    if (
+        getattr(settings, "TESTING", False)
+        and not getattr(settings, "USE_S3_STORAGE", False)
+        and not getattr(settings, "INVOICE_PDF_BUCKET", "")
+    ):
+        configured = getattr(settings, "STORAGES", {}).get("invoice_pdfs", {})
+        if configured.get("BACKEND") in {
+            "django.core.files.storage.FileSystemStorage",
+            "apps.billing.models.PrivateInvoiceFileSystemStorage",
+        }:
+            private_dir = Path(settings.MEDIA_ROOT) / "_private_invoices"
+            return PrivateInvoiceFileSystemStorage(location=str(private_dir))
+    return storages["invoice_pdfs"]
 
 
 class SubscriptionPlan(models.Model):
@@ -20,8 +56,13 @@ class CustomerSubscription(models.Model):
         null=True,
         blank=True,
     )
-    # If organizations exist, we can optionally link it here as well
-    # organization = models.OneToOneField('organizations.Organization', on_delete=models.CASCADE, null=True, blank=True)
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="subscriptions",
+    )
 
     stripe_customer_id = models.CharField(max_length=100, unique=True)
     stripe_subscription_id = models.CharField(
@@ -85,18 +126,77 @@ class Invoice(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="invoices"
     )
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="invoices",
+    )
     stripe_invoice_id = models.CharField(
         max_length=100, unique=True, null=True, blank=True
     )
+    invoice_number = models.CharField(max_length=100, blank=True, default="")
     amount = models.DecimalField(max_digits=10, decimal_places=2)
+    total_amount = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True
+    )
+    currency = models.CharField(max_length=3, default="USD")
     status = models.CharField(
         max_length=50
     )  # e.g., 'paid', 'open', 'uncollectible', 'void'
-    pdf_file = models.FileField(upload_to="invoices/", null=True, blank=True)
+    due_date = models.DateTimeField(null=True, blank=True)
+    subtotal = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True
+    )
+    tax_amount = models.DecimalField(
+        max_digits=10, decimal_places=2, default=Decimal("0.00")
+    )
+    tax_rate = models.DecimalField(
+        max_digits=5, decimal_places=2, null=True, blank=True
+    )
+    tax_details = models.JSONField(default=list, blank=True)
+    line_items = models.JSONField(default=list, blank=True)
+    customer_details = models.JSONField(default=dict, blank=True)
+    pdf_file = models.FileField(
+        upload_to="invoices/",
+        storage=get_invoice_pdf_storage,
+        null=True,
+        blank=True,
+    )
+    pdf_version_hash = models.CharField(max_length=64, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
 
+    @property
+    def display_number(self) -> str:
+        inv: Any = self
+        if inv.invoice_number:
+            return str(inv.invoice_number)
+        if inv.stripe_invoice_id:
+            return str(inv.stripe_invoice_id)
+        return f"inv_local_{inv.pk}"
+
+    def _resolve_initial_organization_id(self):
+        inv: Any = self
+        if not inv.user_id:
+            return None
+        try:
+            sub = inv.user.subscription
+        except Exception:
+            sub = None
+        if sub is not None and getattr(sub, "organization_id", None) is not None:
+            return sub.organization_id
+        return None
+
+    def save(self, *args, **kwargs):
+        inv: Any = self
+        if self._state.adding and inv.organization_id is None and inv.user_id:
+            inv.organization_id = self._resolve_initial_organization_id()
+        super().save(*args, **kwargs)
+
     def __str__(self):
-        return f"Invoice {self.stripe_invoice_id or self.id} - {self.amount}"
+        inv: Any = self
+        return f"Invoice {inv.invoice_number or inv.stripe_invoice_id or inv.id} - {self.amount}"
 
 
 class Payment(models.Model):

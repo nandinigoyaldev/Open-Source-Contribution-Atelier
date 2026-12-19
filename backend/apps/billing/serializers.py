@@ -1,3 +1,4 @@
+from django.urls import reverse
 from rest_framework import serializers
 
 from .models import (
@@ -81,5 +82,7 @@ class InvoiceSerializer(serializers.ModelSerializer):
 
     def get_pdf_url(self, obj):
         if obj.pdf_file:
-            return obj.pdf_file.url
+            url = reverse("invoice-download", kwargs={"pk": obj.pk})
+            request = self.context.get("request")
+            return request.build_absolute_uri(url) if request else url
         return None
