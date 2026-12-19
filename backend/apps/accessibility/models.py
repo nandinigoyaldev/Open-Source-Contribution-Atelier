@@ -25,3 +25,18 @@ class A11yIssue(models.Model):
 
     def __str__(self):
         return f"{self.violation_type} on {self.route}"
+
+
+class UserA11yPreferences(models.Model):
+    user = models.OneToOneField(
+        "auth.User",
+        on_delete=models.CASCADE,
+        related_name="a11y_preferences",
+    )
+    reduced_motion = models.BooleanField(default=False)
+    larger_text = models.BooleanField(default=False)
+    high_contrast = models.BooleanField(default=False)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"A11yPreferences({self.user_id})"
