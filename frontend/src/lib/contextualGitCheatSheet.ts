@@ -213,6 +213,8 @@ export async function loadGitCheatSheetMap(
   }
   cachedMap = (await res.json()) as GitCheatSheetMap;
   return cachedMap;
+}itCheatSheetMap;
+  return cachedMap;
 }
 
 /** Test helper — clear fetch cache */

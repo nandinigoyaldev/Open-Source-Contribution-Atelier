@@ -242,7 +242,10 @@ export function getCachedSearch(query: string): GitHubSearchIssue[] | null {
   return hit.items;
 }
 
-export function setCachedSearch(
+export function setCachedSearch(query: string, items: GitHubSearchIssue[]): void {
+  searchCache.set(query, { fetchedAt: Date.now(), items });
+}
+rt function setCachedSearch(
   query: string,
   items: GitHubSearchIssue[],
 ): void {
