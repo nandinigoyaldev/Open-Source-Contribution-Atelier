@@ -402,6 +402,15 @@ describe("Offline Progress Queue", () => {
       expect(getSyncResults().map((r) => r.status)).toEqual(["failed"]);
     });
 
+    it("preserves a rejected action during a manual retry", async () => {
+      await queueLesson("manual-rejection");
+      mockFetch().mockResolvedValue(reply(404));
+      const results = await syncOfflineQueue({ preserveFailed: true });
+      expect(results).toEqual([expect.objectContaining({ status: "failed", retryable: false })]);
+      expect(mockStore.has("lesson-manual-rejection")).toBe(true);
+      expect(pending()).toEqual([expect.objectContaining({ lesson_slug: "manual-rejection", state: "failed" })]);
+    });
+
     it("does not start a second replay while one is running", async () => {
       await queueLesson("git-basics");
       mockFetch().mockResolvedValue(reply(201));

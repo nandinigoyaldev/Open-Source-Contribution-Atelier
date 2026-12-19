@@ -86,7 +86,10 @@ self.addEventListener("message", (event) => {
     // The page asked: it sees the outcome in the messages, nothing to reschedule
     event.waitUntil(syncProgressQueue().catch(() => {}));
   } else if (event.data && event.data.type === "TRIGGER_QUIZ_SYNC") {
-    event.waitUntil(syncQuizQueue());
+    event.waitUntil(syncQuizQueue(event.data.preserveFailed === true).then(
+      (result) => event.ports?.[0]?.postMessage(result),
+      () => event.ports?.[0]?.postMessage({ failed: true }),
+    ));
   }
 });
 
@@ -563,23 +566,23 @@ async function syncProgressQueueForSyncEvent() {
 // reconnect) share one run, so a queued submission is never replayed twice.
 let quizSyncInFlight = null;
 
-function syncQuizQueue() {
+function syncQuizQueue(preserveFailed = false) {
   if (!quizSyncInFlight) {
-    quizSyncInFlight = runQuizSync().finally(() => {
+    quizSyncInFlight = runQuizSync(preserveFailed).finally(() => {
       quizSyncInFlight = null;
     });
   }
   return quizSyncInFlight;
 }
 
-async function runQuizSync() {
+async function runQuizSync(preserveFailed = false) {
   console.log("[ServiceWorker] Starting offline quiz submission sync...");
   let db;
   try {
     db = await openDB();
   } catch (err) {
     console.error("[ServiceWorker] Failed to open IndexedDB:", err);
-    return;
+    return { failed: true };
   }
 
   let submissions;
@@ -587,20 +590,21 @@ async function runQuizSync() {
     submissions = await getAllFromStore(db, QUIZ_STORE_NAME);
   } catch (err) {
     console.error("[ServiceWorker] Failed to read quiz submission queue:", err);
-    return;
+    return { failed: true };
   }
 
   if (!submissions || submissions.length === 0) {
     console.log(
       "[ServiceWorker] Quiz submission queue is empty. Nothing to sync.",
     );
-    return;
+    return { failed: false };
   }
 
   console.log(
     `[ServiceWorker] Found ${submissions.length} pending quiz submissions to sync.`,
   );
 
+  let failed = false;
   for (const submission of submissions) {
     try {
       console.log(
@@ -623,18 +627,20 @@ async function runQuizSync() {
           question_id: submission.question_id,
         });
       } else if (response.status === 401 || response.status >= 500) {
+        failed = true;
         // Transient failure (expired token / server trouble): keep queued so a
         // future sync event can retry it.
         console.warn(
           `[ServiceWorker] Quiz submission ${submission.id} failed transiently (Status: ${response.status}). Retrying later.`,
         );
       } else {
+        failed = true;
         // Permanent rejection (e.g. bad payload or 403 replay-protection from
         // an expired one-time nonce): drop it and let the client know.
         console.warn(
           `[ServiceWorker] Quiz submission ${submission.id} rejected permanently (Status: ${response.status}). Dropping.`,
         );
-        await deleteFromStore(db, QUIZ_STORE_NAME, submission.id);
+        if (!preserveFailed) await deleteFromStore(db, QUIZ_STORE_NAME, submission.id);
         await notifyClients({
           type: "QUIZ_SYNC_FAILED",
           id: submission.id,
@@ -643,6 +649,7 @@ async function runQuizSync() {
         });
       }
     } catch (err) {
+      failed = true;
       console.error(
         `[ServiceWorker] Fetch error for quiz submission ${submission.id}:`,
         err,
@@ -650,4 +657,5 @@ async function runQuizSync() {
       // Network still unavailable — leave queued for the next sync event.
     }
   }
+  return { failed };
 }
