@@ -1705,3 +1705,13 @@ PLUGIN_SANDBOX_DEFAULT_LIMITS = {
 PLUGIN_SANDBOX_LIMITS = {}
 PLUGIN_SANDBOX_CIRCUIT_THRESHOLD = 3  # consecutive violations before disabling
 PLUGIN_SANDBOX_CIRCUIT_COOLDOWN = 300  # seconds before a trial run is allowed
+
+# Auto-routing confidence threshold (apps.issue_routing.services.router).
+# A prediction scoring below this is logged and left unassigned for manual
+# triage instead of being auto-assigned. Trade-off: a higher threshold means
+# fewer wrong auto-assignments but more issues waiting for a human; a lower
+# one routes more automatically at the risk of mis-routing. The default of
+# 0.0 keeps the previous behaviour (always assign the top match).
+ISSUE_ROUTING_CONFIDENCE_THRESHOLD = float(
+    os.environ.get("ISSUE_ROUTING_CONFIDENCE_THRESHOLD", "0.0")
+)

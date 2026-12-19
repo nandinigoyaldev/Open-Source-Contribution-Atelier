@@ -5,6 +5,8 @@ Issue routing engine.
 import logging
 from typing import Any, Dict, List
 
+from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core.cache import cache
 
 from apps.issue_routing.models import IssueRouting, MaintainerExpertise
@@ -12,6 +14,23 @@ from apps.issue_routing.services.domain_detector import DomainDetector
 from apps.issue_routing.services.expertise_matcher import ExpertiseMatcher
 
 logger = logging.getLogger(__name__)
+
+User = get_user_model()
+
+#: Used when ISSUE_ROUTING_CONFIDENCE_THRESHOLD is not set in settings.
+#: 0.0 preserves the previous behaviour: always assign the top match.
+DEFAULT_CONFIDENCE_THRESHOLD = 0.0
+
+
+def get_confidence_threshold() -> float:
+    """Minimum score needed to auto-assign an issue (settings-configurable)."""
+    return float(
+        getattr(
+            settings,
+            "ISSUE_ROUTING_CONFIDENCE_THRESHOLD",
+            DEFAULT_CONFIDENCE_THRESHOLD,
+        )
+    )
 
 
 class IssueRouter:
@@ -50,6 +69,17 @@ class IssueRouter:
         # Get top matches
         top_matches = matches[:3]
         primary_match = top_matches[0] if top_matches else None
+        confidence = primary_match["score"] if primary_match else 0
+        threshold = get_confidence_threshold()
+        below_threshold = confidence < threshold
+        if below_threshold:
+            logger.info(
+                "Issue #%s not auto-routed: confidence %.3f is below the "
+                "configured threshold %.3f; leaving for manual triage",
+                issue_number,
+                confidence,
+                threshold,
+            )
 
         # Create routing record
         routing = IssueRouting.objects.create(
@@ -59,24 +89,33 @@ class IssueRouter:
             issue_body=body,
             detected_domains=detected_domains,
             suggested_maintainers=matches,
-            routing_score=primary_match["score"] if primary_match else 0,
-            confidence=primary_match["score"] if primary_match else 0,
-            status="routed",
+            routing_score=confidence,
+            confidence=confidence,
+            status="pending" if below_threshold else "routed",
         )
 
-        if primary_match:
+        if primary_match and not below_threshold:
             primary_user = User.objects.get(id=primary_match["user_id"])
             routing.primary_assignee = primary_user
             routing.save()
 
-        # Update maintainer workload
-        for match in matches[:3]:
-            try:
-                maintainer = MaintainerExpertise.objects.get(user_id=match["user_id"])
-                maintainer.current_workload += 1
-                maintainer.save()
-            except MaintainerExpertise.DoesNotExist:
-                pass
+        # Update maintainer workload (only when actually auto-assigned)
+        if not below_threshold:
+            for match in matches[:3]:
+                try:
+                    maintainer = MaintainerExpertise.objects.get(
+                        user_id=match["user_id"]
+                    )
+                    maintainer.current_workload += 1
+                    maintainer.save()
+                except MaintainerExpertise.DoesNotExist:
+                    pass
+
+        assigned_username = (
+            primary_match["username"]
+            if primary_match and not below_threshold
+            else None
+        )
 
         # Cache routing result
         cache_key = f"routing_{issue_id}"
@@ -84,22 +123,20 @@ class IssueRouter:
             cache_key,
             {
                 "routing_id": str(routing.id),
-                "primary_assignee": (
-                    primary_match["username"] if primary_match else None
-                ),
+                "primary_assignee": assigned_username,
                 "score": routing.routing_score,
             },
             timeout=3600,
         )
 
         logger.info(
-            f"Issue #{issue_number} routed to {primary_match['username'] if primary_match else 'no one'}"
+            f"Issue #{issue_number} routed to {assigned_username or 'no one'}"
         )
 
         return {
-            "routed": True,
+            "routed": not below_threshold,
             "routing_id": str(routing.id),
-            "primary_assignee": primary_match["username"] if primary_match else None,
+            "primary_assignee": assigned_username,
             "suggested_maintainers": [
                 {
                     "username": m["username"],
