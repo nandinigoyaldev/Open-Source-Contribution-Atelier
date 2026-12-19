@@ -25,5 +25,8 @@ urlpatterns = [
     path("celery-stats/", CeleryStatsView.as_view(), name="celery-stats"),
     path("celery-task-stats/", TaskTypeStatsView.as_view(), name="celery-task-stats"),
     path("celery-trigger-task/", TriggerTaskView.as_view(), name="celery-trigger-task"),
+    path("dlq/", DLQListView.as_view(), name="admin-dlq-list"),
+    path("dlq/<str:task_id>/replay/", DLQReplayView.as_view(), name="admin-dlq-replay"),
+    path("dlq/<str:task_id>/purge/", DLQPurgeView.as_view(), name="admin-dlq-purge"),
     path("", include(router.urls)),
 ]

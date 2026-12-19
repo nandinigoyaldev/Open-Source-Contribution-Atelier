@@ -2,6 +2,9 @@ from django.urls import path
 
 from .views import (
     DbPoolStatusView,
+    DLQListView,
+    DLQPurgeView,
+    DLQReplayView,
     I18nDetectView,
     I18nTelemetrySummaryView,
     I18nTelemetryView,

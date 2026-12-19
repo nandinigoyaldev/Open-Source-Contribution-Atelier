@@ -9,7 +9,38 @@ from django.contrib import admin
 from django.shortcuts import redirect, render
 from django.urls import path
 
-from apps.core.models import AdminAuditLog, PurgeLog
+from apps.core.models import AdminAuditLog, FailedTaskLedger, PurgeLog
+
+
+@admin.register(FailedTaskLedger)
+class FailedTaskLedgerAdmin(admin.ModelAdmin):
+    list_display = (
+        "task_id",
+        "task_name",
+        "status",
+        "retry_count",
+        "replayed_count",
+        "failed_at",
+    )
+    list_filter = ("status", "task_name", "failed_at")
+    search_fields = ("task_id", "task_name", "exception_type", "correlation_id")
+    readonly_fields = (
+        "task_id",
+        "task_name",
+        "args",
+        "kwargs",
+        "exception_type",
+        "exception_message",
+        "traceback",
+        "retry_count",
+        "max_retries",
+        "replayed_count",
+        "last_replayed_at",
+        "replayed_task_id",
+        "correlation_id",
+        "failed_at",
+        "updated_at",
+    )
 
 
 @admin.register(AdminAuditLog)
