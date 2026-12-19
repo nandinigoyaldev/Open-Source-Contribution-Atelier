@@ -1,11 +1,40 @@
+from io import BytesIO
+
 from django.db import transaction
 from rest_framework import generics, pagination, permissions, status
+from rest_framework.exceptions import APIException
+from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import Notification, NotificationPreference, PushSubscription
 from .pagination import NotificationCursorPagination
-from .serializers import NotificationSerializer, PushSubscriptionSerializer
+from .serializers import (
+    BulkMarkReadSerializer,
+    NotificationSerializer,
+    PushSubscriptionSerializer,
+)
+
+MAX_BULK_READ_BODY_BYTES = 16 * 1024
+
+
+class BulkReadBodyTooLarge(APIException):
+    status_code = status.HTTP_413_REQUEST_ENTITY_TOO_LARGE
+    default_detail = "Request body is too large."
+    default_code = "request_too_large"
+
+
+class BoundedBulkReadJSONParser(JSONParser):
+    def parse(self, stream, media_type=None, parser_context=None):
+        body = bytearray()
+        while len(body) <= MAX_BULK_READ_BODY_BYTES:
+            chunk = stream.read(MAX_BULK_READ_BODY_BYTES + 1 - len(body))
+            if not chunk:
+                break
+            body.extend(chunk)
+        if len(body) > MAX_BULK_READ_BODY_BYTES:
+            raise BulkReadBodyTooLarge()
+        return super().parse(BytesIO(body), media_type, parser_context)
 
 
 class NotificationPagination(pagination.PageNumberPagination):
@@ -141,6 +170,27 @@ class NotificationListView(generics.ListAPIView):
             .select_related("sender")
             .order_by("-created_at", "-id")
         )
+
+
+class BulkMarkReadView(APIView):
+    """Mark unread notifications read with one of two JSON payloads.
+
+    Supply {"ids": [1, 2]} (at most 500 positive IDs) or {"all_unread": true}.
+    Bodies are limited to 16 KiB. The response is {"marked_read": <count>}.
+    Unknown and other users' IDs are ignored without distinguishing them.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+    parser_classes = [BoundedBulkReadJSONParser]
+
+    def post(self, request):
+        serializer = BulkMarkReadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        unread = Notification.objects.filter(recipient=request.user, is_read=False)
+        if "ids" in serializer.validated_data:
+            unread = unread.filter(pk__in=serializer.validated_data["ids"])
+        updated = unread.update(is_read=True)
+        return Response({"marked_read": updated}, status=status.HTTP_200_OK)
 
 
 class MarkAllReadView(APIView):

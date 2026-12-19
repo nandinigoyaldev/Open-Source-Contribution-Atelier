@@ -1096,6 +1096,9 @@ class UserListView(OrganizationScopedQuerySetMixin, generics.ListAPIView):
 PASSWORD_RESET_ERROR_MESSAGES = {
     "invalid_token": "This reset link is invalid or has already been used.",
     "expired_token": "This reset link has expired. Please request a new one.",
+    "password_reused": (
+        "You cannot reuse your current password or any of your last 3 passwords."
+    ),
 }
 
 
@@ -1929,7 +1932,8 @@ class ChangePasswordView(APIView):
             current_session = self._current_session(request, user)
             current_session_key = (
                 request.session.session_key
-                if hasattr(request, "session") and hasattr(request.session, "session_key")
+                if hasattr(request, "session")
+                and hasattr(request.session, "session_key")
                 else None
             )
             revoke_user_sessions(

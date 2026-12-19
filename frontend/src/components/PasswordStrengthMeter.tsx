@@ -1,5 +1,9 @@
 import React from "react";
 import zxcvbn from "zxcvbn";
+import {
+  estimateCrackTimeSeconds,
+  formatCrackTime,
+} from "../utils/passwordStrength";
 
 interface PasswordStrengthMeterProps {
   password: string;
@@ -28,8 +32,7 @@ export const PasswordStrengthMeter: React.FC<PasswordStrengthMeterProps> = ({
   const currentTier = tiers[score] ?? tiers[0];
   const filledBars = score + 1;
 
-  const crackTime =
-    result.crack_times_display.offline_slow_hashing_1e4_per_second;
+  const crackTime = formatCrackTime(estimateCrackTimeSeconds(password));
 
   const criteria = [
     { label: "8+ chars", met: password.length >= 8 },

@@ -1,6 +1,11 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { suggestRoutes } from "../app/routeSuggestions";
 
-export function NotFoundPage() {
+export function NotFoundPage({ routes = [] }: { routes?: readonly string[] }) {
+  const { pathname } = useLocation();
+  const { t } = useTranslation();
+  const suggestions = suggestRoutes(pathname, routes);
   return (
     <div className="min-h-[85vh] flex items-center justify-center p-4">
       <div className="w-full max-w-2xl mx-auto">
@@ -27,6 +32,26 @@ export function NotFoundPage() {
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-4">
+              {suggestions.length > 0 ? (
+                <div className="w-full">
+                  <h2 className="font-bold">
+                    {t("notFound.suggestions", "Did you mean?")}
+                  </h2>
+                  <ul className="flex flex-wrap gap-4">
+                    {suggestions.map((path) => (
+                      <li key={path}>
+                        <Link className="font-semibold underline" to={path}>
+                          {path}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : (
+                <Link className="font-semibold underline" to="/search">
+                  {t("notFound.search", "Search the atelier")}
+                </Link>
+              )}
               <Link
                 to="/"
                 className="inline-flex items-center justify-center rounded-2xl border-4 border-black bg-primary px-6 py-4 font-black text-black text-lg shadow-card hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-card-sm transition-all uppercase tracking-wide"

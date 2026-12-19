@@ -319,8 +319,9 @@ def execute_account_deletion(user):
     except Exception:
         pass
 
-    # 5. Audit the purge, then mark deletion requests as completed. The request row is removed
-    # with the account, so this audit event is the lasting record of the deletion.
+    # 5. Clear password history, audit the purge, then mark deletion requests as completed.
+    # The request row is removed with the account, so this audit event is the lasting record
+    # of the deletion.
     from apps.accounts.models import AccountDeletionRequest
 
     pending_ids = list(
@@ -335,6 +336,9 @@ def execute_account_deletion(user):
         via_grace_period=bool(pending_ids),
     )
     try:
+        from apps.accounts.models import PasswordHistory
+
+        PasswordHistory.objects.filter(user=user).delete()
         AccountDeletionRequest.objects.filter(
             user=user, status=AccountDeletionRequest.STATUS_PENDING
         ).update(

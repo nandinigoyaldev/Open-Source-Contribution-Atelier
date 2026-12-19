@@ -5,6 +5,7 @@ from django.urls import reverse
 from django.utils.deprecation import MiddlewareMixin
 
 from .models import SandboxExecutionLog
+from .services.secret_scanner import redact_secrets
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +48,9 @@ class SandboxExecutionLogMiddleware(MiddlewareMixin):
 
                 if req_data and res_data:
                     command = req_data.get("command", "")
+                    if isinstance(command, str):
+                        # Never store a token someone typed into a command.
+                        command = redact_secrets(command)
                     accepted = res_data.get("accepted", False)
                     feedback = res_data.get("feedback", "")
                     score_delta = res_data.get("score_delta", 0)

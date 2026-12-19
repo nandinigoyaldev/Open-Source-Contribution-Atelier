@@ -55,6 +55,36 @@ export function calculatePasswordEntropy(password: string): number {
   return Math.round(password.length * Math.log2(poolSize));
 }
 
+// Offline cracking assumption: an attacker can try 10 billion (1e10)
+// guesses per second. Crack time is derived from the password's entropy.
+export function estimateCrackTimeSeconds(password: string): number {
+  const entropy = calculatePasswordEntropy(password);
+  return Math.pow(2, entropy) / 1e10;
+}
+
+export function formatCrackTime(seconds: number): string {
+  if (seconds < 1) return "less than a second";
+  if (seconds < 60) return `${Math.round(seconds)} seconds`;
+  const minutes = seconds / 60;
+  if (minutes < 60) return `${Math.round(minutes)} minutes`;
+  const hours = minutes / 60;
+  if (hours < 24) return `${Math.round(hours)} hours`;
+  const days = hours / 24;
+  if (days < 365) {
+    const roundedDays = Math.round(days);
+    if (roundedDays === 1) return "1 day";
+    return `${roundedDays} days`;
+  }
+  const years = days / 365;
+  if (years < 100) return `${Math.round(years)} years`;
+  // Very large estimates print as silly values (like "1.1e+22 centuries"
+  // or "Infinity centuries"), so cap them with a plain label instead.
+  if (years >= 100000000) return "more than 100 million years";
+  const centuries = Math.round(years / 100);
+  if (centuries === 1) return "1 century";
+  return `${centuries} centuries`;
+}
+
 export function checkPasswordStrength(password: string): PasswordStrength {
   let score = 0;
   const suggestions: string[] = [];

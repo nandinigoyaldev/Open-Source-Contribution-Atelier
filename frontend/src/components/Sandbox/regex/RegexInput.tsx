@@ -1,5 +1,5 @@
 import React from "react";
-import { AlertTriangle, Search } from "lucide-react";
+import { AlertTriangle, RotateCcw, Search } from "lucide-react";
 import type { RegexFlags } from "./types";
 
 interface RegexInputProps {
@@ -8,6 +8,8 @@ interface RegexInputProps {
   error: string | null;
   onPatternChange: (val: string) => void;
   onFlagToggle: (flag: keyof RegexFlags) => void;
+  onReset: () => void;
+  isAtDefaults: boolean;
 }
 
 const FLAG_META: { key: keyof RegexFlags; label: string; desc: string }[] = [
@@ -23,6 +25,8 @@ export function RegexInput({
   error,
   onPatternChange,
   onFlagToggle,
+  onReset,
+  isAtDefaults,
 }: RegexInputProps) {
   return (
     <div className="bg-surface-low dark:bg-[#151411] border-4 border-black dark:border-[#2e2924] rounded-2xl overflow-hidden shadow-card">
@@ -72,6 +76,17 @@ export function RegexInput({
               {f.label}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={onReset}
+            disabled={isAtDefaults}
+            aria-label="Reset to defaults"
+            title="Reset to defaults"
+            className="ml-auto flex items-center gap-1.5 px-2.5 py-1 text-xs font-black rounded-lg border-2 transition-all bg-white dark:bg-[#1f1c18] text-muted dark:text-[#9b8f80] border-black/15 dark:border-[#2e2924] hover:border-black dark:hover:border-[#c4bbae] cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-black/15 dark:disabled:hover:border-[#2e2924]"
+          >
+            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+            Reset
+          </button>
         </div>
 
         {/* Error */}

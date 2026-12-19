@@ -1,6 +1,8 @@
 import datetime
 import uuid
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
+
+from django.utils import timezone
 
 from .models import Invoice, Payment, SubscriptionPlan
 
@@ -111,3 +113,57 @@ def payout_bounty(user, bounty):
     bounty.save()
 
     return claim
+
+
+def calculate_proration(
+    current_plan_price: Decimal,
+    new_plan_price: Decimal,
+    period_start: datetime.datetime,
+    period_end: datetime.datetime,
+    change_at: datetime.datetime | None = None,
+    *,
+    cancel_immediately: bool = False,
+) -> dict:
+    """
+    Compute prorated credit, charge, and net amount for a mid-cycle plan change
+    or immediate cancellation.
+
+    Positive ``net_amount`` is an amount due from the customer (upgrade);
+    negative ``net_amount`` is a credit/refund owed to the customer (downgrade
+    or immediate cancellation).
+    """
+    if period_end <= period_start:
+        raise ValueError("period_end must be after period_start")
+
+    effective_at = change_at if change_at is not None else timezone.now()
+    if effective_at < period_start:
+        effective_at = period_start
+    elif effective_at > period_end:
+        effective_at = period_end
+
+    total_seconds = Decimal(str((period_end - period_start).total_seconds()))
+    remaining_seconds = Decimal(str((period_end - effective_at).total_seconds()))
+    remaining_ratio = remaining_seconds / total_seconds
+
+    current_price = Decimal(str(current_plan_price))
+    target_price = (
+        Decimal("0.00") if cancel_immediately else Decimal(str(new_plan_price))
+    )
+
+    unused_credit = (current_price * remaining_seconds / total_seconds).quantize(
+        Decimal("0.01"), rounding=ROUND_HALF_UP
+    )
+    new_charge = (target_price * remaining_seconds / total_seconds).quantize(
+        Decimal("0.01"), rounding=ROUND_HALF_UP
+    )
+    net_amount = (new_charge - unused_credit).quantize(
+        Decimal("0.01"), rounding=ROUND_HALF_UP
+    )
+
+    return {
+        "unused_credit": unused_credit,
+        "new_charge": new_charge,
+        "net_amount": net_amount,
+        "remaining_ratio": remaining_ratio,
+        "effective_at": effective_at,
+    }
