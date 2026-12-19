@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { ProjectWorkspace } from "../components/ui/ProjectWorkspace";
+import { SkipLink } from "../components/ui/SkipLink";
 import { OnboardingTour } from "../components/ui/OnboardingTour";
 import { TerminalReplay } from "../components/ui/TerminalReplay";
 import { Map, Link2, AlertCircle, X, Volume2, VolumeX } from "lucide-react";
@@ -103,6 +104,9 @@ export function SandboxPage() {
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6 flex flex-col h-[calc(100vh-64px)]">
+      {/* First focusable element on the page: lets keyboard users jump
+          past the toolbar, explorer and search panel to the editor. */}
+      <SkipLink targetId="tour-sandbox-editor">Skip to code editor</SkipLink>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-3xl font-black text-text dark:text-[#f0ebe2]">
