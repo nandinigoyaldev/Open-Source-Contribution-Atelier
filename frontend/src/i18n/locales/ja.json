@@ -7,5 +7,11 @@
   "badge.view": "View my <link>badges</link>",
   "dashboard.welcome": "Welcome back, {name}",
   "lesson.title": "Lesson {number}: {title}",
-  "error.not_found": "Page not found."
+  "error.not_found": "Page not found.",
+  "recommendation.reason.weak-quiz-topic": "このトピックの最近のクイズが難しかったため — 短い復習が役立ちます。",
+  "recommendation.reason.weak-coding-topic": "最近のコーディング演習が難しかったため — このレッスンで不足を補えます。",
+  "recommendation.reason.ready-for-challenge": "順調に進んでいるため — スキルを試すタイミングです。",
+  "recommendation.reason.keep-streak": "今日の短いレッスンで連続記録を維持できるため。",
+  "recommendation.reason.ready-to-contribute": "オープンソースに貢献する準備ができているため。",
+  "recommendation.reason.unknown": "最近のアクティビティに基づいておすすめします。"
 }

@@ -7,5 +7,11 @@
   "badge.view": "View my <link>badges</link>",
   "dashboard.welcome": "Welcome back, {name}",
   "lesson.title": "Lesson {number}: {title}",
-  "error.not_found": "Page not found."
+  "error.not_found": "Page not found.",
+  "recommendation.reason.weak-quiz-topic": "Weil ein kürzliches Quiz zu diesem Thema knifflig war – eine kurze Wiederholung hilft.",
+  "recommendation.reason.weak-coding-topic": "Weil eine kürzliche Programmierübung knifflig war – diese Lektion schließt die Lücken.",
+  "recommendation.reason.ready-for-challenge": "Weil du dich gut schlägst – Zeit, deine Fähigkeiten zu testen.",
+  "recommendation.reason.keep-streak": "Weil eine kurze Lektion heute deine Serie am Leben hält.",
+  "recommendation.reason.ready-to-contribute": "Weil du bereit bist, zu Open Source beizutragen.",
+  "recommendation.reason.unknown": "Für dich empfohlen, basierend auf deiner kürzlichen Aktivität."
 }

@@ -7,5 +7,11 @@
   "badge.view": "View my <link>badges</link>",
   "dashboard.welcome": "Welcome back, {name}",
   "lesson.title": "Lesson {number}: {title}",
-  "error.not_found": "Page not found."
+  "error.not_found": "Page not found.",
+  "recommendation.reason.weak-quiz-topic": "क्योंकि इस विषय पर हाल की क्विज़ कठिन थी — एक छोटा रिव्यू मदद करेगा।",
+  "recommendation.reason.weak-coding-topic": "क्योंकि हाल का कोडिंग अभ्यास कठिन था — यह पाठ कमियाँ दूर करता है।",
+  "recommendation.reason.ready-for-challenge": "क्योंकि आप अच्छा कर रहे हैं — अपने कौशल को परखने का समय है।",
+  "recommendation.reason.keep-streak": "क्योंकि आज का छोटा पाठ आपकी स्ट्रीक बनाए रखेगा।",
+  "recommendation.reason.ready-to-contribute": "क्योंकि आप ओपन सोर्स में योगदान के लिए तैयार हैं।",
+  "recommendation.reason.unknown": "आपकी हाल की गतिविधि के आधार पर आपके लिए अनुशंसित।"
 }
