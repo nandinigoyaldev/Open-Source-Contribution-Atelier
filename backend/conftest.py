@@ -41,8 +41,11 @@ def org_b(db):
     return Organization.objects.create(name="Org B")
 
 
-def _create_tenant_member(username, organization):
+def _create_tenant_member(username, organization, role=None):
     from apps.organizations.models import OrganizationMembership
+
+    if role is None:
+        role = OrganizationMembership.ROLE_MEMBER
 
     user = User.objects.create_user(
         username=username, email=f"{username}@example.com", password="pw123456"
@@ -58,7 +61,7 @@ def _create_tenant_member(username, organization):
     OrganizationMembership.objects.create(
         organization=organization,
         user=user,
-        role=OrganizationMembership.ROLE_MEMBER,
+        role=role,
     )
     return user
 
@@ -83,6 +86,29 @@ def authed_client_a(api_client, user_a):
 def authed_client_b(api_client, user_b):
     api_client.force_authenticate(user=user_b)
     return api_client
+
+
+@pytest.fixture
+def org_admin_user(db, org_a):
+    """A user who is an admin of ``org_a`` (not just a member)."""
+    from apps.organizations.models import OrganizationMembership
+
+    return _create_tenant_member(
+        "orgadmin", org_a, role=OrganizationMembership.ROLE_ADMIN
+    )
+
+
+@pytest.fixture
+def org_admin_client(org_admin_user):
+    """An API client authenticated as an organisation admin.
+
+    Uses its own ``APIClient`` so it can be combined with
+    ``authed_client_a`` / ``authed_client_b`` in the same test without
+    overwriting their authentication.
+    """
+    client = APIClient()
+    client.force_authenticate(user=org_admin_user)
+    return client
 
 
 @pytest.fixture(autouse=True)
