@@ -19,6 +19,7 @@ import { getAccessToken } from "../../lib/authToken";
 import { showNotificationToast } from "../../components/notifications/NotificationToast";
 import {
   fetchNotifications,
+  fetchUnreadCount,
   setWsUnreadCount,
   addNotification,
   markReadLocally,
@@ -81,6 +82,7 @@ export function NotificationProvider({
     if (user && !user.is_staff) {
       setPage(1);
       dispatch(fetchNotifications(1));
+      dispatch(fetchUnreadCount());
     }
   }, [dispatch, user]);
 
@@ -169,6 +171,7 @@ export function NotificationProvider({
         await fetchApi(`/notifications/${id}/mark-read/`, {
           method: "POST",
         });
+        dispatch(fetchUnreadCount());
       } catch (error) {
         console.error("Failed to mark notification as read", error);
         dispatch(fetchNotifications(1));
@@ -187,6 +190,7 @@ export function NotificationProvider({
       await fetchApi(`/notifications/mark-all-read/`, {
         method: "POST",
       });
+      dispatch(fetchUnreadCount());
     } catch (error) {
       console.error("Failed to mark all as read", error);
       dispatch(fetchNotifications(1));
@@ -200,15 +204,11 @@ export function NotificationProvider({
 
     const POLL_INTERVAL_MS = 15_000;
     const intervalId = setInterval(async () => {
+      const previousCount = wsUnreadCount;
       try {
-        const result = await dispatch(fetchNotifications(1)).unwrap();
-        // Sync unread count from fetched results since WS isn't providing updates
-        if (result && typeof result === "object" && "results" in result) {
-          const results = result.results as AppNotification[];
-          const serverUnread = results.filter(
-            (n: AppNotification) => !n.is_read,
-          ).length;
-          dispatch(setWsUnreadCount(serverUnread));
+        const serverCount = await dispatch(fetchUnreadCount()).unwrap();
+        if (serverCount !== previousCount) {
+          dispatch(fetchNotifications(1));
         }
       } catch {
         // Silently ignore polling errors
@@ -216,7 +216,7 @@ export function NotificationProvider({
     }, POLL_INTERVAL_MS);
 
     return () => clearInterval(intervalId);
-  }, [user, isPollingFallback, dispatch]);
+  }, [user, isPollingFallback, dispatch, wsUnreadCount]);
 
   const value = {
     notifications,

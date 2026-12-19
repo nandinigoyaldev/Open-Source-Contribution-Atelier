@@ -172,6 +172,18 @@ class NotificationListView(generics.ListAPIView):
         )
 
 
+class UnreadCountView(APIView):
+    """GET /api/notifications/unread-count/ — current user's unread total."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        unread_count = Notification.objects.filter(
+            recipient=request.user, is_read=False
+        ).count()
+        return Response({"unread_count": unread_count})
+
+
 class BulkMarkReadView(APIView):
     """Mark unread notifications read with one of two JSON payloads.
 
