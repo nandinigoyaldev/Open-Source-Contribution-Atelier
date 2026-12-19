@@ -4,6 +4,16 @@ import { useFocusTrap } from "../../hooks/useFocusTrap";
 import api from "../../api";
 import toast from "react-hot-toast";
 
+export type SimilarIssueMatch = {
+  id: number;
+  title: string;
+  status: string;
+  issue_type?: string;
+  url: string;
+  url_path?: string;
+  similarity: number;
+};
+
 type Props = {
   open: boolean;
   onClose: () => void;
@@ -22,7 +32,11 @@ export default function ReportIssueModal({
   const [description, setDescription] = useState("");
   const [issueType, setIssueType] = useState("Bug");
   const [image, setImage] = useState<File | null>(null);
+  const [isCheckingDuplicates, setIsCheckingDuplicates] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [similarIssues, setSimilarIssues] = useState<SimilarIssueMatch[]>([]);
+  const [hasAcknowledgedDuplicates, setHasAcknowledgedDuplicates] =
+    useState(false);
 
   useEffect(() => {
     if (!open) {
@@ -31,6 +45,9 @@ export default function ReportIssueModal({
       setDescription("");
       setIssueType("Bug");
       setImage(null);
+      setSimilarIssues([]);
+      setHasAcknowledgedDuplicates(false);
+      setIsCheckingDuplicates(false);
     }
   }, [open]);
 
@@ -43,9 +60,53 @@ export default function ReportIssueModal({
     return () => document.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
+  const handleTitleChange = (value: string) => {
+    setTitle(value);
+    if (similarIssues.length > 0) {
+      setSimilarIssues([]);
+      setHasAcknowledgedDuplicates(false);
+    }
+  };
+
+  const handleDescriptionChange = (value: string) => {
+    setDescription(value);
+    if (similarIssues.length > 0) {
+      setSimilarIssues([]);
+      setHasAcknowledgedDuplicates(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title || !description) return;
+
+    if (similarIssues.length > 0 && !hasAcknowledgedDuplicates) {
+      return;
+    }
+
+    if (similarIssues.length === 0) {
+      setIsCheckingDuplicates(true);
+      try {
+        const checkResponse = await api.post("/issues/check-duplicates/", {
+          title,
+          description,
+        });
+        const matches: SimilarIssueMatch[] = Array.isArray(
+          checkResponse?.data?.matches,
+        )
+          ? checkResponse.data.matches.slice(0, 3)
+          : [];
+        if (matches.length > 0) {
+          setSimilarIssues(matches);
+          setHasAcknowledgedDuplicates(false);
+          return;
+        }
+      } catch {
+        // Fall through to normal submission if duplicate pre-check fails
+      } finally {
+        setIsCheckingDuplicates(false);
+      }
+    }
 
     setIsSubmitting(true);
     const formData = new FormData();
@@ -53,6 +114,9 @@ export default function ReportIssueModal({
     formData.append("description", description);
     formData.append("issue_type", issueType);
     formData.append("url_path", urlPath);
+    if (hasAcknowledgedDuplicates) {
+      formData.append("confirm_distinct", "true");
+    }
     if (image) {
       formData.append("image", image);
     }
@@ -65,14 +129,42 @@ export default function ReportIssueModal({
       setTimeout(() => {
         onClose();
       }, 1000);
-    } catch {
-      toast.error("Failed to submit issue. Please try again.");
+    } catch (error: unknown) {
+      const maybeConflict = error as {
+        response?: {
+          status?: number;
+          data?: { matches?: SimilarIssueMatch[] };
+        };
+      };
+      if (
+        maybeConflict?.response?.status === 409 &&
+        Array.isArray(maybeConflict.response.data?.matches) &&
+        maybeConflict.response.data.matches.length > 0
+      ) {
+        setSimilarIssues(maybeConflict.response.data.matches.slice(0, 3));
+        setHasAcknowledgedDuplicates(false);
+      } else {
+        toast.error("Failed to submit issue. Please try again.");
+      }
     } finally {
       setIsSubmitting(false);
     }
   };
 
   if (!open) return null;
+
+  const isSubmitDisabled =
+    isSubmitting ||
+    isCheckingDuplicates ||
+    (similarIssues.length > 0 && !hasAcknowledgedDuplicates);
+
+  const submitLabel = isCheckingDuplicates
+    ? "Checking for duplicates..."
+    : isSubmitting
+      ? "Submitting..."
+      : similarIssues.length > 0
+        ? "Continue & Submit Report"
+        : "Submit Report";
 
   return createPortal(
     <>
@@ -132,7 +224,7 @@ export default function ReportIssueModal({
                 type="text"
                 required
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                onChange={(e) => handleTitleChange(e.target.value)}
                 className="w-full p-2 border-2 border-black rounded-lg focus:outline-none focus:ring-2 focus:ring-black"
                 placeholder="Brief summary of the issue"
               />
@@ -145,7 +237,7 @@ export default function ReportIssueModal({
               <textarea
                 required
                 value={description}
-                onChange={(e) => setDescription(e.target.value)}
+                onChange={(e) => handleDescriptionChange(e.target.value)}
                 className="w-full p-2 border-2 border-black rounded-lg focus:outline-none focus:ring-2 focus:ring-black min-h-[100px] resize-y"
                 placeholder="Detailed steps to reproduce the issue..."
               />
@@ -167,6 +259,56 @@ export default function ReportIssueModal({
               />
             </div>
 
+            {similarIssues.length > 0 && (
+              <div
+                role="region"
+                aria-live="polite"
+                aria-label="Similar open issues"
+                className="rounded-xl border-2 border-black bg-[#fff7cc] p-3 text-sm"
+              >
+                <p className="font-bold text-black">
+                  Similar open issues found
+                </p>
+                <p className="mt-1 text-xs text-gray-800">
+                  Review these existing reports before submitting a new issue:
+                </p>
+                <ul className="mt-2 flex flex-col gap-1.5">
+                  {similarIssues.map((issue) => (
+                    <li
+                      key={issue.id}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-black/20 bg-white px-2.5 py-1.5"
+                    >
+                      <a
+                        href={issue.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-semibold text-blue-700 underline hover:text-blue-900"
+                      >
+                        #{issue.id}: {issue.title}
+                      </a>
+                      <span className="shrink-0 text-xs text-gray-600">
+                        {Math.round(issue.similarity * 100)}% match
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <label className="mt-3 flex items-start gap-2 cursor-pointer text-xs font-semibold text-black">
+                  <input
+                    type="checkbox"
+                    checked={hasAcknowledgedDuplicates}
+                    onChange={(e) =>
+                      setHasAcknowledgedDuplicates(e.target.checked)
+                    }
+                    className="mt-0.5 h-4 w-4 accent-black"
+                  />
+                  <span>
+                    I have reviewed these suggestions and confirm my issue is
+                    distinct.
+                  </span>
+                </label>
+              </div>
+            )}
+
             <div className="flex gap-3 justify-end mt-4">
               <button
                 type="button"
@@ -178,10 +320,10 @@ export default function ReportIssueModal({
 
               <button
                 type="submit"
-                disabled={isSubmitting}
+                disabled={isSubmitDisabled}
                 className="px-4 py-2 rounded-lg border-2 border-black text-sm font-black bg-[#b5e8ff] text-black shadow-[3px_3px_0px_0px_#000] active:shadow-none active:translate-x-[3px] active:translate-y-[3px] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {isSubmitting ? "Submitting..." : "Submit Report"}
+                {submitLabel}
               </button>
             </div>
           </form>

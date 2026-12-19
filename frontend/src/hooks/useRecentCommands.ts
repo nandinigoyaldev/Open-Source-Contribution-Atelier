@@ -21,7 +21,7 @@ export function useRecentCommands() {
         setRecentCommands(JSON.parse(stored));
       }
     } catch (err) {
-      console.error("Failed to load recent commands:", err);
+      // Ignore storage errors and continue without persistence.
     }
   }, []);
 
@@ -40,7 +40,7 @@ export function useRecentCommands() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
       } catch (err) {
-        console.error("Failed to save recent commands:", err);
+        // Ignore storage errors and continue without persistence.
       }
 
       return updated;
@@ -52,7 +52,7 @@ export function useRecentCommands() {
     try {
       localStorage.removeItem(STORAGE_KEY);
     } catch (err) {
-      console.error("Failed to clear recent commands:", err);
+      // Ignore storage errors and continue without persistence.
     }
   };
 
