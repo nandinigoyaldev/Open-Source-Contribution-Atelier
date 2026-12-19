@@ -12,6 +12,13 @@ Date rules
       start of the next day, exclusive). A date-time bound is used exactly as given.
     * Dates are read in the server's configured time zone unless they carry an offset.
     * ``start_date`` later than ``end_date`` is an error.
+
+Event type and actor rules
+    * ``event_type`` (alias ``action``) must be one of the known audit actions;
+      an unknown value is an error listing the allowed values, never ignored.
+    * ``actor_id`` filters by the actor's numeric id and must be digits;
+      ``actor`` accepts an id or a username fragment.
+    * All filters combine with AND semantics.
 """
 
 from __future__ import annotations
@@ -104,10 +111,21 @@ def parse_audit_filters(params) -> tuple[AuditFilters, dict]:
         if start > last_moment:
             errors["end_date"] = ["End date must not be before the start date."]
 
-    action = (params.get("action") or "").strip().lower()
+    # event_type is the documented name; action is its older alias.
+    action_param = "event_type" if (params.get("event_type") or "").strip() else "action"
+    action = (params.get(action_param) or "").strip().lower()
     if action and action not in VALID_ACTIONS:
-        errors["action"] = [f"Choose one of: {', '.join(VALID_ACTIONS)}."]
+        errors[action_param] = [f"Choose one of: {', '.join(VALID_ACTIONS)}."]
         action = ""
+
+    # actor_id must be a numeric id; actor also accepts a username fragment.
+    actor = _text(params, errors, "actor")
+    actor_id = (params.get("actor_id") or "").strip()
+    if actor_id:
+        if not actor_id.isdigit():
+            errors["actor_id"] = ["Enter a numeric actor id."]
+        elif not actor:
+            actor = actor_id
 
     filters = AuditFilters(
         start=start,
@@ -115,7 +133,7 @@ def parse_audit_filters(params) -> tuple[AuditFilters, dict]:
         end_inclusive=not end_date_only,
         action=action,
         operation=_text(params, errors, "operation"),
-        actor=_text(params, errors, "actor"),
+        actor=actor,
         resource_type=_text(params, errors, "resource_type", "model_type"),
         resource_id=_text(params, errors, "resource_id"),
         correlation_id=_text(params, errors, "correlation_id"),
