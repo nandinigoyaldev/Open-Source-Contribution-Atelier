@@ -1,4 +1,4 @@
-import { motion, AnimatePresence } from "framer-motion";
+﻿import { motion, AnimatePresence } from "framer-motion";
 import { X, ChevronLeft, ChevronRight } from "lucide-react";
 import React, { useState, useEffect } from "react";
 
@@ -33,7 +33,7 @@ export function ResponsiveSidebar({
       <aside
         className={`relative h-full ${
           isSidebarCollapsed ? "w-20" : "w-[320px]"
-        } border-r-4 border-black bg-white dark:bg-[#151411] dark:border-[#2e2924] overflow-y-auto p-6 flex-shrink-0 transition-all duration-300`}
+        } border-e-4 border-black bg-white dark:bg-[#151411] dark:border-[#2e2924] overflow-y-auto p-6 flex-shrink-0 transition-all duration-300`}
       >
         <div className="flex justify-between items-center mb-6">
           {!isSidebarCollapsed && (
@@ -87,7 +87,7 @@ export function ResponsiveSidebar({
             animate={{ x: 0 }}
             exit={{ x: "-100%" }}
             transition={{ type: "spring", damping: 25, stiffness: 250 }}
-            className="fixed top-0 left-0 h-full w-[300px] border-r-4 border-black bg-white dark:bg-[#151411] dark:border-[#2e2924] overflow-y-auto p-6 z-[100] pt-6"
+            className="fixed top-0 left-0 h-full w-[300px] border-e-4 border-black bg-white dark:bg-[#151411] dark:border-[#2e2924] overflow-y-auto p-6 z-[100] pt-6"
           >
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-xl font-black uppercase flex items-center gap-2">

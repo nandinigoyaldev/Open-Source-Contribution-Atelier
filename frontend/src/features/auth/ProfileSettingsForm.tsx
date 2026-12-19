@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+﻿import React, { useState, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -64,7 +64,7 @@ function ActiveSessions() {
 
   return (
     <div className="space-y-4 mt-8">
-      <h3 className="font-bold text-black ml-2 uppercase tracking-wide text-sm">
+      <h3 className="font-bold text-black ms-2 uppercase tracking-wide text-sm">
         Active Sessions
       </h3>
       <div className="space-y-3">
@@ -409,7 +409,7 @@ export function ProfileSettingsForm({ onChange }: ProfileSettingsFormProps) {
         <div className="space-y-2">
           <label
             htmlFor="first_name"
-            className="font-bold text-black ml-2 uppercase tracking-wide text-sm"
+            className="font-bold text-black ms-2 uppercase tracking-wide text-sm"
           >
             Display Name
           </label>
@@ -432,7 +432,7 @@ export function ProfileSettingsForm({ onChange }: ProfileSettingsFormProps) {
             <p
               id="first_name-error"
               role="alert"
-              className="text-red-600 font-bold ml-2 text-sm"
+              className="text-red-600 font-bold ms-2 text-sm"
             >
               {errors.first_name.message}
             </p>
@@ -442,7 +442,7 @@ export function ProfileSettingsForm({ onChange }: ProfileSettingsFormProps) {
         <div className="space-y-2">
           <label
             htmlFor="email"
-            className="font-bold text-black ml-2 uppercase tracking-wide text-sm"
+            className="font-bold text-black ms-2 uppercase tracking-wide text-sm"
           >
             Email Address
           </label>
@@ -462,7 +462,7 @@ export function ProfileSettingsForm({ onChange }: ProfileSettingsFormProps) {
             <p
               id="email-error"
               role="alert"
-              className="text-red-600 font-bold ml-2 text-sm"
+              className="text-red-600 font-bold ms-2 text-sm"
             >
               {errors.email.message}
             </p>
@@ -472,7 +472,7 @@ export function ProfileSettingsForm({ onChange }: ProfileSettingsFormProps) {
         <div className="space-y-2">
           <label
             htmlFor="bio"
-            className="font-bold text-black ml-2 uppercase tracking-wide text-sm"
+            className="font-bold text-black ms-2 uppercase tracking-wide text-sm"
           >
             Bio (Markdown Supported)
           </label>
@@ -492,7 +492,7 @@ export function ProfileSettingsForm({ onChange }: ProfileSettingsFormProps) {
             <p
               id="bio-error"
               role="alert"
-              className="text-red-600 font-bold ml-2 text-sm"
+              className="text-red-600 font-bold ms-2 text-sm"
             >
               {errors.bio.message}
             </p>
@@ -502,7 +502,7 @@ export function ProfileSettingsForm({ onChange }: ProfileSettingsFormProps) {
         <div className="space-y-2">
           <label
             htmlFor="password"
-            className="font-bold text-black ml-2 uppercase tracking-wide text-sm"
+            className="font-bold text-black ms-2 uppercase tracking-wide text-sm"
           >
             New Password (leave blank to keep current)
           </label>
@@ -522,7 +522,7 @@ export function ProfileSettingsForm({ onChange }: ProfileSettingsFormProps) {
             <p
               id="password-error"
               role="alert"
-              className="text-red-600 font-bold ml-2 text-sm"
+              className="text-red-600 font-bold ms-2 text-sm"
             >
               {errors.password.message}
             </p>
@@ -532,7 +532,7 @@ export function ProfileSettingsForm({ onChange }: ProfileSettingsFormProps) {
         <div className="space-y-2">
           <label
             htmlFor="timezone"
-            className="font-bold text-black ml-2 uppercase tracking-wide text-sm"
+            className="font-bold text-black ms-2 uppercase tracking-wide text-sm"
           >
             Timezone
           </label>
@@ -557,7 +557,7 @@ export function ProfileSettingsForm({ onChange }: ProfileSettingsFormProps) {
             <p
               id="timezone-error"
               role="alert"
-              className="text-red-600 font-bold ml-2 text-sm"
+              className="text-red-600 font-bold ms-2 text-sm"
             >
               {errors.timezone.message}
             </p>
@@ -567,7 +567,7 @@ export function ProfileSettingsForm({ onChange }: ProfileSettingsFormProps) {
         <div className="space-y-2">
           <label
             htmlFor="github_url"
-            className="font-bold text-black ml-2 uppercase tracking-wide text-sm"
+            className="font-bold text-black ms-2 uppercase tracking-wide text-sm"
           >
             GitHub URL
           </label>
@@ -589,7 +589,7 @@ export function ProfileSettingsForm({ onChange }: ProfileSettingsFormProps) {
             <p
               id="github_url-error"
               role="alert"
-              className="text-red-600 font-bold ml-2 text-sm"
+              className="text-red-600 font-bold ms-2 text-sm"
             >
               {errors.github_url.message}
             </p>
@@ -599,7 +599,7 @@ export function ProfileSettingsForm({ onChange }: ProfileSettingsFormProps) {
         <div className="space-y-2">
           <label
             htmlFor="linkedin_url"
-            className="font-bold text-black ml-2 uppercase tracking-wide text-sm"
+            className="font-bold text-black ms-2 uppercase tracking-wide text-sm"
           >
             LinkedIn URL
           </label>
@@ -621,7 +621,7 @@ export function ProfileSettingsForm({ onChange }: ProfileSettingsFormProps) {
             <p
               id="linkedin_url-error"
               role="alert"
-              className="text-red-600 font-bold ml-2 text-sm"
+              className="text-red-600 font-bold ms-2 text-sm"
             >
               {errors.linkedin_url.message}
             </p>
@@ -631,7 +631,7 @@ export function ProfileSettingsForm({ onChange }: ProfileSettingsFormProps) {
         <div className="space-y-2">
           <label
             htmlFor="twitter_url"
-            className="font-bold text-black ml-2 uppercase tracking-wide text-sm"
+            className="font-bold text-black ms-2 uppercase tracking-wide text-sm"
           >
             Twitter URL
           </label>
@@ -653,7 +653,7 @@ export function ProfileSettingsForm({ onChange }: ProfileSettingsFormProps) {
             <p
               id="twitter_url-error"
               role="alert"
-              className="text-red-600 font-bold ml-2 text-sm"
+              className="text-red-600 font-bold ms-2 text-sm"
             >
               {errors.twitter_url.message}
             </p>
@@ -669,7 +669,7 @@ export function ProfileSettingsForm({ onChange }: ProfileSettingsFormProps) {
           </button>
 
           <div className="space-y-2 mt-6">
-            <label className="font-bold text-black ml-2 uppercase tracking-wide text-sm">
+            <label className="font-bold text-black ms-2 uppercase tracking-wide text-sm">
               Browser Notifications
             </label>
             {isSupported ? (
@@ -687,7 +687,7 @@ export function ProfileSettingsForm({ onChange }: ProfileSettingsFormProps) {
                   : "🔔 Enable Notifications"}
               </button>
             ) : (
-              <p className="text-muted ml-2 text-sm italic">
+              <p className="text-muted ms-2 text-sm italic">
                 Push notifications are not supported in this browser.
               </p>
             )}
@@ -700,7 +700,7 @@ export function ProfileSettingsForm({ onChange }: ProfileSettingsFormProps) {
           <hr className="border-2 border-black/10 my-8" />
 
           <div className="space-y-2">
-            <label className="font-bold text-black ml-2 uppercase tracking-wide text-sm">
+            <label className="font-bold text-black ms-2 uppercase tracking-wide text-sm">
               Data Privacy (GDPR)
             </label>
             <button

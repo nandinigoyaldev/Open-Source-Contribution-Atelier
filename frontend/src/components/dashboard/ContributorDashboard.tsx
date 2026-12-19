@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
@@ -492,7 +492,7 @@ export function ContributorDashboard() {
                       <Link
                         to={`/lessons/${lesson.slug}`}
                         aria-label={`Start lesson: ${lesson.title}`}
-                        className={`font-black text-base text-slate-850 dark:text-[#f0ebe2] truncate pr-4 hover:underline ${FOCUS_RING}`}
+                        className={`font-black text-base text-slate-850 dark:text-[#f0ebe2] truncate pe-4 hover:underline ${FOCUS_RING}`}
                       >
                         {lesson.title}
                       </Link>
