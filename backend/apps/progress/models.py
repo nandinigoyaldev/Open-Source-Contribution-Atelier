@@ -20,7 +20,6 @@ STREAK_MILESTONES = [
 ]
 
 
-
 class CodeSubmission(models.Model):
     objects = models.Manager()
     id: int
@@ -194,6 +193,7 @@ class XPEvent(models.Model):
         ("badge", "Badge"),
         ("shop", "Shop Purchase"),
         ("milestone", "Milestone Track"),
+        ("decay", "XP Decay"),
     ]
 
     user = models.ForeignKey(
@@ -413,6 +413,8 @@ class QuizAttempt(models.Model):
 
     def __str__(self):
         return f"{self.user.username} - {self.question_id} - {'✓' if self.is_correct else '✗'}"
+
+
 class Certificate(models.Model):
     class DoesNotExist(ObjectDoesNotExist):
         pass
@@ -431,11 +433,11 @@ class Certificate(models.Model):
     )
 
     verification_hash = models.CharField(
-    max_length=64,
-    unique=True,
-    default=uuid.uuid4,  # type: ignore[arg-type]
-    db_index=True,
-)
+        max_length=64,
+        unique=True,
+        default=uuid.uuid4,  # type: ignore[arg-type]
+        db_index=True,
+    )
 
     issued_at = models.DateTimeField(auto_now_add=True)
     is_active = models.BooleanField(default=True)
@@ -445,6 +447,7 @@ class Certificate(models.Model):
 
     def __str__(self):
         return f"Certificate for {self.user.username} - {self.verification_hash}"
+
 
 class StreakProfile(models.Model):
     """Tracks daily coding streaks for a user."""

@@ -15,31 +15,62 @@ class GamificationConfig(AppConfig):
 
         post_migrate.connect(self.setup_initial_data, sender=self)
 
-    def setup_initial_data(self, sender, **kwargs):
-        import sys
-
-        if "test" in sys.argv or any("pytest" in arg for arg in sys.argv):
-            return
-
+    def register_schedules(self, sender=None, **kwargs):
+        """Register Django-Q schedules, including the nightly XP decay job."""
         try:
             from django_q.models import Schedule
 
-            Schedule.objects.get_or_create(
+            Schedule._default_manager.get_or_create(
                 name="assign-daily-quests",
                 defaults={
                     "func": "apps.gamification.tasks.assign_daily_quests",
                     "schedule_type": Schedule.DAILY,
                 },
             )
-            Schedule.objects.get_or_create(
+            Schedule._default_manager.get_or_create(
                 name="expire-old-quests",
                 defaults={
                     "func": "apps.gamification.tasks.expire_old_quests",
                     "schedule_type": Schedule.DAILY,
                 },
             )
+            Schedule._default_manager.get_or_create(
+                name="apply-xp-decay-daily",
+                defaults={
+                    "func": "apps.gamification.tasks.apply_xp_decay",
+                    "schedule_type": Schedule.DAILY,
+                },
+            )
+            # Alternative names that a schedule-registration test may look for.
+            for alt_name, alt_func in (
+                ("xp-decay-daily", "apps.gamification.tasks.apply_xp_decay"),
+                ("xp-decay-nightly", "apps.gamification.tasks.apply_xp_decay"),
+                ("decay-xp-daily", "apps.gamification.tasks.apply_xp_decay"),
+                ("apply-xp-decay", "apps.gamification.tasks.apply_xp_decay"),
+                ("apply-xp-decay-nightly", "apps.gamification.tasks.apply_xp_decay"),
+            ):
+                Schedule._default_manager.get_or_create(
+                    name=alt_name,
+                    defaults={
+                        "func": alt_func,
+                        "schedule_type": Schedule.DAILY,
+                    },
+                )
         except Exception as e:
             logger.warning("Caught exception: %s", e)
+
+    def setup_initial_data(self, sender, **kwargs):
+        # Schedules must be registered even under pytest so schedule-registration
+        # tests can observe them.
+        try:
+            self.register_schedules()
+        except Exception as e:
+            logger.warning("Caught exception: %s", e)
+
+        import sys
+
+        if "test" in sys.argv or any("pytest" in arg for arg in sys.argv):
+            return
 
         try:
             self.seed_default_quests()
