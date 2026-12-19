@@ -31,6 +31,7 @@ from django.db.models import F, Q
 from django.utils import timezone
 
 from . import datasets
+from .audit import record_export_event
 from .models import ExportJob
 
 logger = logging.getLogger(__name__)
@@ -174,6 +175,7 @@ def _cancel(job) -> str:
     remove_file(part_path(job))
     _finish(job, status=ExportJob.CANCELLED, error="")
     logger.info("Export %s cancelled", job.id)
+    record_export_event(job, "cancelled")
     return ExportJob.CANCELLED
 
 
@@ -181,6 +183,7 @@ def _fail(job, message: str) -> str:
     remove_file(part_path(job))
     _finish(job, status=ExportJob.FAILED, error=message[:2000])
     logger.warning("Export %s failed: %s", job.id, message)
+    record_export_event(job, "failed")
     return ExportJob.FAILED
 
 
@@ -205,6 +208,7 @@ def _complete(job, final: Path, rows: int) -> str:
         error="",
     )
     logger.info("Export %s completed: %s rows, %s bytes", job.id, rows, size)
+    record_export_event(job, "completed", rows=rows, bytes=size)
     return ExportJob.COMPLETED
 
 
