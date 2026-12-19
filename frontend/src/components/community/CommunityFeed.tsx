@@ -18,6 +18,8 @@ import {
   Filter,
 } from "lucide-react";
 import { DiscussionSearchInput } from "./DiscussionSearchInput";
+import { useTranslate } from "../../i18n/useTranslate";
+import { formatRelativeTime } from "../../lib/format";
 
 interface FeedEntry {
   id: string;
@@ -83,6 +85,7 @@ function FeedState({
 
 function FeedIcon({ type }: { type: FeedEntry["type"] }) {
   const props = { className: "w-5 h-5 flex-shrink-0" };
+
   switch (type) {
     case "help_request":
       return <HelpCircle {...props} />;
@@ -95,24 +98,20 @@ function FeedIcon({ type }: { type: FeedEntry["type"] }) {
   }
 }
 
-function timeAgo(dateStr: string): string {
-  const now = Date.now();
-  const then = new Date(dateStr).getTime();
-  const diffSec = Math.floor((now - then) / 1000);
-  if (diffSec < 60) return "just now";
-  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
-  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
-  if (diffSec < 604800) return `${Math.floor(diffSec / 86400)}d ago`;
-  return new Date(dateStr).toLocaleDateString();
+function timeAgo(dateStr: string, locale: string): string {
+  return formatRelativeTime(dateStr, locale);
 }
 
 function HighlightText({ text, query }: { text: string; query: string }) {
   if (!query.trim()) return <>{text}</>;
+
   const regex = new RegExp(
     `(${query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`,
     "gi",
   );
+
   const parts = text.split(regex);
+
   return (
     <>
       {parts.map((part, i) =>
@@ -136,7 +135,9 @@ function FeedEntryItem({ entry }: { entry: FeedEntry }) {
 
   const parsedData = useMemo(() => {
     if (!entry.description) return null;
+
     const desc = entry.description.trim();
+
     if (desc.startsWith("{") || desc.startsWith("[")) {
       try {
         return JSON.parse(desc);
@@ -144,21 +145,27 @@ function FeedEntryItem({ entry }: { entry: FeedEntry }) {
         return null;
       }
     }
+
     return null;
   }, [entry.description]);
 
   const formattedDescription = useMemo(() => {
     if (parsedData) {
       const parts: string[] = [];
+
       if (parsedData.text) {
         parts.push(`Message: ${parsedData.text}`);
       }
+
       if (parsedData.originalCode || parsedData.code) {
         parts.push(`Code:\n${parsedData.originalCode || parsedData.code}`);
       }
+
       if (parts.length > 0) return parts.join("\n\n");
+
       return JSON.stringify(parsedData, null, 2);
     }
+
     return entry.description;
   }, [parsedData, entry.description]);
 
@@ -199,6 +206,8 @@ function FeedEntryItem({ entry }: { entry: FeedEntry }) {
 }
 
 export function CommunityFeed() {
+  const { locale } = useTranslate();
+
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedType, setSelectedType] = useState<string>("all");
 
@@ -216,13 +225,16 @@ export function CommunityFeed() {
       const url = pageParam
         ? `/progress/feed/?page=${pageParam}`
         : "/progress/feed/";
+
       return fetchApi(url);
     },
     initialPageParam: 1,
     getNextPageParam: (lastPage) => {
       if (!lastPage.next) return undefined;
+
       const url = new URL(lastPage.next);
       const page = url.searchParams.get("page");
+
       return page ? Number(page) : undefined;
     },
   });
@@ -239,10 +251,17 @@ export function CommunityFeed() {
     queryKey: ["feedPostSearch", searchQuery, selectedType],
     queryFn: async () => {
       const params = [];
-      if (searchQuery.trim())
+
+      if (searchQuery.trim()) {
         params.push(`q=${encodeURIComponent(searchQuery.trim())}`);
-      if (selectedType !== "all") params.push(`post_type=${selectedType}`);
+      }
+
+      if (selectedType !== "all") {
+        params.push(`post_type=${selectedType}`);
+      }
+
       const queryString = params.length ? `?${params.join("&")}` : "";
+
       return fetchApi(`/feed/posts/search/${queryString}`);
     },
     enabled: searchQuery.trim().length > 0 || selectedType !== "all",
@@ -250,20 +269,29 @@ export function CommunityFeed() {
 
   const entries = useMemo(() => {
     if (!data) return [];
+
     return data.pages.flatMap((page) => page.results ?? []);
   }, [data]);
 
   const observerRef = useRef<IntersectionObserver | null>(null);
+
   const lastElementRef = useCallback(
     (node: Element | null) => {
       if (isFetchingNextPage) return;
-      if (observerRef.current) observerRef.current.disconnect();
+
+      if (observerRef.current) {
+        observerRef.current.disconnect();
+      }
+
       observerRef.current = new IntersectionObserver((entries) => {
         if (entries[0].isIntersecting && hasNextPage) {
           fetchNextPage();
         }
       });
-      if (node) observerRef.current.observe(node);
+
+      if (node) {
+        observerRef.current.observe(node);
+      }
     },
     [isFetchingNextPage, hasNextPage, fetchNextPage],
   );
@@ -274,6 +302,7 @@ export function CommunityFeed() {
   const searchResults = searchData?.results ?? [];
 
   let viewState: FeedViewState;
+
   if (isSearchActive) {
     if (isSearchLoading) viewState = "loading";
     else if (isSearchError && !searchData) viewState = "error";
@@ -400,6 +429,7 @@ export function CommunityFeed() {
           <p className="text-xs font-bold text-muted mb-2">
             Found {searchData?.count} post{searchData?.count === 1 ? "" : "s"}:
           </p>
+
           {searchResults.map((post) => (
             <div
               key={post.id}
@@ -409,13 +439,16 @@ export function CommunityFeed() {
                 <span className="text-xs font-bold text-primary">
                   @{post.author_username}
                 </span>
+
                 <span className="text-[10px] uppercase tracking-wider font-extrabold px-2 py-0.5 rounded-full bg-accent/10 text-accent border border-accent/20">
                   {post.post_type}
                 </span>
               </div>
+
               <h4 className="text-sm font-black text-text dark:text-[#eef2f6]">
                 <HighlightText text={post.title} query={searchQuery} />
               </h4>
+
               <p className="text-xs text-muted dark:text-[#94a3b8] whitespace-pre-wrap">
                 <HighlightText text={post.body} query={searchQuery} />
               </p>
@@ -426,6 +459,7 @@ export function CommunityFeed() {
         <div className="space-y-3">
           {entries.map((entry, idx) => {
             const isLast = idx === entries.length - 1;
+
             return (
               <div
                 key={entry.id}
@@ -435,19 +469,23 @@ export function CommunityFeed() {
                 <div className="mt-0.5 text-accent dark:text-accent/80">
                   <FeedIcon type={entry.type} />
                 </div>
+
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-bold text-text dark:text-[#eef2f6] truncate">
                     <span className="text-primary">@{entry.username}</span>{" "}
                     {entry.title}
                   </p>
+
                   <FeedEntryItem entry={entry} />
                 </div>
+
                 <span className="text-[10px] font-bold text-muted dark:text-[#94a3b8] flex-shrink-0 whitespace-nowrap pt-0.5">
-                  {timeAgo(entry.created_at)}
+                  {timeAgo(entry.created_at, locale)}
                 </span>
               </div>
             );
           })}
+
           {isFetchingNextPage && (
             <p className="text-sm text-muted animate-pulse font-bold text-center py-2">
               Loading more...
