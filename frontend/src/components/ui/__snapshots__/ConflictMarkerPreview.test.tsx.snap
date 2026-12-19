@@ -1,0 +1,117 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`ConflictMarkerPreview > renders distinct marker, label and side styling (nested fixture) 1`] = `
+<pre
+  aria-label="Conflict marker preview"
+  class="overflow-x-auto rounded-xl border-2 border-black bg-white font-mono text-xs leading-5 dark:border-[#2e2924] dark:bg-[#151411]"
+>
+  <div
+    class="whitespace-pre px-3 text-slate-800 dark:text-slate-200"
+    data-kind="normal"
+  >
+    shared start
+  </div>
+  <div
+    class="whitespace-pre px-3 bg-blue-600 font-bold text-white dark:bg-blue-500 dark:text-white"
+    data-kind="current-marker"
+  >
+    <span>
+      &lt;&lt;&lt;&lt;&lt;&lt;&lt;
+       
+    </span>
+    <span
+      class="underline"
+      data-testid="conflict-branch-label"
+    >
+      HEAD
+    </span>
+  </div>
+  <div
+    class="whitespace-pre px-3 bg-blue-100 text-blue-950 dark:bg-blue-900/40 dark:text-blue-100"
+    data-kind="current"
+  >
+    our line
+  </div>
+  <div
+    class="whitespace-pre px-3 bg-blue-600 font-bold text-white dark:bg-blue-500 dark:text-white"
+    data-kind="current-marker"
+  >
+    <span>
+      &lt;&lt;&lt;&lt;&lt;&lt;&lt;
+       
+    </span>
+    <span
+      class="underline"
+      data-testid="conflict-branch-label"
+    >
+      feature/nested
+    </span>
+  </div>
+  <div
+    class="whitespace-pre px-3 bg-blue-100 text-blue-950 dark:bg-blue-900/40 dark:text-blue-100"
+    data-kind="current"
+  >
+    nested our line
+  </div>
+  <div
+    class="whitespace-pre px-3 bg-amber-400 font-bold text-amber-950 dark:bg-amber-500 dark:text-amber-950"
+    data-kind="separator"
+  >
+    =======
+  </div>
+  <div
+    class="whitespace-pre px-3 bg-green-100 text-green-950 dark:bg-green-900/40 dark:text-green-100"
+    data-kind="incoming"
+  >
+    nested their line
+  </div>
+  <div
+    class="whitespace-pre px-3 bg-green-700 font-bold text-white dark:bg-green-600 dark:text-white"
+    data-kind="incoming-marker"
+  >
+    <span>
+      &gt;&gt;&gt;&gt;&gt;&gt;&gt;
+       
+    </span>
+    <span
+      class="underline"
+      data-testid="conflict-branch-label"
+    >
+      feature/nested
+    </span>
+  </div>
+  <div
+    class="whitespace-pre px-3 bg-amber-400 font-bold text-amber-950 dark:bg-amber-500 dark:text-amber-950"
+    data-kind="separator"
+  >
+    =======
+  </div>
+  <div
+    class="whitespace-pre px-3 bg-green-100 text-green-950 dark:bg-green-900/40 dark:text-green-100"
+    data-kind="incoming"
+  >
+    their line
+  </div>
+  <div
+    class="whitespace-pre px-3 bg-green-700 font-bold text-white dark:bg-green-600 dark:text-white"
+    data-kind="incoming-marker"
+  >
+    <span>
+      &gt;&gt;&gt;&gt;&gt;&gt;&gt;
+       
+    </span>
+    <span
+      class="underline"
+      data-testid="conflict-branch-label"
+    >
+      feature/login
+    </span>
+  </div>
+  <div
+    class="whitespace-pre px-3 text-slate-800 dark:text-slate-200"
+    data-kind="normal"
+  >
+    shared end
+  </div>
+</pre>
+`;

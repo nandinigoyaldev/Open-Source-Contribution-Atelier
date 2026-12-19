@@ -20,6 +20,7 @@ import {
   validateScenarioDraft,
 } from "../lib/mergeConflictScenarioBuilder";
 import { ConflictSandbox } from "../components/ui/ConflictSandbox";
+import { ConflictMarkerPreview } from "../components/ui/ConflictMarkerPreview";
 
 function FieldLabel({
   htmlFor,
@@ -347,12 +348,20 @@ export function MergeConflictScenarioBuilderPage() {
               Live ConflictSandbox preview
             </h2>
             {document ? (
-              <ConflictSandbox
-                key={document.conflictScenario.fileContent}
-                baseBranchName={document.conflictScenario.baseBranchName}
-                featureBranchName={document.conflictScenario.featureBranchName}
-                initialContent={document.conflictScenario.fileContent}
-              />
+              <>
+                <ConflictSandbox
+                  key={document.conflictScenario.fileContent}
+                  baseBranchName={document.conflictScenario.baseBranchName}
+                  featureBranchName={document.conflictScenario.featureBranchName}
+                  initialContent={document.conflictScenario.fileContent}
+                />
+                <h3 className="mb-2 mt-5 text-sm font-black uppercase tracking-wider dark:text-[#f0ebe2]">
+                  Conflict markers
+                </h3>
+                <ConflictMarkerPreview
+                  content={document.conflictScenario.fileContent}
+                />
+              </>
             ) : (
               <div className="rounded-2xl border-4 border-dashed border-black/30 bg-surface-low p-10 text-center dark:bg-[#151411] dark:border-[#2e2924]">
                 <AlertCircle className="mx-auto mb-3 h-8 w-8 text-muted" />
