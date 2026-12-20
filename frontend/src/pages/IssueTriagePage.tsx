@@ -151,6 +151,193 @@ export function IssueTriagePage() {
           <span className="text-xs font-black uppercase tracking-wider text-slate-400">
             Scenario {scenarioIndex + 1} of {TRIAGE_SCENARIOS.length}
           </span>
+          <div className="flex gap-1">
+            {TRIAGE_SCENARIOS.map((_, i) => (
+              <div
+                key={i}
+                className={`w-6 h-2 rounded-full transition-colors ${
+                  i === scenarioIndex
+                    ? "bg-amber-500"
+                    : i < scenarioIndex
+                      ? "bg-slate-300 dark:bg-slate-700"
+                      : "bg-slate-100 dark:bg-slate-800"
+                }`}
+              />
+            ))}
+          </div>
+        </div>
+
+        {/* Issue Card */}
+        <div className="bg-white dark:bg-[#151411] border-2 border-black/10 dark:border-[#2E2924] rounded-2xl p-6 shadow-sm space-y-4">
+          <div className="flex items-start justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
+                <span className="bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded font-mono">
+                  #{scenario.id}
+                </span>
+                <span>opened by @{scenario.author}</span>
+              </div>
+              <h2 className="text-lg font-black text-slate-900 dark:text-white">
+                {scenario.title}
+              </h2>
+            </div>
+          </div>
+          <p className="text-sm text-slate-700 dark:text-slate-300 bg-[#FDFBF7] dark:bg-[#0E0D0B] p-4 rounded-xl border border-black/5 dark:border-white/5">
+            {scenario.body}
+          </p>
+        </div>
+
+        {/* Triage Decision Form */}
+        <div className="bg-white dark:bg-[#151411] border-2 border-black/10 dark:border-[#2E2924] rounded-2xl p-6 shadow-sm space-y-6">
+          <h3 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
+            <Filter className="w-4 h-4 text-amber-500" />
+            Your Triage Decision
+          </h3>
+
+          <div className="grid sm:grid-cols-2 gap-6">
+            {/* Issue Type */}
+            <div className="space-y-2">
+              <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">
+                1. Issue Type
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                {(['bug', 'feature', 'documentation', 'security'] as const).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    disabled={feedbackSubmitted}
+                    onClick={() => setSelectedType(t)}
+                    className={`px-3 py-2 text-xs font-bold rounded-xl border-2 text-left capitalize transition-all ${
+                      selectedType === t
+                        ? "border-amber-500 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200"
+                        : "border-slate-200 dark:border-slate-800 hover:border-slate-300"
+                    }`}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Severity */}
+            <div className="space-y-2">
+              <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">
+                2. Severity Level
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                {(['low', 'medium', 'high', 'critical'] as const).map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    disabled={feedbackSubmitted}
+                    onClick={() => setSelectedSeverity(s)}
+                    className={`px-3 py-2 text-xs font-bold rounded-xl border-2 text-left capitalize transition-all ${
+                      selectedSeverity === s
+                        ? "border-amber-500 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200"
+                        : "border-slate-200 dark:border-slate-800 hover:border-slate-300"
+                    }`}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Needs Repro Checkbox */}
+          <div className="pt-2">
+            <label className="flex items-center gap-3 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                disabled={feedbackSubmitted}
+                checked={needsInfoCheck}
+                onChange={(e) => setNeedsInfoCheck(e.target.checked)}
+                className="w-4 h-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+              />
+              <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                Needs more reproduction steps / information from author
+              </span>
+            </label>
+          </div>
+
+          {/* Submit / Next */}
+          <div className="pt-4 flex items-center justify-between border-t border-slate-100 dark:border-slate-800">
+            {!feedbackSubmitted ? (
+              <button
+                type="button"
+                onClick={handleSubmitTriage}
+                className="px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs uppercase tracking-wider transition-colors shadow-sm"
+              >
+                Submit Triage Decision
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleNextScenario}
+                className="px-6 py-2.5 rounded-xl bg-black dark:bg-white text-white dark:text-black font-bold text-xs uppercase tracking-wider transition-colors flex items-center gap-2"
+              >
+                Next Scenario
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Feedback Section */}
+        {feedbackSubmitted && (
+          <div className="bg-white dark:bg-[#151411] border-2 border-amber-500/30 rounded-2xl p-6 shadow-sm space-y-4 animate-in fade-in duration-300">
+            <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400 font-black text-sm uppercase tracking-wider">
+              <Lightbulb className="w-4 h-4" />
+              Maintainer Feedback & Explanation
+            </div>
+
+            <div className="grid sm:grid-cols-2 gap-4 text-xs font-medium">
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1">
+                <span className="text-slate-400 font-bold block">Your Answer vs Correct:</span>
+                <div className="flex items-center gap-2">
+                  <span className={selectedType === scenario.correctType ? "text-emerald-600 font-bold" : "text-rose-600 font-bold line-through"}>
+                    {selectedType || "none"}
+                  </span>
+                  <ArrowRight className="w-3 h-3 text-slate-400" />
+                  <span className="text-slate-900 dark:text-white font-bold">
+                    {scenario.correctType}
+                  </span>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1">
+                <span className="text-slate-400 font-bold block">Severity vs Correct:</span>
+                <div className="flex items-center gap-2">
+                  <span className={selectedSeverity === scenario.correctSeverity ? "text-emerald-600 font-bold" : "text-rose-600 font-bold line-through"}>
+                    {selectedSeverity || "none"}
+                  </span>
+                  <ArrowRight className="w-3 h-3 text-slate-400" />
+                  <span className="text-slate-900 dark:text-white font-bold">
+                    {scenario.correctSeverity}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              {scenario.explanation}
+            </p>
+
+            <div className="space-y-2 pt-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                <MessageSquare className="w-3.5 h-3.5" />
+                Recommended Maintainer Reply:
+              </span>
+              <div className="p-3 rounded-xl bg-[#FDFBF7] dark:bg-[#0E0D0B] border border-black/5 dark:border-white/5 font-mono text-xs text-slate-800 dark:text-slate-200">
+                {scenario.recommendedReply}
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
           <span className="text-xs font-mono text-slate-500">
             Real-world Open Source Triage
           </span>
