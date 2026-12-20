@@ -215,6 +215,8 @@ export async function loadGitCheatSheetMap(
   return cachedMap;
 }itCheatSheetMap;
   return cachedMap;
+}itCheatSheetMap;
+  return cachedMap;
 }
 
 /** Test helper — clear fetch cache */
