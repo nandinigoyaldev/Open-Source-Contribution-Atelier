@@ -232,7 +232,49 @@ export function buildPrChecklistTemplate(commitMessage: string): string {
 export const COMMIT_TYPE_HINTS: { type: CommitType; hint: string }[] = [
   {
     type: "feat",
-    hint: "A new feature or enhancement to the project",
+    hint: "A new feature for the user",
+  },
+  {
+    type: "fix",
+    hint: "A bug fix for the user",
+  },
+  {
+    type: "docs",
+    hint: "Documentation only changes",
+  },
+  {
+    type: "style",
+    hint: "Changes that do not affect the meaning of the code",
+  },
+  {
+    type: "refactor",
+    hint: "A code change that neither fixes a bug nor adds a feature",
+  },
+  {
+    type: "perf",
+    hint: "A code change that improves performance",
+  },
+  {
+    type: "test",
+    hint: "Adding missing tests or correcting existing tests",
+  },
+  {
+    type: "build",
+    hint: "Changes that affect the build system or external dependencies",
+  },
+  {
+    type: "ci",
+    hint: "Changes to CI configuration files and scripts",
+  },
+  {
+    type: "chore",
+    hint: "Other changes that don't modify src or test files",
+  },
+  {
+    type: "revert",
+    hint: "Reverts a previous commit",
+  },
+]; feature or enhancement to the project",
   },
 ];" }, for users" },
   { type: "fix", hint: "A bug fix" },

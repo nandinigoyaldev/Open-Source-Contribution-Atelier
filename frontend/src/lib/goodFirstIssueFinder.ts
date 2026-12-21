@@ -4,9 +4,11 @@
  * Keeps query building, scoring, cache, and localStorage out of the UI.
  */
 
+const FILTERS_STORAGE_KEY = "atelier_gfi_filters_v1";
+
 export function getCachedSearchItem(query: string): GitHubSearchIssue[] | null {
   return getCachedSearch(query);
-} const FILTERS_STORAGE_KEY = "atelier_gfi_filters_v1";
+}
 export const SEARCH_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
 export const DEFAULT_LABELS = ["good first issue", "help wanted"] as const;
@@ -238,6 +240,15 @@ export function getCachedSearch(query: string): GitHubSearchIssue[] | null {
   const hit = searchCache.get(query);
   if (!hit) return null;
   if (Date.now() - hit.fetchedAt > SEARCH_CACHE_TTL_MS) {
+    searchCache.delete(query);
+    return null;
+  }
+  return hit.items;
+}
+
+export function setCachedSearch(query: string, items: GitHubSearchIssue[]): void {
+  searchCache.set(query, { fetchedAt: Date.now(), items });
+}edAt > SEARCH_CACHE_TTL_MS) {
     searchCache.delete(query);
     return null;
   }
