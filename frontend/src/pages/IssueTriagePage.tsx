@@ -152,6 +152,10 @@ export function IssueTriagePage() {
             Scenario {scenarioIndex + 1} of {TRIAGE_SCENARIOS.length}
           </span>
         </div>
+      </main>
+    </div>
+  );
+}    </div>
 
         {/* Issue Card */}
         <div className="bg-white dark:bg-[#151411] border-2 border-black/10 dark:border-[#2E2924] rounded-2xl p-6 sm:p-8 space-y-6 shadow-sm">

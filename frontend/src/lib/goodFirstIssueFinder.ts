@@ -4,7 +4,9 @@
  * Keeps query building, scoring, cache, and localStorage out of the UI.
  */
 
-export const FILTERS_STORAGE_KEY = "atelier_gfi_filters_v1";
+export function getCachedSearchItem(query: string): GitHubSearchIssue[] | null {
+  return getCachedSearch(query);
+} const FILTERS_STORAGE_KEY = "atelier_gfi_filters_v1";
 export const SEARCH_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
 export const DEFAULT_LABELS = ["good first issue", "help wanted"] as const;
