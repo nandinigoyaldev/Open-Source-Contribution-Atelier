@@ -179,7 +179,10 @@ describe("resolveOperationRefs (Issue #3075)", () => {
   });
 
   it("returns the same operation when there are no components", () => {
-    expect(resolveOperationRefs(operation, undefined)).toEqual(operation);
+    expect(resolveOperationRefs(operation, undefined)).toBe(operation);
+    expect(resolveOperationRefs(undefined, components)).toBeUndefined();
+  });
+});on, undefined)).toEqual(operation);
     expect(resolveOperationRefs(undefined, components)).toBeUndefined();
   });
 });on), "operation");
