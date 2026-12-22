@@ -255,6 +255,15 @@ export function cacheSearch(query: string, items: GitHubSearchIssue[]): void {
   return hit.items;
 }
 
+export function cacheSearch(query: string, items: GitHubSearchIssue[]): void {
+  searchCache.set(query, { fetchedAt: Date.now(), items });
+}hedAt > SEARCH_CACHE_TTL_MS) {
+    searchCache.delete(query);
+    return null;
+  }
+  return hit.items;
+}
+
 export function setCachedSearch(query: string, items: GitHubSearchIssue[]): void {
   searchCache.set(query, { fetchedAt: Date.now(), items });
 }edAt > SEARCH_CACHE_TTL_MS) {

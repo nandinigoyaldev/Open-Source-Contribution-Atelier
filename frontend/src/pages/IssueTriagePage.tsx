@@ -153,6 +153,110 @@ export function IssueTriagePage() {
           </span>
         </div>
 
+        <div className="bg-white dark:bg-[#151411] border-2 border-black/10 dark:border-[#2E2924] rounded-2xl p-6 sm:p-8 space-y-6 shadow-sm">
+          <div>
+            <div className="flex items-center gap-2 mb-2">
+              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                @{scenario.author}
+              </span>
+            </div>
+            <h2 className="text-xl font-black mb-2">{scenario.title}</h2>
+            <p className="text-sm text-slate-600 dark:text-slate-400 bg-[#FDFBF7] dark:bg-[#0E0D0B] p-4 rounded-xl border border-black/5">
+              {scenario.body}
+            </p>
+          </div>
+
+          <div className="space-y-4 pt-4 border-t border-black/5 dark:border-[#2E2924]">
+            <h3 className="text-xs font-black uppercase tracking-wider text-slate-500">
+              Your Triage Diagnosis
+            </h3>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold mb-1.5">Issue Type</label>
+                <select
+                  value={selectedType}
+                  onChange={(e) => setSelectedType(e.target.value)}
+                  disabled={feedbackSubmitted}
+                  className="w-full text-sm font-medium bg-[#FDFBF7] dark:bg-[#0E0D0B] border-2 border-black/10 dark:border-[#2E2924] rounded-xl p-2.5"
+                >
+                  <option value="">Select type...</option>
+                  <option value="bug">Bug</option>
+                  <option value="feature">Feature</option>
+                  <option value="documentation">Documentation</option>
+                  <option value="security">Security</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold mb-1.5">Severity</label>
+                <select
+                  value={selectedSeverity}
+                  onChange={(e) => setSelectedSeverity(e.target.value)}
+                  disabled={feedbackSubmitted}
+                  className="w-full text-sm font-medium bg-[#FDFBF7] dark:bg-[#0E0D0B] border-2 border-black/10 dark:border-[#2E2924] rounded-xl p-2.5"
+                >
+                  <option value="">Select severity...</option>
+                  <option value="low">Low</option>
+                  <option value="medium">Medium</option>
+                  <option value="high">High</option>
+                  <option value="critical">Critical</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 pt-2">
+              <input
+                type="checkbox"
+                id="needsInfo"
+                checked={needsInfoCheck}
+                onChange={(e) => setNeedsInfoCheck(e.target.checked)}
+                disabled={feedbackSubmitted}
+                className="w-4 h-4 rounded border-black/20"
+              />
+              <label htmlFor="needsInfo" className="text-xs font-bold">
+                Needs more reproduction info / clarification from author
+              </label>
+            </div>
+
+            {!feedbackSubmitted ? (
+              <button
+                onClick={handleSubmitTriage}
+                className="w-full mt-4 bg-black dark:bg-white text-white dark:text-black font-bold text-sm py-3 rounded-xl flex items-center justify-center gap-2 hover:opacity-90 transition-opacity"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                Submit Triage
+              </button>
+            ) : (
+              <div className="mt-6 space-y-4 p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900">
+                <div className="flex items-center gap-2 font-bold text-sm text-amber-900 dark:text-amber-300">
+                  <Lightbulb className="w-4 h-4" />
+                  Maintainer Explanation
+                </div>
+                <p className="text-xs text-amber-800 dark:text-amber-400">
+                  {scenario.explanation}
+                </p>
+                <div className="pt-2">
+                  <span className="text-xs font-bold text-slate-500 uppercase">Recommended Reply:</span>
+                  <p className="text-xs font-mono bg-white dark:bg-[#151411] p-3 rounded-lg border border-amber-200 mt-1">
+                    {scenario.recommendedReply}
+                  </p>
+                </div>
+                <button
+                  onClick={handleNextScenario}
+                  className="w-full mt-4 bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm py-3 rounded-xl flex items-center justify-center gap-2 transition-colors"
+                >
+                  Next Scenario <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}    </div>
+
         {/* Issue Card */}
         <div className="bg-white dark:bg-[#151411] border-2 border-black/10 dark:border-[#2E2924] rounded-xl p-6 space-y-4">
           <div className="flex items-center justify-between">
