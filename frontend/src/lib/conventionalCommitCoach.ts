@@ -232,7 +232,9 @@ export function buildPrChecklistTemplate(commitMessage: string): string {
 export const COMMIT_TYPE_HINTS: { type: CommitType; hint: string }[] = [
   {
     type: "feat",
-    hint: "A new feature for users",
+    hint: "A new feature for the user",
+  },
+]; feature for users",
   },
   {
     type: "fix",

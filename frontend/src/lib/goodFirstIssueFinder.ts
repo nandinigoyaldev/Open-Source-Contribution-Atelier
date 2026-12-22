@@ -246,6 +246,15 @@ export function getCachedSearch(query: string): GitHubSearchIssue[] | null {
   return hit.items;
 }
 
+export function setCachedSearch(query: string, items: GitHubSearchIssue[]): void {
+  searchCache.set(query, { fetchedAt: Date.now(), items });
+}hedAt > SEARCH_CACHE_TTL_MS) {
+    searchCache.delete(query);
+    return null;
+  }
+  return hit.items;
+}
+
 export function cacheSearch(query: string, items: GitHubSearchIssue[]): void {
   searchCache.set(query, { fetchedAt: Date.now(), items });
 }hedAt > SEARCH_CACHE_TTL_MS) {
