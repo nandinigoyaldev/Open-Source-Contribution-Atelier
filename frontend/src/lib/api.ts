@@ -10,6 +10,7 @@ import {
   createApiError,
   isAuthExpiredApiError,
   isRetryableApiError,
+  markRetriesHandled,
 } from "./apiErrors";
 
 let refreshPromise: Promise<string | null> | null = null;
@@ -156,7 +157,13 @@ export async function fetchApi<T = any>(
   endpoint: string,
   options: RequestOptions = {},
 ): Promise<T> {
-  return (await fetchApiRaw(endpoint, options)) as T;
+  try {
+    return (await fetchApiRaw(endpoint, options)) as T;
+  } catch (error) {
+    // Retries happen in here, so React Query must not add its own on top.
+    markRetriesHandled(error);
+    throw error;
+  }
 }
 
 async function fetchApiRaw(
