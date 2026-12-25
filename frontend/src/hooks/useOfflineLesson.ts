@@ -16,8 +16,10 @@
  *  - isCached       : boolean — whether this slug exists in the local cache
  */
 import { useCallback, useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useNetworkStatus } from "../context/useNetworkStatus";
 import { Lesson, fetchLessonContent } from "../lib/lessons";
+import { lessonContentQueryKey } from "./useLessonPrefetch";
 
 type ContentSource = "network" | "cache" | "fallback";
 
@@ -34,6 +36,7 @@ export function useOfflineLesson(
   lesson: Lesson | undefined,
 ): UseOfflineLessonResult {
   const { isOnline } = useNetworkStatus();
+  const queryClient = useQueryClient();
   const [markdown, setMarkdown] = useState("");
   const [source, setSource] = useState<ContentSource>("network");
   const [isLoading, setIsLoading] = useState(false);
@@ -58,6 +61,21 @@ export function useOfflineLesson(
       if (!cancelled) setError(null);
 
       try {
+        // 0. Serve from React Query prefetch cache immediately when available
+        if (!forceNetwork) {
+          const prefetched = queryClient.getQueryData<string>(
+            lessonContentQueryKey(l.slug),
+          );
+          if (typeof prefetched === "string" && prefetched.length > 0) {
+            if (!cancelled) {
+              setMarkdown(prefetched);
+              setSource("cache");
+              setIsCached(true);
+            }
+            return;
+          }
+        }
+
         // 1. Check Cache Storage API
         const cache = await caches.open("content-runtime-cache");
         const cachePath = l.filePath ? `/content/${l.filePath}` : null;
