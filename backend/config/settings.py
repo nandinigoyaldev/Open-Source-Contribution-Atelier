@@ -1685,7 +1685,15 @@ CELERY_BEAT_SCHEDULE = {
         "task": "core.reap_orphan_db_connections",
         "schedule": 60.0,
     },
+    "purge-expired-notes": {
+        "task": "notes.purge_expired_notes",
+        "schedule": crontab(minute=15, hour=3),
+    },
 }
+
+NOTE_SOFT_DELETE_RETENTION_DAYS = int(
+    os.getenv("NOTE_SOFT_DELETE_RETENTION_DAYS", "30")
+)
 
 # Plugin hook sandbox (apps.plugins.sandbox). Off by default: hooks run
 # in-process. When enabled, hooks run in a subprocess with the limits below;
