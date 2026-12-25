@@ -8,7 +8,10 @@ from rest_framework.views import APIView
 from .services import AiTutorService
 from .throttles import (
     AiTutorRateThrottle,
+    add_message_quota_headers,
     add_token_budget_headers,
+    consume_daily_message_quota,
+    message_quota_exceeded_response,
     token_budget_exceeded_response,
 )
 from .token_budget import get_budget_status
@@ -103,10 +106,14 @@ class TutorAskView(APIView):
             )
 
         # 'ask' is the only action that can reach the LLM router, so the daily
-        # token budget is checked here, before any provider is called.
+        # token budget and daily message quota are checked here before any provider is called.
         budget = get_budget_status(request.user)
         if budget.exhausted:
             return token_budget_exceeded_response(budget)
+
+        quota = consume_daily_message_quota(request.user)
+        if not quota.allowed:
+            return message_quota_exceeded_response(quota)
 
         if not stream:
             answer = AiTutorService.get_response(
@@ -116,8 +123,16 @@ class TutorAskView(APIView):
                 tutor_context=tutor_context,
                 user=request.user,
             )
-            return add_token_budget_headers(
-                Response({"answer": answer}, status=status.HTTP_200_OK), budget
+            resp = Response(
+                {
+                    "answer": answer,
+                    "quota_remaining": quota.remaining,
+                    "quota_reset_at": quota.reset_at.isoformat().replace("+00:00", "Z"),
+                },
+                status=status.HTTP_200_OK,
+            )
+            return add_message_quota_headers(
+                add_token_budget_headers(resp, budget), quota
             )
 
         stream_generator = AiTutorService.get_streaming_response(
@@ -128,12 +143,15 @@ class TutorAskView(APIView):
             user=request.user,
         )
 
-        return add_token_budget_headers(
-            StreamingHttpResponse(
-                stream_generator,
-                content_type="text/event-stream",
+        return add_message_quota_headers(
+            add_token_budget_headers(
+                StreamingHttpResponse(
+                    stream_generator,
+                    content_type="text/event-stream",
+                ),
+                budget,
             ),
-            budget,
+            quota,
         )
 
 
