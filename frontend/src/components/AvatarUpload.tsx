@@ -1,6 +1,7 @@
 import React, { useState, useRef } from "react";
 import { fetchApi } from "../lib/api";
 import { useAuth } from "../features/auth/AuthContext";
+import { AvatarCropModal } from "./ui/AvatarCropModal";
 import "./AvatarUpload.css";
 
 interface AvatarUploadProps {
@@ -13,6 +14,7 @@ export function AvatarUpload({
   onAvatarUpdate,
 }: AvatarUploadProps) {
   const [preview, setPreview] = useState<string | null>(currentAvatar || null);
+  const [pendingCropFile, setPendingCropFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -31,16 +33,21 @@ export function AvatarUpload({
     }
 
     setError(null);
+    setPendingCropFile(file);
+  };
+
+  const handleCropConfirm = async (croppedFile: File) => {
+    setPendingCropFile(null);
     setIsUploading(true);
 
     const reader = new FileReader();
     reader.onload = () => {
       setPreview(reader.result as string);
     };
-    reader.readAsDataURL(file);
+    reader.readAsDataURL(croppedFile);
 
     const formData = new FormData();
-    formData.append("avatar", file);
+    formData.append("avatar", croppedFile);
 
     try {
       const response = await fetchApi("/accounts/profile/avatar/", {
@@ -117,6 +124,19 @@ export function AvatarUpload({
       />
 
       {error && <p className="avatar-error">{error}</p>}
+
+      {pendingCropFile && (
+        <AvatarCropModal
+          file={pendingCropFile}
+          onConfirm={handleCropConfirm}
+          onCancel={() => {
+            setPendingCropFile(null);
+            if (fileInputRef.current) {
+              fileInputRef.current.value = "";
+            }
+          }}
+        />
+      )}
 
       <div className="avatar-actions">
         <button

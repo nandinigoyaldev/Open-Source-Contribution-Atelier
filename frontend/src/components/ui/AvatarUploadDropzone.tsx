@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { UploadCloud, X } from "lucide-react";
 import { useToast } from "../../features/ui/ToastContext";
 import { getMediaUrl } from "../../lib/api";
+import { AvatarCropModal } from "./AvatarCropModal";
 
 interface AvatarUploadDropzoneProps {
   currentAvatarUrl?: string | null;
@@ -13,6 +14,7 @@ export function AvatarUploadDropzone({
   onFileSelect,
 }: AvatarUploadDropzoneProps) {
   const [dragActive, setDragActive] = useState(false);
+  const [pendingCropFile, setPendingCropFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(
     getMediaUrl(currentAvatarUrl) || null,
   );
@@ -63,9 +65,14 @@ export function AvatarUploadDropzone({
       return;
     }
 
-    const url = URL.createObjectURL(file);
+    setPendingCropFile(file);
+  };
+
+  const handleCropConfirm = (croppedFile: File) => {
+    setPendingCropFile(null);
+    const url = URL.createObjectURL(croppedFile);
     setPreviewUrl(url);
-    onFileSelect(file);
+    onFileSelect(croppedFile);
   };
 
   const clearImage = (e: React.MouseEvent) => {
@@ -140,6 +147,19 @@ export function AvatarUploadDropzone({
           </div>
         )}
       </div>
+
+      {pendingCropFile && (
+        <AvatarCropModal
+          file={pendingCropFile}
+          onConfirm={handleCropConfirm}
+          onCancel={() => {
+            setPendingCropFile(null);
+            if (inputRef.current) {
+              inputRef.current.value = "";
+            }
+          }}
+        />
+      )}
     </div>
   );
 }
