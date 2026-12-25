@@ -6,6 +6,7 @@ import { MobileBottomNav } from "./MobileBottomNav";
 import { BadgeToastNotifier } from "../ui/BadgeToastNotifier";
 import { SessionTracker } from "../ui/SessionTracker";
 import { useAuth } from "../../features/auth/AuthContext";
+import { RouteErrorBoundary } from "../ui/RouteErrorBoundary";
 
 export function AppLayout() {
   const location = useLocation();
@@ -48,7 +49,9 @@ export function AppLayout() {
                   : "max-w-7xl mx-auto w-full min-w-0"
               }
             >
-              <Outlet />
+              <RouteErrorBoundary>
+                <Outlet />
+              </RouteErrorBoundary>
             </div>
           </main>
         </div>
