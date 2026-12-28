@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { useLessonPrefetch } from "../../hooks/useLessonPrefetch";
 
 type RecentlyViewedLesson = {
   slug: string;
@@ -31,6 +32,7 @@ function safeParseSessionValue(raw: string | null): RecentlyViewedLesson[] {
 
 export function RecentlyViewedLessonsWidget() {
   const [items, setItems] = useState<RecentlyViewedLesson[]>([]);
+  const { getPrefetchProps } = useLessonPrefetch();
 
   useEffect(() => {
     setItems(
@@ -57,6 +59,7 @@ export function RecentlyViewedLessonsWidget() {
           <Link
             key={l.slug}
             to={`/lessons/${l.slug}`}
+            {...getPrefetchProps(l.slug)}
             className="w-full block p-2 rounded-lg border-2 border-transparent hover:border-black/20 hover:bg-surface-lowest dark:hover:bg-[#151411] text-xs font-bold truncate"
             title={l.title}
           >
