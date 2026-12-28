@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Copy, Check, Eye, EyeOff } from "lucide-react";
+import { evaluateContrast } from "./colorUtils";
 import type { PaletteColor } from "./types";
 
 interface PaletteDisplayProps {
@@ -61,6 +62,59 @@ function ColorSwatch({
         <span className="font-mono text-[9px] text-muted dark:text-[#9b8f80]">
           hsl({color.hsl.h}, {color.hsl.s}%, {color.hsl.l}%)
         </span>
+        {(() => {
+          const light = evaluateContrast(color.hex, "#ffffff");
+          const dark = evaluateContrast(color.hex, "#000000");
+          const badgeClass = (pass: boolean) =>
+            pass
+              ? "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300"
+              : "bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400 line-through";
+
+          return (
+            <div className="mt-1.5 flex flex-col gap-1 text-[9px] font-bold">
+              <div
+                className="flex items-center justify-between gap-1"
+                title={`On light (#ffffff): ${light.ratio}:1`}
+              >
+                <span className="text-muted dark:text-[#9b8f80]">Light</span>
+                <div className="flex gap-1">
+                  <span
+                    title={`Light (#ffffff) contrast ratio: ${light.ratio}:1 (AA requires 4.5:1)`}
+                    className={`rounded px-1 py-0.5 ${badgeClass(light.aa)}`}
+                  >
+                    AA
+                  </span>
+                  <span
+                    title={`Light (#ffffff) contrast ratio: ${light.ratio}:1 (AAA requires 7:1)`}
+                    className={`rounded px-1 py-0.5 ${badgeClass(light.aaa)}`}
+                  >
+                    AAA
+                  </span>
+                </div>
+              </div>
+              <div
+                className="flex items-center justify-between gap-1"
+                title={`On dark (#000000): ${dark.ratio}:1`}
+              >
+                <span className="text-muted dark:text-[#9b8f80]">Dark</span>
+                <div className="flex gap-1">
+                  <span
+                    title={`Dark (#000000) contrast ratio: ${dark.ratio}:1 (AA requires 4.5:1)`}
+                    className={`rounded px-1 py-0.5 ${badgeClass(dark.aa)}`}
+                  >
+                    AA
+                  </span>
+                  <span
+                    title={`Dark (#000000) contrast ratio: ${dark.ratio}:1 (AAA requires 7:1)`}
+                    className={`rounded px-1 py-0.5 ${badgeClass(dark.aaa)}`}
+                  >
+                    AAA
+                  </span>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </div>
     </div>
   );
