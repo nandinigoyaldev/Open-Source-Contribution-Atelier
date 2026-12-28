@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
   History,
@@ -195,7 +195,7 @@ export function SideNav() {
       onScroll={() => setTooltip(null)}
       className={`hidden lg:flex flex-col ${
         collapsed ? "w-16" : "w-[220px]"
-      } transition-[width] duration-200 ease-in-out motion-reduce:transition-none border-r-2 border-slate-200 dark:border-[#2E2924] bg-white dark:bg-[#0f0e0c] h-screen sticky top-0 overflow-y-auto overflow-x-hidden flex-shrink-0`}
+      } transition-[width] duration-200 ease-in-out motion-reduce:transition-none border-e-2 border-slate-200 dark:border-[#2E2924] bg-white dark:bg-[#0f0e0c] h-screen sticky top-0 overflow-y-auto overflow-x-hidden flex-shrink-0`}
     >
       {/* Logo */}
       <div
@@ -250,7 +250,7 @@ export function SideNav() {
                   }`}
                 >
                   <Icon size={18} />
-                  <span className={collapsed ? "sr-only" : "flex-1 text-left"}>
+                  <span className={collapsed ? "sr-only" : "flex-1 text-start"}>
                     {entry.label}
                   </span>
                   {!collapsed && (
@@ -263,7 +263,7 @@ export function SideNav() {
                 {open && (
                   <div
                     className={`border-slate-200 dark:border-[#2E2924] mt-1 mb-2 space-y-0.5 ${
-                      collapsed ? "border-y-2 py-1" : "ml-3 pl-3 border-l-2"
+                      collapsed ? "border-y-2 py-1" : "ms-3 ps-3 border-s-2"
                     }`}
                   >
                     {entry.items.map((item) => {

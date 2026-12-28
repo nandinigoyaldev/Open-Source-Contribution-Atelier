@@ -1,4 +1,4 @@
-import React from "react";
+﻿import React from "react";
 import { Flame, Trophy, Award, CheckCircle2, Milestone } from "lucide-react";
 
 export interface StreakMilestone {
@@ -80,7 +80,7 @@ export const StreakMilestoneProgressBar: React.FC<StreakMilestoneProgressBarProp
           className="h-4 w-full bg-gray-100 dark:bg-slate-800 border-2 border-black rounded-full overflow-hidden"
         >
           <div
-            className="h-full bg-gradient-to-r from-amber-400 via-orange-500 to-red-500 border-r-2 border-black transition-all duration-500"
+            className="h-full bg-gradient-to-r from-amber-400 via-orange-500 to-red-500 border-e-2 border-black transition-all duration-500"
             style={{ width: `${progressPercent}%` }}
           />
         </div>
