@@ -267,3 +267,16 @@ export function isRetryableApiError(error: unknown): boolean {
 export function isAuthExpiredApiError(error: unknown): boolean {
   return error instanceof ApiError && error.authExpired;
 }
+
+/** Errors from requests that already went through `fetchApi`'s retry policy. */
+const retriesHandled = new WeakSet<object>();
+
+export function markRetriesHandled(error: unknown): void {
+  if (error && typeof error === "object") retriesHandled.add(error);
+}
+
+export function wereRetriesHandled(error: unknown): boolean {
+  return (
+    typeof error === "object" && error !== null && retriesHandled.has(error)
+  );
+}
