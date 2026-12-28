@@ -831,6 +831,10 @@ LLM_MODEL = os.getenv("LLM_MODEL", "gpt-3.5-turbo")
 # Admins can set per-user overrides and shared organization pools in the admin.
 AI_TUTOR_FREE_DAILY_TOKENS = int(os.getenv("AI_TUTOR_FREE_DAILY_TOKENS", "10000"))
 AI_TUTOR_PREMIUM_DAILY_TOKENS = int(os.getenv("AI_TUTOR_PREMIUM_DAILY_TOKENS", "50000"))
+AI_TUTOR_FREE_DAILY_MESSAGES = int(os.getenv("AI_TUTOR_FREE_DAILY_MESSAGES", "50"))
+AI_TUTOR_PREMIUM_DAILY_MESSAGES = int(
+    os.getenv("AI_TUTOR_PREMIUM_DAILY_MESSAGES", "250")
+)
 # Responses carry X-AI-Token-Budget-Warning from this share of the budget on.
 AI_TUTOR_TOKEN_WARNING_PERCENT = int(os.getenv("AI_TUTOR_TOKEN_WARNING_PERCENT", "90"))
 # None: write each request's tokens straight to the ledger only when the cache is
