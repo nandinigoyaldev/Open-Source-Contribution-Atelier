@@ -1,0 +1,21 @@
+﻿<!doctype html>
+<html lang="en">
+  <body style="font-family: sans-serif; color: #111827; line-height: 1.5;">
+    <h2>Security Alert: Your Account Has Been Temporarily Locked</h2>
+    <p>Hi {{ user_name }},</p>
+    <p>
+      We detected repeated failed sign-in attempts on your account. For your security,
+      your account is temporarily locked until <strong>{{ unlock_time }}</strong>.
+    </p>
+    <p>
+      If you forgot your password, you can reset it here:
+      <a href="{{ reset_url }}">{{ reset_url }}</a>
+    </p>
+    <p>
+      <strong>Did not attempt this login?</strong> Someone else may be trying to access
+      your account. We recommend resetting your password right away and enabling
+      strong, unique credentials.
+    </p>
+    <p>— Open Source Contribution Atelier Security Team</p>
+  </body>
+</html>
