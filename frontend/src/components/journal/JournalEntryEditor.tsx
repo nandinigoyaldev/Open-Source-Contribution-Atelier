@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import {
+  DEFAULT_JOURNAL_TAGS,
   JOURNAL_TEXT_FIELDS,
   JournalConflictError,
   draftFromEntry,
@@ -38,6 +39,13 @@ export function JournalEntryEditor({ entryId }: JournalEntryEditorProps) {
   const [status, setStatus] = useState<Status>("loading");
   const [error, setError] = useState("");
   const [conflict, setConflict] = useState<JournalEntry | null>(null);
+  const [tagInput, setTagInput] = useState("");
+  const [tagAutocomplete, setTagAutocomplete] = useState<{
+    field: JournalTextField;
+    query: string;
+    startIndex: number;
+    endIndex: number;
+  } | null>(null);
   const conflictRef = useRef<HTMLElement>(null);
   const conflictTitleId = useId();
   const conflictTextId = useId();
@@ -183,8 +191,51 @@ export function JournalEntryEditor({ entryId }: JournalEntryEditorProps) {
           setDraft((current) =>
             current ? { ...current, [field]: next } : current,
           );
+
+        const handleTextareaChange = (
+          event: React.ChangeEvent<HTMLTextAreaElement>,
+        ) => {
+          const next = event.target.value;
+          update(next);
+          const cursor = event.target.selectionStart ?? next.length;
+          const textBeforeCursor = next.slice(0, cursor);
+          const match = textBeforeCursor.match(/#([a-zA-Z0-9_-]*)$/);
+          if (match) {
+            setTagAutocomplete({
+              field,
+              query: match[1].toLowerCase(),
+              startIndex: cursor - match[0].length,
+              endIndex: cursor,
+            });
+          } else if (tagAutocomplete?.field === field) {
+            setTagAutocomplete(null);
+          }
+        };
+
+        const applyTagSuggestion = (tag: string) => {
+          if (!tagAutocomplete) return;
+          const before = value.slice(0, tagAutocomplete.startIndex);
+          const after = value.slice(tagAutocomplete.endIndex);
+          const nextText = `${before}#${tag} ${after}`;
+          setDraft((current) => {
+            if (!current) return current;
+            const nextTags = current.tags.includes(tag)
+              ? current.tags
+              : [...current.tags, tag];
+            return { ...current, [field]: nextText, tags: nextTags };
+          });
+          setTagAutocomplete(null);
+        };
+
+        const availableSuggestions =
+          tagAutocomplete?.field === field
+            ? Array.from(new Set([...DEFAULT_JOURNAL_TAGS, ...draft.tags]))
+                .filter((t) => t.includes(tagAutocomplete.query))
+                .slice(0, 6)
+            : [];
+
         return (
-          <div key={field} className="flex flex-col gap-1">
+          <div key={field} className="relative flex flex-col gap-1">
             <label htmlFor={inputId} className="font-bold">
               {FIELD_LABELS[field]}
             </label>
@@ -197,18 +248,113 @@ export function JournalEntryEditor({ entryId }: JournalEntryEditorProps) {
                 className="rounded-lg border-2 border-black/20 p-2"
               />
             ) : (
-              <textarea
-                id={inputId}
-                value={value}
-                disabled={saving}
-                rows={field === "what_i_learned" ? 5 : 3}
-                onChange={(event) => update(event.target.value)}
-                className="rounded-lg border-2 border-black/20 p-2"
-              />
+              <>
+                <textarea
+                  id={inputId}
+                  value={value}
+                  disabled={saving}
+                  rows={field === "what_i_learned" ? 5 : 3}
+                  onChange={handleTextareaChange}
+                  className="rounded-lg border-2 border-black/20 p-2"
+                />
+                {availableSuggestions.length > 0 && (
+                  <ul
+                    role="listbox"
+                    aria-label="Tag suggestions"
+                    className="z-10 mt-1 max-h-40 overflow-y-auto rounded-lg border border-black/20 bg-white shadow-md dark:border-gray-700 dark:bg-gray-900"
+                  >
+                    {availableSuggestions.map((tag) => (
+                      <li key={tag}>
+                        <button
+                          type="button"
+                          onClick={() => applyTagSuggestion(tag)}
+                          className="w-full px-3 py-1.5 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-800"
+                        >
+                          #{tag}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
             )}
           </div>
         );
       })}
+
+      <div className="flex flex-col gap-2">
+        <span className="font-bold">Tags</span>
+        <div className="flex flex-wrap gap-2">
+          {draft.tags.map((tag) => (
+            <span
+              key={tag}
+              className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-800 dark:bg-gray-800 dark:text-gray-200"
+            >
+              #{tag}
+              <button
+                type="button"
+                aria-label={`Remove tag ${tag}`}
+                disabled={saving}
+                onClick={() =>
+                  setDraft((current) =>
+                    current
+                      ? {
+                          ...current,
+                          tags: current.tags.filter((t) => t !== tag),
+                        }
+                      : current,
+                  )
+                }
+                className="ml-1 text-gray-500 hover:text-gray-900 dark:hover:text-white"
+              >
+                ×
+              </button>
+            </span>
+          ))}
+        </div>
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={tagInput}
+            disabled={saving}
+            placeholder="Add a tag (e.g. python)"
+            onChange={(event) => setTagInput(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                const normalized = tagInput.trim().replace(/^#/, "").toLowerCase();
+                if (normalized && !draft.tags.includes(normalized)) {
+                  setDraft((current) =>
+                    current
+                      ? { ...current, tags: [...current.tags, normalized] }
+                      : current,
+                  );
+                }
+                setTagInput("");
+              }
+            }}
+            className="rounded-lg border-2 border-black/20 px-3 py-1.5 text-sm"
+          />
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => {
+              const normalized = tagInput.trim().replace(/^#/, "").toLowerCase();
+              if (normalized && !draft.tags.includes(normalized)) {
+                setDraft((current) =>
+                  current
+                    ? { ...current, tags: [...current.tags, normalized] }
+                    : current,
+                );
+              }
+              setTagInput("");
+            }}
+            className="rounded-lg border-2 border-black/20 px-3 py-1.5 text-sm font-bold"
+          >
+            Add tag
+          </button>
+        </div>
+      </div>
 
       <div className="flex items-center gap-3">
         <button

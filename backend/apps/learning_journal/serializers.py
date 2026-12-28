@@ -68,6 +68,20 @@ class JournalEntrySerializer(serializers.ModelSerializer):
     def get_comments_count(self, obj):
         return obj.comments.count()
 
+    def validate_tags(self, value):
+        if not isinstance(value, list):
+            raise serializers.ValidationError("Tags must be a list of strings.")
+        normalized = []
+        seen = set()
+        for raw in value:
+            if not isinstance(raw, str):
+                continue
+            tag = raw.strip().lstrip("#").lower()
+            if tag and tag not in seen:
+                seen.add(tag)
+                normalized.append(tag)
+        return normalized
+
 
 class JournalCommentSerializer(serializers.ModelSerializer):
     username = serializers.CharField(
