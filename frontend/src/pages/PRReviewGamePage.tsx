@@ -1,4 +1,8 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import {
+  calculateRoundScore,
+  type RoundResult,
+} from "../lib/prReviewScoring";
 import { CodeDiffViewer } from "../components/ui/CodeDiffViewer";
 import { Check, X, MessageSquare, Trophy } from "lucide-react";
 import toast from "react-hot-toast";
@@ -42,19 +46,50 @@ export function PRReviewGamePage() {
   const [currentLevel, setCurrentLevel] = useState(0);
   const [score, setScore] = useState(0);
   const [gameOver, setGameOver] = useState(false);
+  const [roundSeconds, setRoundSeconds] = useState(0);
+  const [roundResults, setRoundResults] = useState<RoundResult[]>([]);
+
+  useEffect(() => {
+    if (gameOver) return;
+
+    const tick = () => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      setRoundSeconds((prev) => prev + 1);
+    };
+
+    const intervalId = window.setInterval(tick, 1000);
+    return () => window.clearInterval(intervalId);
+  }, [gameOver, currentLevel]);
 
   const handleAction = (action: "approve" | "request_changes" | "comment") => {
     const level = LEVELS[currentLevel];
+    const isCorrect = action === level.correctAction;
+    const roundScore = calculateRoundScore(isCorrect, roundSeconds);
 
-    if (action === level.correctAction) {
+    if (isCorrect) {
       toast.success(level.feedback, { duration: 4000 });
-      setScore(score + 100);
+      setScore((prev) => prev + roundScore);
     } else {
       toast.error(
         `Not quite! The best action was to ${level.correctAction.replace("_", " ")}.`,
         { duration: 4000 },
       );
     }
+
+    setRoundResults((prev) => [
+      ...prev,
+      {
+        levelId: level.id,
+        title: level.title,
+        elapsedSeconds: roundSeconds,
+        correct: isCorrect,
+        expectedAction: level.correctAction,
+        chosenAction: action,
+        missedFinding: isCorrect ? null : level.feedback,
+      },
+    ]);
+
+    setRoundSeconds(0);
 
     if (currentLevel < LEVELS.length - 1) {
       setCurrentLevel(currentLevel + 1);
@@ -66,6 +101,8 @@ export function PRReviewGamePage() {
   const resetGame = () => {
     setCurrentLevel(0);
     setScore(0);
+    setRoundSeconds(0);
+    setRoundResults([]);
     setGameOver(false);
   };
 
@@ -86,9 +123,17 @@ export function PRReviewGamePage() {
           Score: <span className="text-primary">{score}</span>
         </span>
         {!gameOver && (
-          <span className="font-bold text-lg dark:text-[#f0ebe2]">
-            Level {currentLevel + 1} of {LEVELS.length}
-          </span>
+          <div className="flex items-center gap-4">
+            <span
+              aria-label="Round timer"
+              className="font-mono font-bold text-sm px-2.5 py-1 rounded-lg bg-black/5 dark:bg-white/10 dark:text-[#f0ebe2]"
+            >
+              Time: {roundSeconds}s
+            </span>
+            <span className="font-bold text-lg dark:text-[#f0ebe2]">
+              Level {currentLevel + 1} of {LEVELS.length}
+            </span>
+          </div>
         )}
       </div>
 
@@ -156,8 +201,43 @@ export function PRReviewGamePage() {
           <p className="text-xl text-muted dark:text-[#c4bbae]">
             Your final review score is{" "}
             <span className="text-primary font-black">{score}</span> /{" "}
-            {LEVELS.length * 100}
+            {LEVELS.length * 150}
           </p>
+          {roundResults.length > 0 && (
+            <div className="w-full max-w-2xl text-left border-2 border-black/20 dark:border-[#2e2924] rounded-xl overflow-hidden">
+              <div className="bg-surface-low dark:bg-[#151411] px-4 py-2 font-black text-xs uppercase tracking-wider">
+                Round Breakdown
+              </div>
+              <ul className="divide-y divide-black/10 dark:divide-[#2e2924]">
+                {roundResults.map((r) => (
+                  <li key={r.levelId} className="p-3 text-sm space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold dark:text-[#f0ebe2]">
+                        {r.title}
+                      </span>
+                      <div className="flex items-center gap-3 text-xs font-mono">
+                        <span>{r.elapsedSeconds}s</span>
+                        <span
+                          className={
+                            r.correct
+                              ? "text-emerald-600 font-bold"
+                              : "text-rose-600 font-bold"
+                          }
+                        >
+                          {r.correct ? "Correct" : "Missed"}
+                        </span>
+                      </div>
+                    </div>
+                    {r.missedFinding && (
+                      <p className="text-xs text-rose-700 dark:text-rose-300">
+                        Missed finding: {r.missedFinding}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <button
             type="button"
             onClick={resetGame}
