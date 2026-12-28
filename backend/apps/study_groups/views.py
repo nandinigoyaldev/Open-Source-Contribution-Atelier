@@ -545,3 +545,52 @@ class PlatformGroupStatsView(views.APIView):
     def get(self, request):
         stats = get_platform_group_stats()
         return Response(PlatformGroupStatsSerializer(stats).data)
+
+
+class StudyGroupSessionsIcsView(views.APIView):
+    """Export visible study group sessions as an RFC 5545 .ics calendar file."""
+
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request, group_id: int):
+        from django.http import HttpResponse
+        from django.shortcuts import get_object_or_404
+
+        from .ics import serialize_sessions_to_ics
+        from .models import GroupChallenge, GroupMembership, StudyGroup
+
+        group = get_object_or_404(StudyGroup, pk=group_id)
+
+        if group.visibility != StudyGroup.Visibility.PUBLIC:
+            is_member = (
+                request.user.is_authenticated
+                and GroupMembership.objects.filter(
+                    group=group,
+                    user=request.user,
+                    status=GroupMembership.Status.ACTIVE,
+                ).exists()
+            )
+            if not is_member:
+                return Response(
+                    {"detail": "You do not have permission to view this group's sessions."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+
+        challenges = GroupChallenge.objects.filter(group=group).order_by("start_date")
+        sessions = [
+            {
+                "id": ch.id,
+                "title": ch.title,
+                "description": ch.description,
+                "start_at": ch.start_date,
+                "end_at": ch.end_date,
+            }
+            for ch in challenges
+        ]
+
+        ics_body = serialize_sessions_to_ics(sessions)
+        response = HttpResponse(ics_body, content_type="text/calendar; charset=utf-8")
+        response["Content-Disposition"] = (
+            f'attachment; filename="study-group-{group.id}-sessions.ics"'
+        )
+        return response
