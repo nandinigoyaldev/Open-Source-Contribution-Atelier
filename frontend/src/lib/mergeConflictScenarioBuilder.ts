@@ -64,6 +64,103 @@ export function slugifyScenarioId(value: string): string {
     .slice(0, 64);
 }
 
+export const SHARE_PAYLOAD_VERSION = 1;
+export const MAX_SHARE_PAYLOAD_CHARS = 8192;
+
+function toBase64Url(bytes: Uint8Array): string {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function fromBase64Url(str: string): Uint8Array {
+  const padded = str.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((str.length + 3) % 4);
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+export function encodeScenarioToShareParam(draft: ScenarioDraft): string {
+  const payload = JSON.stringify({ v: SHARE_PAYLOAD_VERSION, d: draft });
+  const encoded = toBase64Url(new TextEncoder().encode(payload));
+  if (encoded.length > MAX_SHARE_PAYLOAD_CHARS) {
+    throw new Error(
+      `Scenario is too large to share via URL (${encoded.length} > ${MAX_SHARE_PAYLOAD_CHARS} characters).`,
+    );
+  }
+  return encoded;
+}
+
+export function decodeScenarioFromShareParam(
+  encoded: string,
+): { ok: true; draft: ScenarioDraft } | { ok: false; error: string } {
+  if (!encoded || typeof encoded !== "string") {
+    return { ok: false, error: "Share link is empty or invalid." };
+  }
+  if (encoded.length > MAX_SHARE_PAYLOAD_CHARS) {
+    return {
+      ok: false,
+      error: `Share link exceeds the maximum allowed size (${MAX_SHARE_PAYLOAD_CHARS} characters).`,
+    };
+  }
+  try {
+    const json = new TextDecoder().decode(fromBase64Url(encoded));
+    const parsed = JSON.parse(json) as { v?: unknown; d?: unknown };
+    if (parsed?.v !== SHARE_PAYLOAD_VERSION || !parsed.d || typeof parsed.d !== "object") {
+      return {
+        ok: false,
+        error: "Unsupported or malformed scenario share link version.",
+      };
+    }
+    const d = parsed.d as Partial<ScenarioDraft>;
+    if (
+      typeof d.id !== "string" ||
+      typeof d.title !== "string" ||
+      typeof d.baseBranchName !== "string" ||
+      typeof d.featureBranchName !== "string" ||
+      typeof d.ours !== "string" ||
+      typeof d.theirs !== "string"
+    ) {
+      return {
+        ok: false,
+        error: "Share link is missing required scenario fields.",
+      };
+    }
+    return {
+      ok: true,
+      draft: {
+        id: d.id,
+        title: d.title,
+        description: typeof d.description === "string" ? d.description : "",
+        filePath: typeof d.filePath === "string" ? d.filePath : "src/conflict.ts",
+        baseBranchName: d.baseBranchName,
+        featureBranchName: d.featureBranchName,
+        base: typeof d.base === "string" ? d.base : "",
+        ours: d.ours,
+        theirs: d.theirs,
+        after: typeof d.after === "string" ? d.after : "",
+      },
+    };
+  } catch {
+    return {
+      ok: false,
+      error: "Could not decode scenario share link. The URL may be corrupted.",
+    };
+  }
+}
+
+export function buildScenarioShareUrl(draft: ScenarioDraft, originUrl: string): string {
+  const encoded = encodeScenarioToShareParam(draft);
+  const url = new URL(originUrl);
+  url.searchParams.set("scenario", encoded);
+  return url.toString();
+}
+
 /**
  * Assemble a conflict-marked file from base / ours / theirs.
  * Markers match what ConflictSandbox.parseConflicts expects.
