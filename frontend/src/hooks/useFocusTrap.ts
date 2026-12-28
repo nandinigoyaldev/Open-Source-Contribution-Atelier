@@ -1,94 +1,110 @@
-import { useEffect, RefObject } from "react";
+﻿import { useEffect, useRef } from "react";
+import type { RefObject } from "react";
 
-const FOCUSABLE_ELEMENTS =
-  'a[href], button:not([disabled]), textarea:not([disabled]), input[type="text"]:not([disabled]), input[type="radio"]:not([disabled]), input[type="checkbox"]:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE_SELECTOR = [
+  "a[href]",
+  "area[href]",
+  "button:not([disabled])",
+  "input:not([disabled]):not([type=hidden])",
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  "[tabindex]:not([tabindex=\"-1\"])",
+].join(",");
 
-export function useFocusTrap(
-  ref: RefObject<HTMLElement | null>,
-  isActive: boolean,
-) {
+// Module-level stack so nested dialogs keep the focus trap on the topmost layer only
+const activeTrapStack: symbol[] = [];
+
+function getFocusableElements(container: HTMLElement): HTMLElement[] {
+  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (el) => el.getAttribute("aria-hidden") !== "true" && el.tabIndex !== -1
+  );
+}
+
+export interface UseFocusTrapOptions {
+  active: boolean;
+  initialFocusRef?: RefObject<HTMLElement | null>;
+  onEscape?: () => void;
+}
+
+export function useFocusTrap<T extends HTMLElement = HTMLElement>({
+  active,
+  initialFocusRef,
+  onEscape,
+}: UseFocusTrapOptions): RefObject<T | null> {
+  const containerRef = useRef<T | null>(null);
+  const previouslyFocusedRef = useRef<HTMLElement | null>(null);
+  const trapIdRef = useRef<symbol>(Symbol("focus-trap"));
+
   useEffect(() => {
-    if (!isActive || !ref.current) return;
+    if (!active) return;
 
-    const element = ref.current;
-    const previousFocus = document.activeElement as HTMLElement;
+    const container = containerRef.current;
+    if (!container) return;
 
-    const focusFirstElement = () => {
-      if (!element) return;
-      if (element.contains(document.activeElement)) return;
+    const trapId = trapIdRef.current;
+    previouslyFocusedRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
-      const focusableEls =
-        element.querySelectorAll<HTMLElement>(FOCUSABLE_ELEMENTS);
-      const focusableElements = Array.from(focusableEls).filter(
-        (el) =>
-          el.tabIndex >= 0 &&
-          (typeof window.getComputedStyle !== "function" ||
-            window.getComputedStyle(el).display !== "none"),
-      );
+    activeTrapStack.push(trapId);
 
-      if (focusableElements.length > 0) {
-        focusableElements[0].focus();
-      } else {
-        // If no focusable elements, focus the modal container itself so Tab key starts here
-        element.setAttribute("tabindex", "-1");
-        element.focus();
-      }
-    };
+    // Move initial focus inside the container
+    const focusables = getFocusableElements(container);
+    const initialTarget = initialFocusRef?.current ?? focusables[0] ?? container;
+    if (initialTarget === container && !container.hasAttribute("tabindex")) {
+      container.setAttribute("tabindex", "-1");
+    }
+    initialTarget.focus();
 
-    // Attempt immediate synchronous focus for quick interactions and tests,
-    // plus a small timer fallback for animated or transitioned elements.
-    focusFirstElement();
-    const timer = setTimeout(focusFirstElement, 10);
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Tab") return;
-      if (!element) return;
-
-      const focusableEls =
-        element.querySelectorAll<HTMLElement>(FOCUSABLE_ELEMENTS);
-      const focusableElements = Array.from(focusableEls).filter(
-        (el) =>
-          el.tabIndex >= 0 && window.getComputedStyle(el).display !== "none",
-      );
-
-      if (focusableElements.length === 0) {
-        e.preventDefault();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      // Only the topmost active dialog handles focus trapping and Escape
+      if (activeTrapStack[activeTrapStack.length - 1] !== trapId) {
         return;
       }
 
-      const firstElement = focusableElements[0];
-      const lastElement = focusableElements[focusableElements.length - 1];
+      if (event.key === "Escape" && onEscape) {
+        event.preventDefault();
+        onEscape();
+        return;
+      }
 
-      if (e.shiftKey) {
-        // Shift + Tab
-        if (
-          document.activeElement === firstElement ||
-          document.activeElement === element
-        ) {
-          e.preventDefault();
-          lastElement.focus();
+      if (event.key !== "Tab") return;
+
+      const items = getFocusableElements(container);
+      if (items.length === 0) {
+        event.preventDefault();
+        container.focus();
+        return;
+      }
+
+      const first = items[0];
+      const last = items[items.length - 1];
+      const activeElement = document.activeElement;
+
+      if (event.shiftKey) {
+        if (activeElement === first || !container.contains(activeElement)) {
+          event.preventDefault();
+          last.focus();
         }
-      } else {
-        // Tab
-        if (
-          document.activeElement === lastElement ||
-          document.activeElement === element
-        ) {
-          e.preventDefault();
-          firstElement.focus();
-        }
+      } else if (activeElement === last || !container.contains(activeElement)) {
+        event.preventDefault();
+        first.focus();
       }
     };
 
     document.addEventListener("keydown", handleKeyDown);
 
     return () => {
-      clearTimeout(timer);
       document.removeEventListener("keydown", handleKeyDown);
-      // Restore focus when modal closes
-      if (previousFocus && typeof previousFocus.focus === "function") {
-        previousFocus.focus();
+      const idx = activeTrapStack.lastIndexOf(trapId);
+      if (idx !== -1) {
+        activeTrapStack.splice(idx, 1);
+      }
+      const toRestore = previouslyFocusedRef.current;
+      if (toRestore && typeof toRestore.focus === "function" && document.contains(toRestore)) {
+        toRestore.focus();
       }
     };
-  }, [isActive, ref]);
+  }, [active, initialFocusRef, onEscape]);
+
+  return containerRef;
 }
