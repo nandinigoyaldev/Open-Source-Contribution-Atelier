@@ -36,3 +36,33 @@ class A11yIssueViewSet(viewsets.ReadOnlyModelViewSet):
         )
 
         return Response({"stats": list(stats)})
+
+
+from rest_framework.views import APIView
+from .models import UserA11yPreferences
+
+
+class UserA11yPreferencesSerializer(serializers.ModelSerializer):
+    reducedMotion = serializers.BooleanField(source="reduced_motion", required=False)
+    largerText = serializers.BooleanField(source="larger_text", required=False)
+    highContrast = serializers.BooleanField(source="high_contrast", required=False)
+    updatedAt = serializers.DateTimeField(source="updated_at", read_only=True)
+
+    class Meta:
+        model = UserA11yPreferences
+        fields = ["reducedMotion", "largerText", "highContrast", "updatedAt"]
+
+
+class UserA11yPreferencesView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        prefs, _ = UserA11yPreferences.objects.get_or_create(user=request.user)
+        return Response(UserA11yPreferencesSerializer(prefs).data)
+
+    def patch(self, request):
+        prefs, _ = UserA11yPreferences.objects.get_or_create(user=request.user)
+        serializer = UserA11yPreferencesSerializer(prefs, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
