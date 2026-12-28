@@ -1,0 +1,10 @@
+﻿{
+  "seed": 42,
+  "items": [
+    { "id": 1, "slug": "intro-to-open-source", "category": "getting-started" },
+    { "id": 2, "slug": "git-branching-basics", "category": "git" },
+    { "id": 3, "slug": "creating-first-pr", "category": "workflows" },
+    { "id": 4, "slug": "code-review-etiquette", "category": "collaboration" },
+    { "id": 5, "slug": "writing-unit-tests", "category": "testing" }
+  ]
+}
