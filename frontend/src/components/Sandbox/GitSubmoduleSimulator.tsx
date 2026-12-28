@@ -145,6 +145,16 @@ const INITIAL_EXERCISES: Exercise[] = [
     completed: false,
     xp: 125,
   },
+  {
+    id: 6,
+    title: "Sync Stale Submodule URL",
+    description:
+      "A teammate updated .gitmodules to a new fork URL, but your local .git/config still points to the stale URL (causing `git submodule update` to fail). Run `git submodule sync` to copy the new URL into .git/config.",
+    hint: "Type: git submodule sync",
+    requiredCmdPrefix: "git submodule sync",
+    completed: false,
+    xp: 75,
+  },
 ];
 
 export function GitSubmoduleSimulator() {
@@ -344,6 +354,20 @@ export function GitSubmoduleSimulator() {
             "✅ Registered submodules in .git/config. Next run 'git submodule update'.",
           );
           checkExerciseCompletion("git submodule init");
+        } else if (action === "sync") {
+          addLog(
+            "Synchronizing submodule url for 'services/auth-sdk' from .gitmodules -> .git/config",
+          );
+          addLog(
+            "  - Old .git/config URL: https://github.com/legacy/auth-sdk.git (stale)",
+          );
+          addLog(
+            "  + New .git/config URL: https://github.com/atelier/auth-sdk.git",
+          );
+          addLog(
+            "✅ .git/config updated. You can now run 'git submodule update' against the new remote.",
+          );
+          checkExerciseCompletion("git submodule sync");
         } else if (action === "update") {
           const isRemote = parts.includes("--remote");
 
@@ -919,7 +943,10 @@ export function GitSubmoduleSimulator() {
                 </div>
                 <div className="flex items-center gap-2 font-mono">
                   <span className="bg-black/10 dark:bg-white/10 px-2 py-1 rounded font-bold">
-                    HEAD: {selectedNode.commitHash}
+                    Parent Gitlink SHA: {tree.commitHash}
+                  </span>
+                  <span className="bg-black/10 dark:bg-white/10 px-2 py-1 rounded font-bold">
+                    Submodule HEAD: {selectedNode.commitHash}
                   </span>
                   <span
                     className={`px-2 py-1 rounded font-black text-white ${
