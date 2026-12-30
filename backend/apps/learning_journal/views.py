@@ -56,9 +56,22 @@ class JournalEntryListCreateView(generics.ListCreateAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        return JournalEntry.objects.filter(
+        qs = JournalEntry.objects.filter(
             user=self.request.user,
         ).order_by("-date", "-created_at")
+
+        raw_tags = self.request.query_params.getlist("tags")
+        selected_tags = []
+        for item in raw_tags:
+            for part in item.split(","):
+                cleaned = part.strip().lstrip("#").lower()
+                if cleaned and cleaned not in selected_tags:
+                    selected_tags.append(cleaned)
+
+        for tag in selected_tags:
+            qs = qs.filter(tags__icontains=f'"{tag}"')
+
+        return qs
 
     def create(self, request, *args, **kwargs):
         client_id = request.data.get("client_id")

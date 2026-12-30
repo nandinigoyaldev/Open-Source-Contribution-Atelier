@@ -10,6 +10,7 @@ export interface JournalEntry {
   challenges_faced: string;
   key_takeaways: string;
   tomorrow_goals: string;
+  tags: string[];
   /** Bumped by the server on every save; send it back to prove you saw the latest. */
   version: number;
   updated_at: string;
@@ -24,10 +25,25 @@ export const JOURNAL_TEXT_FIELDS = [
 ] as const;
 
 export type JournalTextField = (typeof JOURNAL_TEXT_FIELDS)[number];
-export type JournalEntryDraft = Pick<JournalEntry, JournalTextField>;
+export type JournalEntryDraft = Pick<JournalEntry, JournalTextField> & {
+  tags: string[];
+};
+
+export const DEFAULT_JOURNAL_TAGS = [
+  "python",
+  "typescript",
+  "react",
+  "django",
+  "debugging",
+  "git",
+  "testing",
+  "architecture",
+  "algorithms",
+  "devops",
+] as const;
 
 export function draftFromEntry(entry: JournalEntry): JournalEntryDraft {
-  const draft = {} as JournalEntryDraft;
+  const draft = { tags: entry.tags ?? [] } as JournalEntryDraft;
   for (const field of JOURNAL_TEXT_FIELDS) draft[field] = entry[field] ?? "";
   return draft;
 }
@@ -47,6 +63,18 @@ const entryPath = (id: number) => `/learning-journal/entries/${id}/`;
 
 export function getJournalEntry(id: number): Promise<JournalEntry> {
   return fetchApi<JournalEntry>(entryPath(id));
+}
+
+export function listJournalEntries(tags?: string[]): Promise<JournalEntry[]> {
+  const params = new URLSearchParams();
+  if (tags && tags.length > 0) {
+    params.set("tags", tags.join(","));
+  }
+  const query = params.toString();
+  const url = query
+    ? `/learning-journal/entries/?${query}`
+    : "/learning-journal/entries/";
+  return fetchApi<JournalEntry[]>(url);
 }
 
 /**
