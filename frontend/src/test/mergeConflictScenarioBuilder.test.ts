@@ -16,6 +16,42 @@ describe("mergeConflictScenarioBuilder", () => {
     );
   });
 
+describe("URL sharing", () => {
+  it("round-trips a scenario with nested conflict blocks losslessly", async () => {
+    const {
+      DEFAULT_SCENARIO_DRAFT,
+      encodeScenarioToShareParam,
+      decodeScenarioFromShareParam,
+    } = await import("../lib/mergeConflictScenarioBuilder");
+
+    const nestedDraft = {
+      ...DEFAULT_SCENARIO_DRAFT,
+      id: "nested-conflict",
+      ours: "<<<<<<< HEAD\nconst a = 1;\n=======\nconst a = 2;\n>>>>>>> inner",
+      theirs: "const a = 3;",
+    };
+
+    const encoded = encodeScenarioToShareParam(nestedDraft);
+    const decoded = decodeScenarioFromShareParam(encoded);
+    expect(decoded).toEqual({ ok: true, draft: nestedDraft });
+  });
+
+  it("returns a friendly error for malformed or oversized share links", async () => {
+    const {
+      MAX_SHARE_PAYLOAD_CHARS,
+      decodeScenarioFromShareParam,
+    } = await import("../lib/mergeConflictScenarioBuilder");
+
+    const malformed = decodeScenarioFromShareParam("not-valid-base64!!!");
+    expect(malformed.ok).toBe(false);
+
+    const oversized = decodeScenarioFromShareParam(
+      "a".repeat(MAX_SHARE_PAYLOAD_CHARS + 1),
+    );
+    expect(oversized.ok).toBe(false);
+  });
+});
+
   it("builds conflict markers from base / ours / theirs", () => {
     const content = buildConflictFileContent({
       baseBranchName: "main",
@@ -26,6 +62,42 @@ describe("mergeConflictScenarioBuilder", () => {
       after: "end",
     });
 
+describe("URL sharing", () => {
+  it("round-trips a scenario with nested conflict blocks losslessly", async () => {
+    const {
+      DEFAULT_SCENARIO_DRAFT,
+      encodeScenarioToShareParam,
+      decodeScenarioFromShareParam,
+    } = await import("../lib/mergeConflictScenarioBuilder");
+
+    const nestedDraft = {
+      ...DEFAULT_SCENARIO_DRAFT,
+      id: "nested-conflict",
+      ours: "<<<<<<< HEAD\nconst a = 1;\n=======\nconst a = 2;\n>>>>>>> inner",
+      theirs: "const a = 3;",
+    };
+
+    const encoded = encodeScenarioToShareParam(nestedDraft);
+    const decoded = decodeScenarioFromShareParam(encoded);
+    expect(decoded).toEqual({ ok: true, draft: nestedDraft });
+  });
+
+  it("returns a friendly error for malformed or oversized share links", async () => {
+    const {
+      MAX_SHARE_PAYLOAD_CHARS,
+      decodeScenarioFromShareParam,
+    } = await import("../lib/mergeConflictScenarioBuilder");
+
+    const malformed = decodeScenarioFromShareParam("not-valid-base64!!!");
+    expect(malformed.ok).toBe(false);
+
+    const oversized = decodeScenarioFromShareParam(
+      "a".repeat(MAX_SHARE_PAYLOAD_CHARS + 1),
+    );
+    expect(oversized.ok).toBe(false);
+  });
+});
+
     expect(content).toContain("line0");
     expect(content).toContain("<<<<<<< main");
     expect(content).toContain("ours-line");
@@ -35,6 +107,42 @@ describe("mergeConflictScenarioBuilder", () => {
     expect(content).toContain("end");
   });
 
+describe("URL sharing", () => {
+  it("round-trips a scenario with nested conflict blocks losslessly", async () => {
+    const {
+      DEFAULT_SCENARIO_DRAFT,
+      encodeScenarioToShareParam,
+      decodeScenarioFromShareParam,
+    } = await import("../lib/mergeConflictScenarioBuilder");
+
+    const nestedDraft = {
+      ...DEFAULT_SCENARIO_DRAFT,
+      id: "nested-conflict",
+      ours: "<<<<<<< HEAD\nconst a = 1;\n=======\nconst a = 2;\n>>>>>>> inner",
+      theirs: "const a = 3;",
+    };
+
+    const encoded = encodeScenarioToShareParam(nestedDraft);
+    const decoded = decodeScenarioFromShareParam(encoded);
+    expect(decoded).toEqual({ ok: true, draft: nestedDraft });
+  });
+
+  it("returns a friendly error for malformed or oversized share links", async () => {
+    const {
+      MAX_SHARE_PAYLOAD_CHARS,
+      decodeScenarioFromShareParam,
+    } = await import("../lib/mergeConflictScenarioBuilder");
+
+    const malformed = decodeScenarioFromShareParam("not-valid-base64!!!");
+    expect(malformed.ok).toBe(false);
+
+    const oversized = decodeScenarioFromShareParam(
+      "a".repeat(MAX_SHARE_PAYLOAD_CHARS + 1),
+    );
+    expect(oversized.ok).toBe(false);
+  });
+});
+
   it("validates incomplete drafts", () => {
     const issues = validateScenarioDraft({
       ...DEFAULT_SCENARIO_DRAFT,
@@ -43,10 +151,82 @@ describe("mergeConflictScenarioBuilder", () => {
       base: "",
       after: "",
     });
+
+describe("URL sharing", () => {
+  it("round-trips a scenario with nested conflict blocks losslessly", async () => {
+    const {
+      DEFAULT_SCENARIO_DRAFT,
+      encodeScenarioToShareParam,
+      decodeScenarioFromShareParam,
+    } = await import("../lib/mergeConflictScenarioBuilder");
+
+    const nestedDraft = {
+      ...DEFAULT_SCENARIO_DRAFT,
+      id: "nested-conflict",
+      ours: "<<<<<<< HEAD\nconst a = 1;\n=======\nconst a = 2;\n>>>>>>> inner",
+      theirs: "const a = 3;",
+    };
+
+    const encoded = encodeScenarioToShareParam(nestedDraft);
+    const decoded = decodeScenarioFromShareParam(encoded);
+    expect(decoded).toEqual({ ok: true, draft: nestedDraft });
+  });
+
+  it("returns a friendly error for malformed or oversized share links", async () => {
+    const {
+      MAX_SHARE_PAYLOAD_CHARS,
+      decodeScenarioFromShareParam,
+    } = await import("../lib/mergeConflictScenarioBuilder");
+
+    const malformed = decodeScenarioFromShareParam("not-valid-base64!!!");
+    expect(malformed.ok).toBe(false);
+
+    const oversized = decodeScenarioFromShareParam(
+      "a".repeat(MAX_SHARE_PAYLOAD_CHARS + 1),
+    );
+    expect(oversized.ok).toBe(false);
+  });
+});
     expect(issues.some((i) => i.field === "ours")).toBe(true);
     expect(issues.some((i) => i.field === "theirs")).toBe(true);
     expect(issues.some((i) => i.field === "base")).toBe(true);
   });
+
+describe("URL sharing", () => {
+  it("round-trips a scenario with nested conflict blocks losslessly", async () => {
+    const {
+      DEFAULT_SCENARIO_DRAFT,
+      encodeScenarioToShareParam,
+      decodeScenarioFromShareParam,
+    } = await import("../lib/mergeConflictScenarioBuilder");
+
+    const nestedDraft = {
+      ...DEFAULT_SCENARIO_DRAFT,
+      id: "nested-conflict",
+      ours: "<<<<<<< HEAD\nconst a = 1;\n=======\nconst a = 2;\n>>>>>>> inner",
+      theirs: "const a = 3;",
+    };
+
+    const encoded = encodeScenarioToShareParam(nestedDraft);
+    const decoded = decodeScenarioFromShareParam(encoded);
+    expect(decoded).toEqual({ ok: true, draft: nestedDraft });
+  });
+
+  it("returns a friendly error for malformed or oversized share links", async () => {
+    const {
+      MAX_SHARE_PAYLOAD_CHARS,
+      decodeScenarioFromShareParam,
+    } = await import("../lib/mergeConflictScenarioBuilder");
+
+    const malformed = decodeScenarioFromShareParam("not-valid-base64!!!");
+    expect(malformed.ok).toBe(false);
+
+    const oversized = decodeScenarioFromShareParam(
+      "a".repeat(MAX_SHARE_PAYLOAD_CHARS + 1),
+    );
+    expect(oversized.ok).toBe(false);
+  });
+});
 
   it("flags identical ours/theirs", () => {
     const issues = validateScenarioDraft({
@@ -54,8 +234,80 @@ describe("mergeConflictScenarioBuilder", () => {
       ours: "same",
       theirs: "same",
     });
+
+describe("URL sharing", () => {
+  it("round-trips a scenario with nested conflict blocks losslessly", async () => {
+    const {
+      DEFAULT_SCENARIO_DRAFT,
+      encodeScenarioToShareParam,
+      decodeScenarioFromShareParam,
+    } = await import("../lib/mergeConflictScenarioBuilder");
+
+    const nestedDraft = {
+      ...DEFAULT_SCENARIO_DRAFT,
+      id: "nested-conflict",
+      ours: "<<<<<<< HEAD\nconst a = 1;\n=======\nconst a = 2;\n>>>>>>> inner",
+      theirs: "const a = 3;",
+    };
+
+    const encoded = encodeScenarioToShareParam(nestedDraft);
+    const decoded = decodeScenarioFromShareParam(encoded);
+    expect(decoded).toEqual({ ok: true, draft: nestedDraft });
+  });
+
+  it("returns a friendly error for malformed or oversized share links", async () => {
+    const {
+      MAX_SHARE_PAYLOAD_CHARS,
+      decodeScenarioFromShareParam,
+    } = await import("../lib/mergeConflictScenarioBuilder");
+
+    const malformed = decodeScenarioFromShareParam("not-valid-base64!!!");
+    expect(malformed.ok).toBe(false);
+
+    const oversized = decodeScenarioFromShareParam(
+      "a".repeat(MAX_SHARE_PAYLOAD_CHARS + 1),
+    );
+    expect(oversized.ok).toBe(false);
+  });
+});
     expect(issues.some((i) => i.field === "general")).toBe(true);
   });
+
+describe("URL sharing", () => {
+  it("round-trips a scenario with nested conflict blocks losslessly", async () => {
+    const {
+      DEFAULT_SCENARIO_DRAFT,
+      encodeScenarioToShareParam,
+      decodeScenarioFromShareParam,
+    } = await import("../lib/mergeConflictScenarioBuilder");
+
+    const nestedDraft = {
+      ...DEFAULT_SCENARIO_DRAFT,
+      id: "nested-conflict",
+      ours: "<<<<<<< HEAD\nconst a = 1;\n=======\nconst a = 2;\n>>>>>>> inner",
+      theirs: "const a = 3;",
+    };
+
+    const encoded = encodeScenarioToShareParam(nestedDraft);
+    const decoded = decodeScenarioFromShareParam(encoded);
+    expect(decoded).toEqual({ ok: true, draft: nestedDraft });
+  });
+
+  it("returns a friendly error for malformed or oversized share links", async () => {
+    const {
+      MAX_SHARE_PAYLOAD_CHARS,
+      decodeScenarioFromShareParam,
+    } = await import("../lib/mergeConflictScenarioBuilder");
+
+    const malformed = decodeScenarioFromShareParam("not-valid-base64!!!");
+    expect(malformed.ok).toBe(false);
+
+    const oversized = decodeScenarioFromShareParam(
+      "a".repeat(MAX_SHARE_PAYLOAD_CHARS + 1),
+    );
+    expect(oversized.ok).toBe(false);
+  });
+});
 
   it("accepts the default draft and exports conflictScenario", () => {
     expect(validateScenarioDraft(DEFAULT_SCENARIO_DRAFT)).toHaveLength(0);
@@ -67,5 +319,77 @@ describe("mergeConflictScenarioBuilder", () => {
     );
     const snippet = JSON.parse(curriculumConflictSnippet(doc));
     expect(snippet.conflictScenario.featureBranchName).toBe("feat/api-v3");
+  });
+
+describe("URL sharing", () => {
+  it("round-trips a scenario with nested conflict blocks losslessly", async () => {
+    const {
+      DEFAULT_SCENARIO_DRAFT,
+      encodeScenarioToShareParam,
+      decodeScenarioFromShareParam,
+    } = await import("../lib/mergeConflictScenarioBuilder");
+
+    const nestedDraft = {
+      ...DEFAULT_SCENARIO_DRAFT,
+      id: "nested-conflict",
+      ours: "<<<<<<< HEAD\nconst a = 1;\n=======\nconst a = 2;\n>>>>>>> inner",
+      theirs: "const a = 3;",
+    };
+
+    const encoded = encodeScenarioToShareParam(nestedDraft);
+    const decoded = decodeScenarioFromShareParam(encoded);
+    expect(decoded).toEqual({ ok: true, draft: nestedDraft });
+  });
+
+  it("returns a friendly error for malformed or oversized share links", async () => {
+    const {
+      MAX_SHARE_PAYLOAD_CHARS,
+      decodeScenarioFromShareParam,
+    } = await import("../lib/mergeConflictScenarioBuilder");
+
+    const malformed = decodeScenarioFromShareParam("not-valid-base64!!!");
+    expect(malformed.ok).toBe(false);
+
+    const oversized = decodeScenarioFromShareParam(
+      "a".repeat(MAX_SHARE_PAYLOAD_CHARS + 1),
+    );
+    expect(oversized.ok).toBe(false);
+  });
+});
+});
+
+describe("URL sharing", () => {
+  it("round-trips a scenario with nested conflict blocks losslessly", async () => {
+    const {
+      DEFAULT_SCENARIO_DRAFT,
+      encodeScenarioToShareParam,
+      decodeScenarioFromShareParam,
+    } = await import("../lib/mergeConflictScenarioBuilder");
+
+    const nestedDraft = {
+      ...DEFAULT_SCENARIO_DRAFT,
+      id: "nested-conflict",
+      ours: "<<<<<<< HEAD\nconst a = 1;\n=======\nconst a = 2;\n>>>>>>> inner",
+      theirs: "const a = 3;",
+    };
+
+    const encoded = encodeScenarioToShareParam(nestedDraft);
+    const decoded = decodeScenarioFromShareParam(encoded);
+    expect(decoded).toEqual({ ok: true, draft: nestedDraft });
+  });
+
+  it("returns a friendly error for malformed or oversized share links", async () => {
+    const {
+      MAX_SHARE_PAYLOAD_CHARS,
+      decodeScenarioFromShareParam,
+    } = await import("../lib/mergeConflictScenarioBuilder");
+
+    const malformed = decodeScenarioFromShareParam("not-valid-base64!!!");
+    expect(malformed.ok).toBe(false);
+
+    const oversized = decodeScenarioFromShareParam(
+      "a".repeat(MAX_SHARE_PAYLOAD_CHARS + 1),
+    );
+    expect(oversized.ok).toBe(false);
   });
 });

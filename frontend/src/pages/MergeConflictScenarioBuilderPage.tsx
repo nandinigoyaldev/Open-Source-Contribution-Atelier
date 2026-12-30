@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   AlertCircle,
   CheckCircle2,
@@ -8,12 +8,15 @@ import {
   Download,
   GitMerge,
   ArrowLeft,
+  Share2,
 } from "lucide-react";
 import {
   DEFAULT_SCENARIO_DRAFT,
   ScenarioDraft,
   buildScenarioDocument,
+  buildScenarioShareUrl,
   curriculumConflictSnippet,
+  decodeScenarioFromShareParam,
   scenarioToPrettyJson,
   slugifyScenarioId,
   suggestedContentPath,
@@ -47,8 +50,35 @@ function FieldLabel({
 }
 
 export function MergeConflictScenarioBuilderPage() {
-  const [draft, setDraft] = useState<ScenarioDraft>(DEFAULT_SCENARIO_DRAFT);
-  const [copied, setCopied] = useState<"full" | "curriculum" | null>(null);
+  const [searchParams] = useSearchParams();
+  const initialShare = useMemo(() => {
+    const param = searchParams.get("scenario");
+    if (!param) return { draft: DEFAULT_SCENARIO_DRAFT, error: "" };
+    const decoded = decodeScenarioFromShareParam(param);
+    return decoded.ok
+      ? { draft: decoded.draft, error: "" }
+      : { draft: DEFAULT_SCENARIO_DRAFT, error: decoded.error };
+  }, [searchParams]);
+
+  const [draft, setDraft] = useState<ScenarioDraft>(initialShare.draft);
+  const [shareError, setShareError] = useState<string>(initialShare.error);
+  const [copied, setCopied] = useState<"full" | "curriculum" | "share" | null>(
+    null,
+  );
+
+  const handleCopyShareLink = async () => {
+    setShareError("");
+    try {
+      const url = buildScenarioShareUrl(draft, window.location.href);
+      await navigator.clipboard.writeText(url);
+      setCopied("share");
+      setTimeout(() => setCopied(null), 2000);
+    } catch (err) {
+      setShareError(
+        err instanceof Error ? err.message : "Failed to create share link.",
+      );
+    }
+  };
 
   const issues = useMemo(() => validateScenarioDraft(draft), [draft]);
   const isValid = issues.length === 0;
@@ -101,9 +131,32 @@ export function MergeConflictScenarioBuilderPage() {
           <GitMerge className="h-3.5 w-3.5" aria-hidden />
           Content authoring
         </p>
-        <h1 className="text-3xl font-black tracking-tight dark:text-[#fff8ef]">
-          Merge Conflict Scenario Builder
-        </h1>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="text-3xl font-black tracking-tight dark:text-[#fff8ef]">
+            Merge Conflict Scenario Builder
+          </h1>
+          <button
+            type="button"
+            onClick={() => void handleCopyShareLink()}
+            className="inline-flex items-center gap-2 rounded-xl border-2 border-black bg-white px-4 py-2 text-xs font-black shadow-card-sm hover:bg-gray-50 dark:border-[#2e2924] dark:bg-[#1f1c18]"
+          >
+            {copied === "share" ? (
+              <Check className="h-4 w-4 text-emerald-600" aria-hidden />
+            ) : (
+              <Share2 className="h-4 w-4" aria-hidden />
+            )}
+            {copied === "share" ? "Share link copied!" : "Copy Share Link"}
+          </button>
+        </div>
+        {shareError && (
+          <div
+            role="alert"
+            className="mt-3 flex items-center gap-2 rounded-xl border-2 border-rose-500 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-800 dark:bg-rose-950/40 dark:text-rose-200"
+          >
+            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden />
+            <span>{shareError}</span>
+          </div>
+        )}
         <p className="mt-2 max-w-2xl text-sm font-bold text-muted dark:text-[#d7cec0]">
           Define base / ours / theirs, preview the Conflict Sandbox, then export
           JSON into{" "}
