@@ -269,3 +269,30 @@
 .dark .no-results-suggestion-btn {
   color: #a5b4fc;
 }
+
+.search-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.search-pagination button {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+.search-pagination button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.search-pagination button:focus-visible,
+.search-with-filters .results-count:focus {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
