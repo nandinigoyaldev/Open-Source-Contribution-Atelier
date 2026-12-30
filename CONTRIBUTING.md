@@ -78,6 +78,7 @@ We now have an official **[Community Discussion Forum](https://github.com/nandin
 5. **Run Tests**:
    - Frontend: `npm test` (inside `frontend/`)
    - Backend: `pytest` (inside `backend/`)
+   - 404 navigation tests: `npx playwright test e2e/layouts not-found.spec.ts -g "supports"` (inside `frontend/`)
 
 6. **Submit a Pull Request**:
    - Create a feature branch: `git checkout -b feat/your-feature-name`
