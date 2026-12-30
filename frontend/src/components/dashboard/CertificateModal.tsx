@@ -10,6 +10,7 @@ interface CertificateModalProps {
   isOpen: boolean;
   onClose: () => void;
   username?: string;
+  moduleSlug?: string;
   certificateData?: CertificateResponse;
 }
 
@@ -17,10 +18,12 @@ export function CertificateModal({
   isOpen,
   onClose,
   username,
+  moduleSlug,
   certificateData,
 }: CertificateModalProps) {
   const certificateRef = useRef<HTMLDivElement>(null);
   const [isExporting, setIsExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const { locale } = useTranslate();
 
   if (!isOpen) return null;
@@ -29,18 +32,16 @@ export function CertificateModal({
   const exportAsPng = async () => {
     if (!certificateRef.current) return;
     setIsExporting(true);
+    setExportError(null);
 
     try {
       const node = certificateRef.current;
-      const isSafari = /^((?!chrome|android).)*safari/i.test(
-        navigator.userAgent,
-      );
       const width = node.offsetWidth || 800;
       const height = node.offsetHeight || 600;
 
       const dataUrl = await toPng(node, {
         quality: 1.0,
-        pixelRatio: isSafari ? 2 : 3,
+        pixelRatio: 2,
         width,
         height,
         backgroundColor: "#FFF9F0",
@@ -51,12 +52,19 @@ export function CertificateModal({
         },
       });
 
+      if (!dataUrl || dataUrl === "data:,") {
+        throw new Error("Generated PNG data URL was empty.");
+      }
+
+      const safeUser = (username || "User").trim().replace(/\s+/g, "-");
+      const safeSlug = (moduleSlug || "completion").trim().replace(/\s+/g, "-");
       const link = document.createElement("a");
-      link.download = `Certificate-${username || "User"}.png`;
+      link.download = `Certificate-${safeUser}-${safeSlug}.png`;
       link.href = dataUrl;
       link.click();
     } catch (error) {
       console.error("Failed to render and download PNG image:", error);
+      setExportError("Failed to export certificate PNG. Please retry.");
     } finally {
       setIsExporting(false);
     }
@@ -176,6 +184,22 @@ export function CertificateModal({
           >
             <Printer size={16} /> Print
           </button>
+
+          {exportError && (
+            <div
+              role="alert"
+              className="w-full flex items-center justify-between gap-3 rounded-lg border-2 border-rose-500 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800"
+            >
+              <span>{exportError}</span>
+              <button
+                type="button"
+                onClick={exportAsPng}
+                className="rounded bg-rose-600 px-2.5 py-1 text-white hover:bg-rose-700"
+              >
+                Retry
+              </button>
+            </div>
+          )}
 
           {/* New Feature Interactive Action Exporters (#1233) */}
           <button
