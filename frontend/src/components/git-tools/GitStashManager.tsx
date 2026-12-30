@@ -33,6 +33,7 @@ export interface CodeHunk {
 
 export interface StashEntry {
   id: string; // e.g. "stash@{0}"
+  label?: string;
   branch: string;
   message: string;
   timestamp: string;
@@ -197,6 +198,9 @@ export function GitStashManager() {
     INITIAL_STASH_STACK[0],
   );
   const [customStashMsg, setCustomStashMsg] = useState("");
+  const [customStashLabel, setCustomStashLabel] = useState("");
+  const [editingLabelId, setEditingLabelId] = useState<string | null>(null);
+  const [editingLabelValue, setEditingLabelValue] = useState("");
   const [activeTab, setActiveTab] = useState<"working" | "patch" | "stack">(
     "working",
   );
@@ -242,8 +246,10 @@ export function GitStashManager() {
 
     const msg =
       customStashMsg.trim() || `WIP on main: ${Date.now().toString(36)}`;
+    const label = customStashLabel.trim() || undefined;
     const newStash: StashEntry = {
       id: `stash@{0}`,
+      label,
       branch: "main",
       message: msg,
       timestamp: "Just now",
@@ -254,8 +260,26 @@ export function GitStashManager() {
     setStashStack((prev) => reindexStack([newStash, ...prev]));
     setWorkingHunks([]);
     setCustomStashMsg("");
+    setCustomStashLabel("");
     setSelectedStash(newStash);
     showNotification(`✅ Created ${newStash.id}: "${msg}"`);
+  };
+
+  const handleRenameStash = (id: string, nextLabel: string) => {
+    const trimmed = nextLabel.trim() || undefined;
+    setStashStack((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, label: trimmed } : item)),
+    );
+    setSelectedStash((prev) =>
+      prev && prev.id === id ? { ...prev, label: trimmed } : prev,
+    );
+    setEditingLabelId(null);
+    setEditingLabelValue("");
+    showNotification(
+      trimmed
+        ? `✏️ Renamed ${id} label to "${trimmed}"`
+        : `✏️ Cleared label for ${id}`,
+    );
   };
 
   // Stash individual hunk (git stash -p interactive patch stashing)
@@ -511,13 +535,21 @@ export function GitStashManager() {
             </div>
 
             {/* Quick Stash Input Bar */}
-            <div className="flex items-center gap-2 mb-4">
+            <div className="flex flex-wrap items-center gap-2 mb-4">
               <input
                 type="text"
                 value={customStashMsg}
                 onChange={(e) => setCustomStashMsg(e.target.value)}
                 placeholder="Stash message (e.g. WIP on feature X)..."
-                className="flex-1 bg-surface-low dark:bg-[#12110e] border-2 border-black dark:border-[#2e2924] rounded-xl px-3 py-2 text-xs font-mono text-text dark:text-[#f0ebe2] focus:outline-none"
+                className="flex-1 min-w-[180px] bg-surface-low dark:bg-[#12110e] border-2 border-black dark:border-[#2e2924] rounded-xl px-3 py-2 text-xs font-mono text-text dark:text-[#f0ebe2] focus:outline-none"
+              />
+              <input
+                type="text"
+                value={customStashLabel}
+                onChange={(e) => setCustomStashLabel(e.target.value)}
+                placeholder="Optional label (e.g. auth-fix)..."
+                aria-label="Stash label"
+                className="w-44 bg-surface-low dark:bg-[#12110e] border-2 border-black dark:border-[#2e2924] rounded-xl px-3 py-2 text-xs font-mono text-text dark:text-[#f0ebe2] focus:outline-none"
               />
               <button
                 onClick={handleStashAll}
@@ -657,12 +689,73 @@ export function GitStashManager() {
                           className="flex items-center gap-2 text-left focus-visible:outline focus-visible:outline-4 focus-visible:outline-blue-600"
                         >
                           <span className="bg-black text-white dark:bg-white dark:text-black font-mono text-[10px] font-black px-2 py-0.5 rounded">
-                            {entry.id}
+                            {entry.label || entry.id}
                           </span>
                           <span className="font-mono text-xs font-bold text-text dark:text-[#f0ebe2] truncate max-w-[200px]">
                             {entry.message}
                           </span>
                         </button>
+                        {editingLabelId === entry.id ? (
+                          <div
+                            className="flex items-center gap-1.5 pt-1"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <input
+                              type="text"
+                              value={editingLabelValue}
+                              onChange={(e) =>
+                                setEditingLabelValue(e.target.value)
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  handleRenameStash(
+                                    entry.id,
+                                    editingLabelValue,
+                                  );
+                                } else if (e.key === "Escape") {
+                                  setEditingLabelId(null);
+                                  setEditingLabelValue("");
+                                }
+                              }}
+                              placeholder="Enter label (empty to clear)"
+                              aria-label={`Edit label for ${entry.id}`}
+                              className="bg-white dark:bg-[#12110e] border border-black/30 dark:border-[#2e2924] rounded px-2 py-0.5 text-xs font-mono"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleRenameStash(entry.id, editingLabelValue)
+                              }
+                              className="px-2 py-0.5 rounded bg-black text-white text-[10px] font-bold"
+                            >
+                              Save
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingLabelId(null);
+                                setEditingLabelValue("");
+                              }}
+                              className="px-2 py-0.5 rounded border border-black/20 text-[10px] font-bold"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            aria-label={`Rename ${entry.id}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditingLabelId(entry.id);
+                              setEditingLabelValue(entry.label ?? "");
+                            }}
+                            className="text-[10px] font-bold text-primary hover:underline"
+                          >
+                            Rename
+                          </button>
+                        )}
                         <div className="text-[11px] font-bold text-muted flex items-center gap-2">
                           <span className="flex items-center gap-1">
                             <GitBranch className="w-3 h-3 text-primary" />{" "}

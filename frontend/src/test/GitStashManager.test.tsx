@@ -379,4 +379,47 @@ describe("accessibility", () => {
     fireEvent.click(action("stash@{0}", /^Pop/));
     await check();
   });
+
+  it("creates a stash with an optional label", () => {
+    render(<GitStashManager />);
+    fireEvent.change(messageBox(), { target: { value: "JWT fix" } });
+    fireEvent.change(screen.getByLabelText("Stash label"), {
+      target: { value: "auth-hotfix" },
+    });
+    fireEvent.click(stashButton());
+
+    expect(within(stackCard("stash@{0}")).getByText("auth-hotfix")).toBeInTheDocument();
+  });
+
+  it("renames a stash label without changing stash order or index", () => {
+    render(<GitStashManager />);
+    const beforeOrder = entries().map((e) => e.getAttribute("aria-label"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Rename stash@{0}" }));
+    fireEvent.change(screen.getByLabelText("Edit label for stash@{0}"), {
+      target: { value: "renamed-label" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(within(stackCard("stash@{0}")).getByText("renamed-label")).toBeInTheDocument();
+    expect(entries().map((e) => e.getAttribute("aria-label"))).toEqual(beforeOrder);
+  });
+
+  it("falls back to the stash index when the label is empty", () => {
+    render(<GitStashManager />);
+    fireEvent.click(screen.getByRole("button", { name: "Rename stash@{0}" }));
+    fireEvent.change(screen.getByLabelText("Edit label for stash@{0}"), {
+      target: { value: "temp-label" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(within(stackCard("stash@{0}")).getByText("temp-label")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Rename stash@{0}" }));
+    fireEvent.change(screen.getByLabelText("Edit label for stash@{0}"), {
+      target: { value: "   " },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(within(stackCard("stash@{0}")).getByText("stash@{0}")).toBeInTheDocument();
+  });
 });
