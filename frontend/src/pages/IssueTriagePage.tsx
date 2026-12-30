@@ -1,5 +1,9 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import {
+  resolveTriageShortcut,
+  TRIAGE_SHORTCUTS,
+} from "../lib/issueTriageShortcuts";
 import {
   AlertTriangle,
   ArrowRight,
@@ -85,6 +89,63 @@ export function IssueTriagePage() {
   const [needsInfoCheck, setNeedsInfoCheck] = useState<boolean>(false);
   const [feedbackSubmitted, setFeedbackSubmitted] = useState<boolean>(false);
   const [score, setScore] = useState<number>(0);
+  const [showShortcutsHelp, setShowShortcutsHelp] = useState<boolean>(false);
+  const issueCardRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const severities: Array<"low" | "medium" | "high" | "critical"> = [
+      "low",
+      "medium",
+      "high",
+      "critical",
+    ];
+    const types: Array<"bug" | "feature" | "documentation" | "security"> = [
+      "bug",
+      "feature",
+      "documentation",
+      "security",
+    ];
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      const action = resolveTriageShortcut(event);
+      if (!action) return;
+
+      event.preventDefault();
+      if (action === "help") {
+        setShowShortcutsHelp((prev) => !prev);
+      } else if (action === "close-help") {
+        setShowShortcutsHelp(false);
+      } else if (action === "label") {
+        setSelectedType((prev) => {
+          const idx = types.indexOf(prev as (typeof types)[number]);
+          const next = types[(idx + 1) % types.length];
+          toast(`Label set to "${next}"`);
+          return next;
+        });
+      } else if (action === "severity") {
+        setSelectedSeverity((prev) => {
+          const idx = severities.indexOf(prev as (typeof severities)[number]);
+          const next = severities[(idx + 1) % severities.length];
+          toast(`Severity set to "${next}"`);
+          return next;
+        });
+      } else if (action === "skip") {
+        setScenarioIndex((prev) => (prev + 1) % TRIAGE_SCENARIOS.length);
+        setSelectedType("");
+        setSelectedSeverity("");
+        setNeedsInfoCheck(false);
+        setFeedbackSubmitted(false);
+        toast("Skipped to next issue");
+      } else if (action === "open-issue") {
+        issueCardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        issueCardRef.current?.focus();
+        toast(`Opened issue #${scenario.id}`);
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [scenario.id]);
 
   const handleSubmitTriage = () => {
     if (!selectedType || !selectedSeverity) {
@@ -299,6 +360,51 @@ export function IssueTriagePage() {
           )}
         </div>
       </main>
+
+      <button
+        type="button"
+        onClick={() => setShowShortcutsHelp(true)}
+        aria-label="Show keyboard shortcuts"
+        className="fixed bottom-4 right-4 z-30 inline-flex items-center gap-1.5 rounded-xl border-2 border-black bg-white px-3 py-2 text-xs font-black shadow-card-sm hover:bg-gray-50 dark:border-[#2e2924] dark:bg-[#1f1c18]"
+      >
+        <HelpCircle className="h-4 w-4" aria-hidden />
+        Shortcuts (?)
+      </button>
+
+      {showShortcutsHelp && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Keyboard shortcuts"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+        >
+          <div className="w-full max-w-md rounded-2xl border-4 border-black bg-white p-6 shadow-card dark:border-[#2e2924] dark:bg-[#1f1c18]">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-black">Triage Keyboard Shortcuts</h2>
+              <button
+                type="button"
+                onClick={() => setShowShortcutsHelp(false)}
+                className="rounded-lg border border-black/20 px-2.5 py-1 text-xs font-bold"
+              >
+                Close (Esc)
+              </button>
+            </div>
+            <ul className="space-y-2 text-sm">
+              {TRIAGE_SHORTCUTS.map((shortcut) => (
+                <li
+                  key={shortcut.action}
+                  className="flex items-center justify-between gap-4 border-b border-black/10 pb-1.5 dark:border-[#2e2924]"
+                >
+                  <span>{shortcut.description}</span>
+                  <kbd className="rounded bg-black/10 px-2 py-0.5 font-mono text-xs font-bold dark:bg-white/10">
+                    {shortcut.key}
+                  </kbd>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
