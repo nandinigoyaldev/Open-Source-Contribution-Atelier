@@ -24,6 +24,7 @@ from .views import (
     ResourceUpvoteView,
     StudyGroupDetailView,
     StudyGroupListCreateView,
+    StudyGroupSessionsIcsView,
 )
 
 app_name = "study_groups"
@@ -132,5 +133,11 @@ urlpatterns = [
         "<int:group_id>/stats/",
         GroupStatsView.as_view(),
         name="group-stats",
+    ),
+    # ── Calendar Export ───────────────────────────────────────────────────
+    path(
+        "<int:group_id>/sessions.ics",
+        StudyGroupSessionsIcsView.as_view(),
+        name="group-sessions-ics",
     ),
 ]
