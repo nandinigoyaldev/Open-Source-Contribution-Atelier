@@ -31,6 +31,7 @@ interface SearchWithFiltersProps {
   placeholder?: string;
 }
 
+const RESULTS_PER_PAGE = 5;
 const SKELETON_COUNT = 4;
 
 export const SearchWithFilters: React.FC<SearchWithFiltersProps> = ({
@@ -51,6 +52,10 @@ export const SearchWithFilters: React.FC<SearchWithFiltersProps> = ({
   const [debouncedQuery, setDebouncedQuery] = useState(query);
   const isFirstRender = useRef(true);
 
+  const [page, setPage] = useState(1);
+  const resultsHeading = useRef<HTMLHeadingElement>(null);
+  const focusAfterPaging = useRef(false);
+
   // Debounce search query
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -67,6 +72,7 @@ export const SearchWithFilters: React.FC<SearchWithFiltersProps> = ({
       return;
     }
 
+    setPage(1);
     if (onSearch) {
       onSearch(debouncedQuery, selectedCategory);
     }
@@ -105,6 +111,27 @@ export const SearchWithFilters: React.FC<SearchWithFiltersProps> = ({
           r.category === selectedCategory || r.tags?.includes(selectedCategory),
       )
     : results;
+
+  const pageCount = Math.ceil(filteredResults.length / RESULTS_PER_PAGE);
+  const currentPage = Math.min(page, Math.max(1, pageCount));
+  const start = (currentPage - 1) * RESULTS_PER_PAGE;
+  const visibleResults = filteredResults.slice(start, start + RESULTS_PER_PAGE);
+
+  const changePage = (
+    event: React.MouseEvent<HTMLButtonElement>,
+    nextPage: number,
+  ) => {
+    // Keyboard and assistive technology clicks have no pointer click count.
+    focusAfterPaging.current = event.detail === 0;
+    setPage(nextPage);
+  };
+
+  useEffect(() => {
+    if (focusAfterPaging.current) {
+      focusAfterPaging.current = false;
+      resultsHeading.current?.focus();
+    }
+  }, [page]);
 
   const hasQuery = Boolean(debouncedQuery || selectedCategory);
 
@@ -219,14 +246,19 @@ export const SearchWithFilters: React.FC<SearchWithFiltersProps> = ({
           <>
             {/* Results count */}
             <div className="results-header">
-              <span className="results-count">
+              <h2 className="results-count" ref={resultsHeading} tabIndex={-1}>
                 {filteredResults.length} results found
                 {selectedCategory && (
                   <span className="filter-badge">
                     Filtered by: #{selectedCategory}
                   </span>
                 )}
-              </span>
+                {pageCount > 1 && (
+                  <span className="sr-only">
+                    , page {currentPage} of {pageCount}
+                  </span>
+                )}
+              </h2>
             </div>
 
             {/* Results list */}
@@ -294,7 +326,7 @@ export const SearchWithFilters: React.FC<SearchWithFiltersProps> = ({
               </div>
             ) : (
               <div className="results-list">
-                {filteredResults.map((result) => (
+                {visibleResults.map((result) => (
                   <div key={result.id} className="result-item">
                     <h3 className="result-title">{result.title}</h3>
                     <p className="result-description">{result.description}</p>
@@ -310,6 +342,30 @@ export const SearchWithFilters: React.FC<SearchWithFiltersProps> = ({
                   </div>
                 ))}
               </div>
+            )}
+            {pageCount > 1 && (
+              <nav
+                className="search-pagination"
+                aria-label="Search result pages"
+              >
+                <button
+                  type="button"
+                  disabled={currentPage === 1}
+                  onClick={(event) => changePage(event, currentPage - 1)}
+                >
+                  Previous
+                </button>
+                <span>
+                  Page {currentPage} of {pageCount}
+                </span>
+                <button
+                  type="button"
+                  disabled={currentPage === pageCount}
+                  onClick={(event) => changePage(event, currentPage + 1)}
+                >
+                  Next
+                </button>
+              </nav>
             )}
           </>
         )}
