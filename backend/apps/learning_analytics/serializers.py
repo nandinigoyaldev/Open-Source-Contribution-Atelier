@@ -4,6 +4,7 @@ DRF serializers for the Learning Analytics app.
 
 from rest_framework import serializers
 
+from .abandonment import MAX_STEPS
 from .models import (
     DailyLearningMetric,
     LearningGoal,
@@ -414,3 +415,15 @@ class UserPathProgressSerializer(serializers.ModelSerializer):
             "xp_earned_today",
             "total_path_minutes_today",
         ]
+
+
+class LessonStepReachSerializer(serializers.Serializer):
+    lesson_slug = serializers.SlugField(max_length=255)
+    step = serializers.IntegerField(min_value=0, max_value=MAX_STEPS - 1)
+    step_count = serializers.IntegerField(min_value=1, max_value=MAX_STEPS)
+    completed = serializers.BooleanField(default=False)
+
+    def validate(self, attrs):
+        if attrs["step"] >= attrs["step_count"]:
+            raise serializers.ValidationError({"step": "Must be below step_count."})
+        return attrs

@@ -24,6 +24,8 @@ from .views import (
     LearningPathStepStartView,
     LearningSessionDetailView,
     LearningSessionListCreateView,
+    LessonAbandonmentView,
+    LessonStepReachView,
     MonthlyRecapView,
     PathCompletionEstimateView,
     SkillLevelRefreshView,
@@ -172,5 +174,11 @@ urlpatterns = [
         "paths/steps/skip/",
         LearningPathStepSkipView.as_view(),
         name="path-step-skip",
+    ),
+    path("lesson-reach/", LessonStepReachView.as_view(), name="lesson-reach"),
+    path(
+        "lesson-abandonment/<slug:slug>/",
+        LessonAbandonmentView.as_view(),
+        name="lesson-abandonment",
     ),
 ]
