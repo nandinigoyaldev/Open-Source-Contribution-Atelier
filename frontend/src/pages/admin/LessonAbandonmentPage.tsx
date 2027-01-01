@@ -15,6 +15,27 @@ interface AbandonmentSummary {
   steps: { step: number; stopped: number | null; hidden: boolean }[];
 }
 
+interface DatabaseLesson {
+  slug: string;
+  title: string;
+  content: string;
+}
+
+/** Lessons stored in the database, following the list's cursor to the end. */
+async function loadDatabaseLessons() {
+  const found: DatabaseLesson[] = [];
+  let query = "";
+  do {
+    const page = await fetchApi<{
+      results: DatabaseLesson[];
+      next: string | null;
+    }>(`/content/published-lessons/${query}`);
+    found.push(...page.results);
+    query = page.next ? new URL(page.next, window.location.origin).search : "";
+  } while (query);
+  return found;
+}
+
 export default function LessonAbandonmentPage() {
   const [slug, setSlug] = useState("");
 
@@ -22,10 +43,19 @@ export default function LessonAbandonmentPage() {
     queryKey: ["lesson_abandonment", "curriculum"],
     queryFn: loadCurriculumCached,
   });
-  const lessons = curriculum.data
+  const database = useQuery({
+    queryKey: ["lesson_abandonment", "database_lessons"],
+    queryFn: loadDatabaseLessons,
+  });
+  const fileLessons = curriculum.data
     ? flattenCurriculumLessons(curriculum.data)
     : [];
-  const lesson = lessons.find((item) => item.slug === slug);
+  const databaseOnly = (database.data ?? []).filter(
+    (item) => !fileLessons.some((file) => file.slug === item.slug),
+  );
+  const lessons = [...fileLessons, ...databaseOnly];
+  const lesson = fileLessons.find((item) => item.slug === slug);
+  const stored = databaseOnly.find((item) => item.slug === slug);
 
   const summary = useQuery<AbandonmentSummary>({
     queryKey: ["lesson_abandonment", slug],
@@ -36,8 +66,8 @@ export default function LessonAbandonmentPage() {
     enabled: Boolean(slug),
   });
 
-  // Section names come from the lesson file; the server only stores numbers.
-  const titles = useQuery({
+  // Section names come from the lesson text; the server only stores numbers.
+  const fileTitles = useQuery({
     queryKey: ["lesson_abandonment", "titles", lesson?.filePath],
     queryFn: async () => {
       const response = await fetch(`/content/${lesson?.filePath}`);
@@ -47,8 +77,9 @@ export default function LessonAbandonmentPage() {
     enabled: Boolean(lesson?.filePath),
   });
 
+  const titles = stored ? lessonStepTitles(stored.content) : fileTitles.data;
   const data = summary.data;
-  const titlesMatch = titles.data?.length === data?.steps.length;
+  const titlesMatch = titles?.length === data?.steps.length;
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6 p-4">
@@ -76,8 +107,8 @@ export default function LessonAbandonmentPage() {
         </select>
       </label>
 
-      {curriculum.isError && (
-        <p role="alert">The lesson list could not be loaded.</p>
+      {(curriculum.isError || database.isError) && (
+        <p role="alert">Some lessons could not be loaded into the list.</p>
       )}
       {!slug && <p>Choose a lesson to see its report.</p>}
       {slug && summary.isLoading && <p role="status">Loading report…</p>}
@@ -110,7 +141,7 @@ export default function LessonAbandonmentPage() {
               {data.steps.map(({ step, stopped, hidden }) => (
                 <tr key={step} className="border-t">
                   <th scope="row">
-                    {titlesMatch ? titles.data?.[step] : `Section ${step + 1}`}
+                    {titlesMatch ? titles?.[step] : `Section ${step + 1}`}
                   </th>
                   <td>
                     {hidden ? `Fewer than ${data.min_group_size}` : stopped}

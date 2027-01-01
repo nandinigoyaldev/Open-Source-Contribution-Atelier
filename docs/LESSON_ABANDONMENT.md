@@ -14,6 +14,8 @@ find confusing material. Staff accounts can open it at
 - When a lesson's number of sections changes, the report covers the shape most
   learners have seen.
 
+The report lists both the bundled lessons and the ones stored in the database.
+
 ## Privacy
 
 - Stored per learner and lesson: the furthest section number, the number of

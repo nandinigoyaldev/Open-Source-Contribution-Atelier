@@ -12,7 +12,25 @@ vi.mock("../../lib/curriculum", () => ({
 
 const base = { min_group_size: 5, inactivity_timeout_minutes: 30 };
 
-async function choose() {
+const storedLesson = {
+  slug: "stored",
+  title: "Database lesson",
+  content: "### Setup",
+};
+
+/** Answers the lesson list, then hands report requests to `report`. */
+function mockApi(report: () => Promise<unknown>) {
+  vi.mocked(fetchApi).mockImplementation((path: string) => {
+    if (!path.startsWith("/content/published-lessons/")) return report();
+    return Promise.resolve(
+      path.includes("cursor=")
+        ? { results: [storedLesson], next: null }
+        : { results: [], next: "http://api.test/lessons/?cursor=two" },
+    );
+  });
+}
+
+async function choose(name = "Intro lesson", slug = "intro") {
   render(
     <QueryClientProvider
       client={
@@ -22,9 +40,9 @@ async function choose() {
       <LessonAbandonmentPage />
     </QueryClientProvider>,
   );
-  await screen.findByRole("option", { name: "Intro lesson" });
+  await screen.findByRole("option", { name });
   fireEvent.change(screen.getByRole("combobox"), {
-    target: { value: "intro" },
+    target: { value: slug },
   });
 }
 
@@ -34,15 +52,17 @@ describe("LessonAbandonmentPage", () => {
   });
 
   it("shows the counts and marks small groups as hidden", async () => {
-    vi.mocked(fetchApi).mockResolvedValue({
-      ...base,
-      enough_data: true,
-      learners: 12,
-      steps: [
-        { step: 0, stopped: 7, hidden: false },
-        { step: 1, stopped: null, hidden: true },
-      ],
-    });
+    mockApi(() =>
+      Promise.resolve({
+        ...base,
+        enough_data: true,
+        learners: 12,
+        steps: [
+          { step: 0, stopped: 7, hidden: false },
+          { step: 1, stopped: null, hidden: true },
+        ],
+      }),
+    );
     await choose();
 
     expect(await screen.findByText("Fewer than 5")).toBeTruthy();
@@ -50,21 +70,40 @@ describe("LessonAbandonmentPage", () => {
   });
 
   it("explains when there is not enough data", async () => {
-    vi.mocked(fetchApi).mockResolvedValue({
-      ...base,
-      enough_data: false,
-      learners: null,
-      steps: [],
-    });
+    mockApi(() =>
+      Promise.resolve({
+        ...base,
+        enough_data: false,
+        learners: null,
+        steps: [],
+      }),
+    );
     await choose();
 
     expect(await screen.findByText(/not enough data yet/i)).toBeTruthy();
   });
 
   it("says when the report cannot be loaded", async () => {
-    vi.mocked(fetchApi).mockRejectedValue(new Error("403"));
+    mockApi(() => Promise.reject(new Error("403")));
     await choose();
 
     expect(await screen.findByRole("alert")).toBeTruthy();
+  });
+
+  it("lists database lessons and names their sections", async () => {
+    mockApi(() =>
+      Promise.resolve({
+        ...base,
+        enough_data: true,
+        learners: 6,
+        steps: [
+          { step: 0, stopped: 0, hidden: false },
+          { step: 1, stopped: 6, hidden: false },
+        ],
+      }),
+    );
+    await choose("Database lesson", "stored");
+
+    expect(await screen.findByText("Setup")).toBeTruthy();
   });
 });
