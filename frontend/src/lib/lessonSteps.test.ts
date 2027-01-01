@@ -19,4 +19,12 @@ describe("lessonStepTitles", () => {
       "Practice",
     ]);
   });
+
+  it("uses third-level sections when there are no second-level ones", () => {
+    expect(lessonStepTitles("### Setup\n\nText\n\n### Practice")).toEqual([
+      "Introduction",
+      "Setup",
+      "Practice",
+    ]);
+  });
 });

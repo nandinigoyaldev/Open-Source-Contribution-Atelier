@@ -7,7 +7,7 @@ find confusing material. Staff accounts can open it at
 
 ## What counts
 
-- A lesson's sections are its introduction and each `##` heading.
+- A lesson's sections are its introduction and each `##` heading (or each `###` heading in a lesson with no `##`).
 - A learner has **left** a lesson when it is not completed and there has been no
   activity for 30 minutes. Coming back removes them from that count.
 - The report shows the furthest section each of those learners reached.

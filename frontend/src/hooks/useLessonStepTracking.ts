@@ -1,6 +1,6 @@
 import { useEffect, type RefObject } from "react";
 import { fetchApi } from "../lib/api";
-import { lessonStepTitles } from "../lib/lessonSteps";
+import { lessonSections } from "../lib/lessonSteps";
 
 const HEARTBEAT_MS = 5 * 60 * 1000;
 const MAX_STEPS = 100;
@@ -24,7 +24,8 @@ export function useLessonStepTracking({
 }: Options) {
   useEffect(() => {
     if (!slug || !markdown) return;
-    const stepCount = Math.min(lessonStepTitles(markdown).length, MAX_STEPS);
+    const { level, titles } = lessonSections(markdown);
+    const stepCount = Math.min(titles.length, MAX_STEPS);
     let furthest = 0;
     let active = true;
 
@@ -45,7 +46,8 @@ export function useLessonStepTracking({
 
     const onScroll = () => {
       active = true;
-      const headings = containerRef.current?.querySelectorAll("h2") ?? [];
+      const headings =
+        containerRef.current?.querySelectorAll(`h${level}`) ?? [];
       let reached = 0;
       headings.forEach((heading, index) => {
         const { top, height } = heading.getBoundingClientRect();

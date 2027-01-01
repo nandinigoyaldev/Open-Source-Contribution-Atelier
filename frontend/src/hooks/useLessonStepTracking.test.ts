@@ -7,8 +7,8 @@ vi.mock("../lib/api", () => ({ fetchApi: vi.fn(() => Promise.resolve()) }));
 
 const markdown = "Intro\n\n## One\n\nText\n\n## Two";
 
-function heading(top: number) {
-  const element = document.createElement("h2");
+function heading(top: number, tag = "h2") {
+  const element = document.createElement(tag);
   element.getBoundingClientRect = () => ({ top, height: 20 }) as DOMRect;
   return element;
 }
@@ -46,6 +46,24 @@ describe("useLessonStepTracking", () => {
       { ...base, step: 0 },
       { ...base, step: 1 },
     ]);
+  });
+
+  it("follows third-level sections in a lesson without second-level ones", () => {
+    const container = document.createElement("article");
+    container.append(heading(100, "h3"), heading(200, "h3"));
+    const containerRef = { current: container };
+
+    renderHook(() =>
+      useLessonStepTracking({
+        slug: "intro",
+        markdown: "### One\n\nText\n\n### Two",
+        completed: false,
+        containerRef,
+      }),
+    );
+    document.dispatchEvent(new Event("scroll"));
+
+    expect(sent().at(-1)).toMatchObject({ step: 2, step_count: 3 });
   });
 
   it("stops sending heartbeats once the learner is idle", () => {
