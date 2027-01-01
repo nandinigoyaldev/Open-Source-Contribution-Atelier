@@ -227,7 +227,9 @@ If Redis is unreachable, check that the Redis service is running and that `REDIS
   docker compose logs -f reverse-proxy
   ```
 - Backend healthcheck in Compose targets:
-  - `http://localhost:8000/api/`
+  - `http://localhost:8000/health/live/` (process is running)
+- If that passes but requests still fail, check the database and Redis:
+  - `http://localhost:8000/health/ready/` (returns 503 when either is down)
 - Frontend healthcheck in Compose targets:
   - `http://localhost:80/`
 

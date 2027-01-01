@@ -2,6 +2,7 @@ import json
 from unittest.mock import MagicMock, patch
 
 import pytest
+from django.db import OperationalError
 from django.test import RequestFactory
 
 from apps.health.views import db_health_view
@@ -143,6 +144,26 @@ class TestPostgresCheck:
         mock_conn.ensure_connection.assert_called_once()
         mock_cursor.execute.assert_called_once_with("SELECT 1")
 
+    def test_hides_connection_details_when_query_fails(self):
+        from config.health_view import _check_postgres
+
+        mock_conn = MagicMock()
+        mock_conn.ensure_connection.side_effect = OperationalError(
+            'connection to server at "db.internal", user "admin" failed'
+        )
+
+        with (
+            patch("config.health_view.settings") as mock_settings,
+            patch("config.health_view.connections") as mock_connections,
+        ):
+            mock_settings.DATABASES = {
+                "default": {"ENGINE": "django.db.backends.postgresql"}
+            }
+            mock_connections.__getitem__.return_value = mock_conn
+            result = _check_postgres()
+
+        assert result == {"status": "error", "detail": "PostgreSQL is unavailable"}
+
 
 class TestDbHealthEndpoint:
     def test_reports_pool_metrics(self, request_factory, monkeypatch):
@@ -191,3 +212,21 @@ class TestRedisCheck:
 
         assert result == {"status": "ok"}
         mock_client.ping.assert_called_once()
+
+    def test_hides_connection_details_when_ping_fails(self):
+        from config.health_view import _check_redis
+
+        mock_client = MagicMock()
+        mock_client.ping.side_effect = ConnectionError(
+            "Error 61 connecting to redis.internal:6379."
+        )
+
+        with (
+            patch(
+                "config.health_view.os.getenv", return_value="redis://127.0.0.1:6379/0"
+            ),
+            patch("config.health_view.redis.from_url", return_value=mock_client),
+        ):
+            result = _check_redis()
+
+        assert result == {"status": "error", "detail": "Redis is unavailable"}

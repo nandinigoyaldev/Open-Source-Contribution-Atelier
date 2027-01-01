@@ -455,14 +455,17 @@ PERF_TRACK_SAMPLE_RATE = 0.1  # 10% sampling
 MIDDLEWARE = [
     "django_prometheus.middleware.PrometheusBeforeMiddleware",
     "apps.monitoring.middleware.tracing_middleware.TracingMiddleware",
+    "corsheaders.middleware.CorsMiddleware",
+    "django.middleware.security.SecurityMiddleware",
+    "config.security_middleware.ContentSecurityPolicyMiddleware",
+    # Middleware below may need the database or Redis, which the health probes must
+    # not depend on. CORS and security stay above so the probes keep their headers.
+    "apps.health.middleware.HealthProbeMiddleware",
     "apps.core.middleware.perf_tracking.PerformanceTrackingMiddleware",
     "apps.core.middleware.db_pool_monitor.DatabasePoolMonitorMiddleware",
     "apps.core.middleware.db_pool_monitor.DatabaseConnectionReaperMiddleware",
     "apps.core.middleware.request_id.RequestIdMiddleware",
     "config.middleware.DatabaseConnectionGuardMiddleware",
-    "corsheaders.middleware.CorsMiddleware",
-    "django.middleware.security.SecurityMiddleware",
-    "config.security_middleware.ContentSecurityPolicyMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "apps.core.middleware.compression.AdaptiveCompressionMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",

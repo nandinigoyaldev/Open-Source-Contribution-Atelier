@@ -31,9 +31,23 @@ Message data is never held only in the channel layer: chat messages are written 
 
 The overall `status` is `unavailable` (HTTP 503) only when a critical dependency is unavailable. By default that is the database only (`FAILOVER_CRITICAL_DEPENDENCIES`). Everything else down is `degraded` and answers 200, so one broken optional dependency does not pull every instance out of rotation. Add `cache` to the critical list if you want Redis loss to fail the instance.
 
-The response carries states and counts only: no hostnames, credentials or exception text. Point load balancer health checks at `/health/live/` for liveness and use `/health/failover/` for alerts and dashboards. `/health/` and `/health/ready/` are unchanged.
+The response carries states and counts only: no hostnames, credentials or exception text. Point load balancer health checks at `/health/live/` for liveness and use `/health/failover/` for alerts and dashboards. See [Liveness and readiness](#liveness-and-readiness) for the two probes.
 
 Thresholds: `FAILOVER_QUEUE_AGE_DEGRADED_SECONDS` (300) and `FAILOVER_QUEUE_AGE_UNAVAILABLE_SECONDS` (1800).
+
+## Liveness and readiness
+
+| Endpoint | Question | 200 | 503 | On failure |
+|---|---|---|---|---|
+| `GET /health/live/` | Is the process running? | `{"status": "alive"}` | never | restart the instance |
+| `GET /health/ready/` | Can it serve requests now? | `{"status": "ready"}` | `{"status": "not_ready", "unhealthy": <count>}` | stop sending it traffic, do not restart it |
+
+* Liveness checks no dependency, so it stays 200 during a database or Redis outage.
+* `HealthProbeMiddleware` answers both probes before any middleware that uses the database or Redis. Keep it above those in `MIDDLEWARE`.
+* Readiness checks the database and the cache (Redis when it is configured). Celery, Meilisearch and the other optional services are not part of it; `/health/` reports those.
+* Do not use `/health/ready/` as a restart check: restarting a healthy process does not bring its database back.
+
+Neither endpoint, nor `/health/legacy/`, `/health/db/partitions/` and `/health/db/replication-lag/`, returns exception text. The reason for a failure is in the backend log (`health check failed`).
 
 ## Worker failover
 
