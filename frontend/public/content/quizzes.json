@@ -34,5 +34,27 @@
     "answer": 1,
     "explanation": "Git is the local command-line tool, whereas GitHub is a cloud-based web application facilitating shared repository management and social coding.",
     "points": 20
+  },
+  "quiz-minimal-steps": {
+    "question": "Which steps would you send to a maintainer?",
+    "options": [
+      "Sign in, change the theme, open Notes, add a note, then clear the search.",
+      "Open Notes, search for oak, then click Clear.",
+      "Open Notes and click Clear without searching."
+    ],
+    "answer": 1,
+    "explanation": "The bug needs an active search. The sample notes are enough to trigger it, so you can leave out sign-in, the theme change and the new note.",
+    "points": 15
+  },
+  "quiz-safe-report": {
+    "question": "What belongs in the public report?",
+    "options": [
+      "The browser version, your email and a screenshot of the whole account page.",
+      "The full network log, including the session cookie, so the maintainer can replay it.",
+      "The app and browser versions, the sample search and the result you saw."
+    ],
+    "answer": 2,
+    "explanation": "The versions help the maintainer repeat the test. Use sample data and leave out email addresses, cookies and tokens. If a real token was exposed, revoke it and follow the project's private reporting process.",
+    "points": 15
   }
 }
