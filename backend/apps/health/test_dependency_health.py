@@ -33,6 +33,7 @@ def _patch_checks(**overrides):
         "check_websocket": _ok("WebSocket"),
         "check_meilisearch": _ok("Meilisearch"),
         "check_notification_delivery": _ok("Notification Delivery"),
+        "check_partitions": _ok("Database Partitions"),
     }
     results.update(overrides)
 
@@ -128,7 +129,7 @@ async def test_all_healthy():
         result = await HealthChecker().run_checks()
 
     assert result["status"] == "healthy"
-    assert result["total_checks"] == 6
+    assert result["total_checks"] == 7
     assert result["unhealthy_checks"] == 0
 
 
@@ -227,17 +228,23 @@ def test_health_hides_error_details_from_anonymous_callers():
     assert "details" not in body["checks"]["Meilisearch"]
 
 
-def test_ready_is_503_when_redis_is_down():
-    with _Patched(check_redis=_down("Redis")):
+@pytest.mark.parametrize(
+    "check,name",
+    [("check_postgres", "PostgreSQL"), ("check_redis", "Redis")],
+)
+def test_ready_is_503_when_a_required_dependency_is_down(check, name):
+    with _Patched(**{check: _down(name)}):
         response = _get(views.health_ready_view, "/health/ready/")
 
     assert response.status_code == 503
     assert json.loads(response.content)["status"] == "not_ready"
 
 
-def test_ready_survives_a_missing_celery_worker():
-    with _Patched(check_celery=_down("Celery Worker")):
+def test_ready_does_not_run_optional_checks():
+    check_celery = AsyncMock(return_value=_down("Celery Worker"))
+    with _Patched(), patch.object(HealthChecker, "check_celery", check_celery):
         response = _get(views.health_ready_view, "/health/ready/")
 
+    check_celery.assert_not_called()
     assert response.status_code == 200
     assert json.loads(response.content) == {"status": "ready"}

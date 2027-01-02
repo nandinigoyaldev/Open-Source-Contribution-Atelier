@@ -1,3 +1,4 @@
+import logging
 import os
 from typing import Any
 
@@ -6,6 +7,8 @@ from django.conf import settings
 from django.db import connections
 from django.db.utils import OperationalError
 from django.http import HttpRequest, JsonResponse
+
+logger = logging.getLogger(__name__)
 
 
 def _check_postgres() -> dict[str, Any]:
@@ -23,7 +26,9 @@ def _check_postgres() -> dict[str, Any]:
             cursor.execute("SELECT 1")
         return {"status": "ok"}
     except OperationalError as exc:
-        return {"status": "error", "detail": str(exc)}
+        # Driver errors name hosts and users, so they go to the log only.
+        logger.error("PostgreSQL health check failed: %s", exc)
+        return {"status": "error", "detail": "PostgreSQL is unavailable"}
 
 
 def _check_redis() -> dict[str, Any]:
@@ -37,7 +42,8 @@ def _check_redis() -> dict[str, Any]:
         client.ping()
         return {"status": "ok"}
     except Exception as exc:
-        return {"status": "error", "detail": str(exc)}
+        logger.error("Redis health check failed: %s", exc)
+        return {"status": "error", "detail": "Redis is unavailable"}
 
 
 def _overall_status(services: dict[str, dict[str, Any]]) -> tuple[str, int]:

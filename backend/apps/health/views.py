@@ -65,6 +65,17 @@ def _check_db_pool() -> dict[str, Any]:
     }
 
 
+def _ping_database() -> None:
+    """Run ``SELECT 1``. Raises if the database cannot be reached."""
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+            cursor.fetchone()
+    finally:
+        # This runs in a short-lived worker thread with its own connection.
+        connection.close()
+
+
 def _count_dead_letters(since) -> Dict[str, int]:
     """Dead letters per channel since ``since``. Reads no message content."""
     from apps.notifications.models import NotificationDeadLetter
@@ -119,16 +130,10 @@ class HealthChecker:
         }
         try:
             start = time.time()
-            with connection.cursor() as cursor:
-                cursor.execute("SELECT 1")
-                cursor.fetchone()
+            # Django refuses database calls made directly from async code.
+            await asyncio.to_thread(_ping_database)
             result["details"]["response_time_ms"] = round(
                 (time.time() - start) * 1000, 2
-            )
-            result["details"]["connection_count"] = (
-                connection.connection.total_changes()
-                if hasattr(connection.connection, "total_changes")
-                else "N/A"
             )
         except Exception as e:
             result["status"] = "unhealthy"
@@ -334,6 +339,15 @@ class HealthChecker:
             logger.error("Database partition health check failed: %s", e)
         return result
 
+    async def run_required_checks(self) -> Dict[str, Any]:
+        """Run only the REQUIRED_CHECKS, which decide whether the app is ready."""
+        results = await asyncio.gather(self.check_postgres(), self.check_redis())
+        unhealthy_checks = sum(1 for r in results if r["status"] != "healthy")
+        return {
+            "status": "unhealthy" if unhealthy_checks else "healthy",
+            "unhealthy_checks": unhealthy_checks,
+        }
+
     async def run_checks(self) -> Dict[str, Any]:
         """Run all health checks asynchronously."""
         names = [
@@ -471,16 +485,16 @@ def health_ready_view(request):
     GET /health/ready/
 
     Returns 200 if the required services (Postgres, Redis) are up, 503
-    otherwise. Optional services only make /health/ report "degraded". Never includes
-    verbose infrastructure details, regardless of caller — a readiness
-    probe only needs the boolean outcome.
+    otherwise. Optional services are not checked here; they only make /health/
+    report "degraded". Never includes verbose infrastructure details, regardless
+    of caller — a readiness probe only needs the boolean outcome.
     """
     checker = HealthChecker()
 
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
     try:
-        result = loop.run_until_complete(checker.run_checks())
+        result = loop.run_until_complete(checker.run_required_checks())
     finally:
         loop.close()
 
@@ -500,7 +514,9 @@ def health_live_view(request):
 
     GET /health/live/
 
-    Returns 200 if the application is running.
+    Returns 200 if the application is running, whatever the state of its
+    dependencies. HealthProbeMiddleware answers this path before the
+    middleware that needs the database or Redis.
     """
     return JsonResponse({"status": "alive"}, status=200)
 
@@ -556,6 +572,13 @@ def replication_lag_view(request):
 
     router = PrimaryReplicaRouter()
     lag_info = router.get_replica_lag_info()
+    for replica in lag_info:
+        # Driver errors name hosts and users, so they go to the log only.
+        error = replica.pop("error", None)
+        if error:
+            logger.error(
+                "Replica %s health check failed: %s", replica.get("alias"), error
+            )
 
     has_error = any(r["status"] in ("error", "lagging") for r in lag_info)
     status_code = 503 if has_error else 200
@@ -607,7 +630,7 @@ def partition_health_view(request):
     except Exception as exc:
         logger.error("Partition health check failed: %s", exc)
         return JsonResponse(
-            {"status": "unhealthy", "error": str(exc)},
+            {"status": "unhealthy", "error": "Partition check failed"},
             status=503,
         )
 
