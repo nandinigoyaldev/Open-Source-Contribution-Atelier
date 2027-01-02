@@ -695,3 +695,34 @@ class Interaction(models.Model):
 
     def __str__(self) -> str:
         return f"{self.interaction_type} by {self.user_id} at {self.created_at}"
+
+
+class LessonStepReach(models.Model):
+    """The furthest section of a lesson that a learner has reached.
+
+    One row per learner and lesson, used only for aggregate abandonment counts.
+    It holds section numbers, never anything the learner typed.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="lesson_step_reaches",
+    )
+    lesson_slug = models.SlugField(max_length=255)
+    furthest_step = models.PositiveSmallIntegerField()
+    step_count = models.PositiveSmallIntegerField()
+    completed = models.BooleanField(default=False)  # pyright: ignore
+    last_seen_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "lesson_slug"], name="uniq_lsr_user_lesson"
+            )
+        ]
+
+    objects = models.Manager()
+
+    def __str__(self):
+        return f"{self.lesson_slug}: step {self.furthest_step}/{self.step_count}"

@@ -364,6 +364,10 @@ const QuizBuilderPage = lazy(() =>
   })),
 );
 
+const LessonAbandonmentPage = lazy(
+  () => import("../pages/admin/LessonAbandonmentPage"),
+);
+
 const ModuleTreePage = lazy(() =>
   import("../pages/admin/ModuleTreePage").then((module) => ({
     default: module.ModuleTreePage,
@@ -1239,6 +1243,15 @@ function routeElements() {
           element={
             <ProtectedRoute>
               <OAuthClientsPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/admin/lesson-abandonment"
+          element={
+            <ProtectedRoute>
+              <LessonAbandonmentPage />
             </ProtectedRoute>
           }
         />

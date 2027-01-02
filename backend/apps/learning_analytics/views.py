@@ -5,6 +5,7 @@ DRF views for the Learning Analytics & Insights app.
 from __future__ import annotations
 
 from datetime import timedelta
+from typing import Any, Dict, cast
 
 from django.db import transaction
 from django.db.models import F
@@ -13,6 +14,9 @@ from rest_framework import generics, permissions, status, views
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 
+from apps.core.permissions import IsStaffMember
+
+from .abandonment import record_step, summarize_lesson
 from .models import (
     DailyLearningMetric,
     LearningGoal,
@@ -36,6 +40,7 @@ from .serializers import (
     LearningPathSerializer,
     LearningSessionCreateSerializer,
     LearningSessionSerializer,
+    LessonStepReachSerializer,
     MonthlyRecapSerializer,
     PathCompletionEstimateSerializer,
     PathGenerateSerializer,
@@ -710,3 +715,31 @@ def _refresh_skill_profile(user, skill_tag):
             "trend": data["trend"],
         },
     )
+
+
+# ---------------------------------------------------------------------------
+#  Lesson abandonment
+# ---------------------------------------------------------------------------
+
+
+class LessonStepReachView(views.APIView):
+    """Record how far the signed-in learner has got in a lesson."""
+
+    permission_classes = [permissions.IsAuthenticated]
+    serializer_class = LessonStepReachSerializer
+
+    def post(self, request):
+        serializer = LessonStepReachSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = cast(Dict[str, Any], serializer.validated_data)
+        record_step(request.user, **data)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class LessonAbandonmentView(views.APIView):
+    """Aggregate abandonment points for one lesson, for curriculum authors."""
+
+    permission_classes = [IsStaffMember]
+
+    def get(self, request, slug):
+        return Response(summarize_lesson(slug))

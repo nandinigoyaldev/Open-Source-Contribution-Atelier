@@ -332,6 +332,12 @@ export function ContentStudioPage() {
 
         {/* Action Controls */}
         <div className="flex flex-wrap items-center gap-2 sm:gap-3 shrink-0">
+          <a
+            href="/admin/lesson-abandonment"
+            className="px-3.5 py-2 bg-white/5 border border-white/10 rounded-xl text-xs font-bold text-slate-300"
+          >
+            Lesson drop-off report
+          </a>
           <div className="flex items-center gap-1.5 px-3.5 py-2 bg-white/5 border border-white/10 rounded-xl text-xs font-bold text-slate-300">
             <Check className="w-4 h-4 text-emerald-400" />
             <span>

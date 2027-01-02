@@ -38,6 +38,7 @@ import { useUnsavedChanges } from "../hooks/useUnsavedChanges";
 import { UnsavedChangesDialog } from "../components/ui/UnsavedChangesDialog";
 import { useNotifications } from "../features/notifications/NotificationContext";
 import { useOfflineLesson } from "../hooks/useOfflineLesson";
+import { useLessonStepTracking } from "../hooks/useLessonStepTracking";
 import { useOfflineReadyLessons } from "../hooks/useOfflineReadyLessons";
 import { useNetworkStatus } from "../context/useNetworkStatus";
 import { fetchApi } from "../lib/api";
@@ -285,6 +286,15 @@ export function LessonPage() {
     refresh: refreshLessonContent,
     isCached,
   } = useOfflineLesson(lesson);
+
+  const articleRef = useRef<HTMLElement>(null);
+  useLessonStepTracking({
+    // Waiting for the load avoids pairing a new slug with the old content.
+    slug: contentLoading || lesson?.slug !== slug ? undefined : slug,
+    markdown: markdownContent,
+    completed: Boolean(slug && isLessonCompleted(slug)),
+    containerRef: articleRef,
+  });
 
   // After a lesson is cached (IDB), refresh list badges
   useEffect(() => {
@@ -1289,7 +1299,7 @@ export function LessonPage() {
                       </div>
                     </div>
                   )}
-                  <article className="prose max-w-none">
+                  <article ref={articleRef} className="prose max-w-none">
                     <React.Suspense
                       fallback={
                         <div className="w-full h-64 animate-pulse rounded-2xl border-4 border-black/20 bg-surface-low dark:border-[#2e2924]/50 dark:bg-[#151411]" />
