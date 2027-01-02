@@ -96,6 +96,4 @@ class TestLessonProgressCoveringIndex:
         assert index.include == ("completed", "score", "updated_at")
 
     def test_covering_index_applied_by_migration(self):
-        assert "idx_progress_user_lesson_cover" in _get_db_index_names(
-            LessonProgress
-        )
+        assert "idx_progress_user_lesson_cover" in _get_db_index_names(LessonProgress)

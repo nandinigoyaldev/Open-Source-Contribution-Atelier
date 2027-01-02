@@ -16,5 +16,5 @@ jobs:
           python-version: "3.11"
       - name: Run OpenAPI registry tests
         run: |
-          pip install pytest
+          pip install -r backend/requirements-prod.txt pytest
           pytest backend/schemas/test_openapi_registry.py

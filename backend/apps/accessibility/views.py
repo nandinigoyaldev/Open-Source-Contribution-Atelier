@@ -39,6 +39,7 @@ class A11yIssueViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 from rest_framework.views import APIView
+
 from .models import UserA11yPreferences
 
 
@@ -62,7 +63,9 @@ class UserA11yPreferencesView(APIView):
 
     def patch(self, request):
         prefs, _ = UserA11yPreferences.objects.get_or_create(user=request.user)
-        serializer = UserA11yPreferencesSerializer(prefs, data=request.data, partial=True)
+        serializer = UserA11yPreferencesSerializer(
+            prefs, data=request.data, partial=True
+        )
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(serializer.data)

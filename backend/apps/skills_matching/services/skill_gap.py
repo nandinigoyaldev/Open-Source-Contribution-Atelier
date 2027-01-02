@@ -38,9 +38,7 @@ ROLE_PROFILES: Dict[str, Dict[str, int]] = {
     },
 }
 
-ALL_ROLE_SKILLS = {
-    skill for profile in ROLE_PROFILES.values() for skill in profile
-}
+ALL_ROLE_SKILLS = {skill for profile in ROLE_PROFILES.values() for skill in profile}
 
 CATEGORY_SKILL_ALIASES: Dict[str, str] = {
     "cicd": "ci_cd",

@@ -9,7 +9,9 @@ def test_consumes_one_freeze_for_single_missed_day():
         remaining_freezes=2,
         last_active_date=date(2026, 12, 10),
     )
-    res = evaluate_streak_with_freeze(state, datetime(2026, 12, 12, 12, 0, tzinfo=timezone.utc))
+    res = evaluate_streak_with_freeze(
+        state, datetime(2026, 12, 12, 12, 0, tzinfo=timezone.utc)
+    )
     assert res["streak_broken"] is False
     assert res["streak"] == 6
     assert res["freezes_before"] == 2
@@ -26,7 +28,9 @@ def test_does_not_consume_freeze_twice_for_same_day():
         last_active_date=date(2026, 12, 10),
         frozen_dates={date(2026, 12, 11)},
     )
-    res = evaluate_streak_with_freeze(state, datetime(2026, 12, 12, 12, 0, tzinfo=timezone.utc))
+    res = evaluate_streak_with_freeze(
+        state, datetime(2026, 12, 12, 12, 0, tzinfo=timezone.utc)
+    )
     assert res["streak_broken"] is False
     assert res["remaining_freezes"] == 2
     assert res["consumed_dates"] == []
@@ -38,7 +42,9 @@ def test_breaks_streak_when_freezes_exhausted():
         remaining_freezes=0,
         last_active_date=date(2026, 12, 10),
     )
-    res = evaluate_streak_with_freeze(state, datetime(2026, 12, 12, 12, 0, tzinfo=timezone.utc))
+    res = evaluate_streak_with_freeze(
+        state, datetime(2026, 12, 12, 12, 0, tzinfo=timezone.utc)
+    )
     assert res["streak_broken"] is True
     assert res["streak"] == 1
     assert res["remaining_freezes"] == 0

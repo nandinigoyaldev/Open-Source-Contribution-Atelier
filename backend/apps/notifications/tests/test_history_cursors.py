@@ -169,4 +169,3 @@ def test_cursor_empty_history_and_authentication(history):
     )
     assert isinstance(unauthorized, Response)
     assert unauthorized.status_code == 401
-

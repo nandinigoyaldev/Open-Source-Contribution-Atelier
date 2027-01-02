@@ -34,5 +34,7 @@ def test_contract_404_not_found():
 
 
 def test_contract_500_internal_server_error():
-    payload = build_error_envelope(500, "An internal server error occurred.", request_id="req-500")
+    payload = build_error_envelope(
+        500, "An internal server error occurred.", request_id="req-500"
+    )
     _assert_contract(payload, "INTERNAL_SERVER_ERROR", "req-500")

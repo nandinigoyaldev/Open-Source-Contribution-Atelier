@@ -3,7 +3,9 @@ from datetime import datetime, timedelta, timezone
 from html import escape
 from typing import Callable, Optional
 
-GENERIC_LOGIN_ERROR = "Invalid email or password. Please check your credentials and try again."
+GENERIC_LOGIN_ERROR = (
+    "Invalid email or password. Please check your credentials and try again."
+)
 DEFAULT_LOCKOUT_MINUTES = 15
 
 
@@ -14,17 +16,21 @@ class LockoutState:
     notification_sent: bool = False
 
 
-def render_lockout_email_html(user_name: str, unlock_time: datetime, reset_url: str) -> str:
+def render_lockout_email_html(
+    user_name: str, unlock_time: datetime, reset_url: str
+) -> str:
     """Render the lockout notification HTML with unlock time, reset link, and guidance."""
     safe_name = escape(user_name)
-    safe_unlock = escape(unlock_time.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"))
+    safe_unlock = escape(
+        unlock_time.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    )
     safe_url = escape(reset_url)
     return (
         f"<h2>Security Alert: Your Account Has Been Temporarily Locked</h2>"
         f"<p>Hi {safe_name},</p>"
         f"<p>Your account is temporarily locked until <strong>{safe_unlock}</strong> "
         f"due to repeated failed sign-in attempts.</p>"
-        f"<p>Reset your password: <a href=\"{safe_url}\">{safe_url}</a></p>"
+        f'<p>Reset your password: <a href="{safe_url}">{safe_url}</a></p>'
         f"<p><strong>Did not attempt this login?</strong> Someone else may be trying "
         f"to access your account. Please reset your password immediately.</p>"
     )
@@ -57,7 +63,9 @@ def record_failed_login(
             state.locked_until = current_time + timedelta(minutes=lockout_minutes)
             state.notification_sent = True
             subject = "Security alert: Your account has been temporarily locked"
-            html_body = render_lockout_email_html(user_name, state.locked_until, reset_url)
+            html_body = render_lockout_email_html(
+                user_name, state.locked_until, reset_url
+            )
             send_email(user_email, subject, html_body)
 
     return {"message": GENERIC_LOGIN_ERROR, "status": 401}

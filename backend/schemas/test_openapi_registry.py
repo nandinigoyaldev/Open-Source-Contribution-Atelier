@@ -1,6 +1,10 @@
 ﻿import json
 
-from .openapi_registry import REQUIRED_APP_PATHS, build_openapi_document, is_schema_stale
+from .openapi_registry import (
+    REQUIRED_APP_PATHS,
+    build_openapi_document,
+    is_schema_stale,
+)
 
 
 def test_generated_schema_includes_newer_apps_without_warnings():

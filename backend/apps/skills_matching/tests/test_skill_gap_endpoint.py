@@ -5,7 +5,8 @@ from django.contrib.auth import get_user_model
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from apps.content.models import Lesson, Organization as ContentOrganization
+from apps.content.models import Lesson
+from apps.content.models import Organization as ContentOrganization
 from apps.progress.models import LessonProgress, QuizAttempt
 
 User = get_user_model()

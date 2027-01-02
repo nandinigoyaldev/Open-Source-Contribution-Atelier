@@ -25,6 +25,7 @@ from apps.progress.models import (
     XPEvent,
 )
 
+
 class AdminDashboardView(APIView):
     """
     API view for Admin Dashboard stats.

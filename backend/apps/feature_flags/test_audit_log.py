@@ -1,4 +1,5 @@
 ﻿from datetime import datetime, timezone
+
 import pytest
 
 from .audit_log import FeatureFlagAuditLog
@@ -54,8 +55,12 @@ def test_records_create_toggle_and_delete_with_diff():
 
 def test_history_is_scoped_per_flag_and_requires_authorization():
     log = FeatureFlagAuditLog()
-    log.record_mutation("flag_a", "create", "admin", before=None, after={"enabled": True})
-    log.record_mutation("flag_b", "create", "admin", before=None, after={"enabled": False})
+    log.record_mutation(
+        "flag_a", "create", "admin", before=None, after={"enabled": True}
+    )
+    log.record_mutation(
+        "flag_b", "create", "admin", before=None, after={"enabled": False}
+    )
 
     assert len(log.get_history("flag_a", is_authorized=True)) == 1
     assert log.get_history("flag_a", is_authorized=True)[0].flag_key == "flag_a"

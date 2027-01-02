@@ -2,7 +2,11 @@
 from typing import Sequence
 
 
-def assign_variant(user_id: str, experiment_key: str, variants: Sequence[str] = ("control", "treatment")) -> str:
+def assign_variant(
+    user_id: str,
+    experiment_key: str,
+    variants: Sequence[str] = ("control", "treatment"),
+) -> str:
     """
     Deterministically assign a user to an experiment variant using SHA-256.
     - Same (user_id, experiment_key) always yields the same variant.

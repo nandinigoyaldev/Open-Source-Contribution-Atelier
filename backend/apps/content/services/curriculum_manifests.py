@@ -3,8 +3,8 @@ Curriculum release manifest service: DAG validation, compatibility checks,
 and enrollment migration preview & application engine.
 """
 
-from collections import defaultdict, deque
 import logging
+from collections import defaultdict, deque
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from django.core.exceptions import ValidationError
@@ -60,7 +60,9 @@ def validate_manifest_dag(
             raise ValidationError(f"Item at index {idx} is missing a valid 'slug'.")
 
         if slug in declared_slugs:
-            raise ValidationError(f"Duplicate lesson slug '{slug}' declared in manifest.")
+            raise ValidationError(
+                f"Duplicate lesson slug '{slug}' declared in manifest."
+            )
 
         declared_slugs.add(slug)
         in_degree[slug] = 0
@@ -154,7 +156,9 @@ def create_release_manifest(
 
 
 @transaction.atomic
-def activate_release_manifest(manifest: CurriculumReleaseManifest) -> CurriculumReleaseManifest:
+def activate_release_manifest(
+    manifest: CurriculumReleaseManifest,
+) -> CurriculumReleaseManifest:
     """
     Atomically activate a release manifest for a curriculum.
     Deactivates any currently active release for that curriculum.
@@ -246,9 +250,7 @@ def preview_enrollment_migration(
     for slug, target_item in target_items.items():
         if slug not in user_completed_slugs:
             target_prereqs = set(target_item.get("prerequisites", []))
-            source_prereqs = set(
-                source_items.get(slug, {}).get("prerequisites", [])
-            )
+            source_prereqs = set(source_items.get(slug, {}).get("prerequisites", []))
             added_prereqs = list(target_prereqs - source_prereqs)
             unmet_added = [p for p in added_prereqs if p not in user_completed_slugs]
             if unmet_added:

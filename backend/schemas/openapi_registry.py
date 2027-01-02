@@ -10,7 +10,10 @@ REQUIRED_APP_PATHS: Dict[str, Dict[str, Any]] = {
         },
         "patch": {
             "summary": "Update user accessibility preferences",
-            "requestBody": {"required": True, "content": {"application/json": {"schema": {"type": "object"}}}},
+            "requestBody": {
+                "required": True,
+                "content": {"application/json": {"schema": {"type": "object"}}},
+            },
             "responses": {"200": {"description": "Updated preferences"}},
         },
     },
@@ -29,7 +32,10 @@ REQUIRED_APP_PATHS: Dict[str, Dict[str, Any]] = {
         },
         "post": {
             "summary": "Complete or dismiss checklist step",
-            "requestBody": {"required": True, "content": {"application/json": {"schema": {"type": "object"}}}},
+            "requestBody": {
+                "required": True,
+                "content": {"application/json": {"schema": {"type": "object"}}},
+            },
             "responses": {"200": {"description": "Updated checklist state"}},
         },
     },
@@ -37,7 +43,9 @@ REQUIRED_APP_PATHS: Dict[str, Dict[str, Any]] = {
         "tags": ["organizations"],
         "get": {
             "summary": "Get organization API quota usage",
-            "responses": {"200": {"description": "Quota limit, remaining, and reset window"}},
+            "responses": {
+                "200": {"description": "Quota limit, remaining, and reset window"}
+            },
         },
     },
     "/api/feature-flags/{flag_key}/history/": {
@@ -55,7 +63,10 @@ REQUIRED_APP_PATHS: Dict[str, Dict[str, Any]] = {
         },
         "post": {
             "summary": "Approve or reject a pending note",
-            "requestBody": {"required": True, "content": {"application/json": {"schema": {"type": "object"}}}},
+            "requestBody": {
+                "required": True,
+                "content": {"application/json": {"schema": {"type": "object"}}},
+            },
             "responses": {"200": {"description": "Decision recorded"}},
         },
     },
@@ -63,7 +74,10 @@ REQUIRED_APP_PATHS: Dict[str, Dict[str, Any]] = {
         "tags": ["uploads"],
         "post": {
             "summary": "Issue a short-TTL signed upload URL",
-            "requestBody": {"required": True, "content": {"application/json": {"schema": {"type": "object"}}}},
+            "requestBody": {
+                "required": True,
+                "content": {"application/json": {"schema": {"type": "object"}}},
+            },
             "responses": {"200": {"description": "Signed URL and expiry timestamp"}},
         },
     },
@@ -77,17 +91,26 @@ REQUIRED_APP_PATHS: Dict[str, Dict[str, Any]] = {
 }
 
 
-def build_openapi_document(base_schema: Dict[str, Any] | None = None) -> Tuple[Dict[str, Any], List[str]]:
+def build_openapi_document(
+    base_schema: Dict[str, Any] | None = None,
+) -> Tuple[Dict[str, Any], List[str]]:
     """
     Merge newer app endpoint schemas into the OpenAPI document.
     Returns (schema_dict, warnings_list).
     """
     warnings: List[str] = []
-    schema: Dict[str, Any] = dict(base_schema) if base_schema else {
-        "openapi": "3.0.3",
-        "info": {"title": "Open Source Contribution Atelier API", "version": "1.0.0"},
-        "paths": {},
-    }
+    schema: Dict[str, Any] = (
+        dict(base_schema)
+        if base_schema
+        else {
+            "openapi": "3.0.3",
+            "info": {
+                "title": "Open Source Contribution Atelier API",
+                "version": "1.0.0",
+            },
+            "paths": {},
+        }
+    )
     paths = dict(schema.get("paths", {}))
     for path, definition in REQUIRED_APP_PATHS.items():
         paths[path] = definition

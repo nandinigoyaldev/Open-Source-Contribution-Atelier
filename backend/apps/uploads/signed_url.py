@@ -21,6 +21,8 @@ def issue_signed_upload_url(
     }
 
 
-def is_signed_url_expired(expires_at: int, now: Optional[float] = None, skew_seconds: int = 5) -> bool:
+def is_signed_url_expired(
+    expires_at: int, now: Optional[float] = None, skew_seconds: int = 5
+) -> bool:
     ts = int(now if now is not None else time.time())
     return ts + skew_seconds >= expires_at

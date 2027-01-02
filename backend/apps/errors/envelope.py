@@ -75,7 +75,9 @@ def normalize_drf_error(
         )
 
     if isinstance(data, dict) and "detail" in data:
-        return build_error_envelope(status_code, str(data["detail"]), request_id=request_id)
+        return build_error_envelope(
+            status_code, str(data["detail"]), request_id=request_id
+        )
     if isinstance(data, list):
         return build_error_envelope(
             status_code,
@@ -83,7 +85,9 @@ def normalize_drf_error(
             field_errors=_normalize_field_errors(data),
             request_id=request_id,
         )
-    return build_error_envelope(status_code, str(data or "An unexpected error occurred."), request_id=request_id)
+    return build_error_envelope(
+        status_code, str(data or "An unexpected error occurred."), request_id=request_id
+    )
 
 
 def custom_exception_handler(exc, context):
@@ -94,7 +98,9 @@ def custom_exception_handler(exc, context):
     request = context.get("request") if isinstance(context, dict) else None
     request_id = None
     if request is not None:
-        request_id = getattr(request, "request_id", None) or request.headers.get("X-Request-ID")
+        request_id = getattr(request, "request_id", None) or request.headers.get(
+            "X-Request-ID"
+        )
 
     response = exception_handler(exc, context)
     if response is None:
@@ -105,5 +111,7 @@ def custom_exception_handler(exc, context):
         )
         return Response(payload, status=500)
 
-    response.data = normalize_drf_error(response.status_code, response.data, request_id=request_id)
+    response.data = normalize_drf_error(
+        response.status_code, response.data, request_id=request_id
+    )
     return response

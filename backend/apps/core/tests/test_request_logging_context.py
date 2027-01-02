@@ -28,8 +28,10 @@ class RequestLoggingContextMiddlewareTests(SimpleTestCase):
             return None
 
         if is_async:
+
             async def get_response(request):
                 return record_context(request)
+
         else:
             get_response = record_context
 

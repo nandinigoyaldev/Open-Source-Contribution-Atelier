@@ -14,12 +14,6 @@ Fixes #<!-- issue number -->
 - [ ] ⚡ Performance optimization
 - [ ] 🛠️ Refactoring (no functional changes)
 
-## Program Track
-
-- [ ] ❄️ **NSoC '26 (Nexus Spring / Winter of Code)**
-  - Linked issue has compulsory label: `NSOC26`
-  - Linked issue has a difficulty label: `LEVEL1` | `LEVEL2` | `LEVEL3`
-
 ## Screenshots / Recordings
 
 <!-- For UI changes, paste before/after screenshots or screen recordings here. Delete this section if not applicable. -->

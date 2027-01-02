@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone as dt_timezone
-from typing import Iterable, Mapping, Any
+from datetime import datetime, timedelta
+from datetime import timezone as dt_timezone
+from typing import Any, Iterable, Mapping
 
 
 def escape_ics_text(value: str) -> str:

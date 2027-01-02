@@ -8,7 +8,7 @@ from asgiref.sync import sync_to_async
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db.models import QuerySet
 
-from apps.accounts.models import MentorProfile, UserLoginHistory, UserLoginHistory
+from apps.accounts.models import MentorProfile, UserLoginHistory
 from apps.chat.models import Message
 from apps.content.models import Comment
 from apps.dashboard.models import Issue, PullRequest

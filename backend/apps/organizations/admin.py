@@ -48,4 +48,3 @@ class OrganizationAuditLogAdmin(admin.ModelAdmin):
     list_filter = ("action",)
     search_fields = ("organization_name", "actor__username")
     readonly_fields = ("created_at",)
-

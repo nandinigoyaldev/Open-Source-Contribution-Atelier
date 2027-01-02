@@ -6,6 +6,9 @@ from apps.monitoring.exporters.prometheus_exporter import metrics_view
 from apps.monitoring.views import (
     BackupVerificationViewSet,
     CeleryStatsView,
+    DLQListView,
+    DLQPurgeView,
+    DLQReplayView,
     TaskRunViewSet,
     TaskTypeStatsView,
     TriggerTaskView,

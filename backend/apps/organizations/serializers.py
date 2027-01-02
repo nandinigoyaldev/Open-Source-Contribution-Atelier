@@ -114,9 +114,7 @@ class OrganizationInvitationCreateSerializer(serializers.ModelSerializer):
         if request and request.user and request.user.is_authenticated:
             from apps.core.permissions import get_cached_organization_role
 
-            actor_role = get_cached_organization_role(
-                request.user.id, organization.id
-            )
+            actor_role = get_cached_organization_role(request.user.id, organization.id)
             if (
                 actor_role != OrganizationMembership.ROLE_OWNER
                 and role == OrganizationMembership.ROLE_OWNER
@@ -127,11 +125,16 @@ class OrganizationInvitationCreateSerializer(serializers.ModelSerializer):
 
         # Check if user with this email is already a member:
         existing_user = User.objects.filter(email__iexact=email).first()
-        if existing_user and OrganizationMembership.objects.filter(
-            organization=organization, user=existing_user
-        ).exists():
+        if (
+            existing_user
+            and OrganizationMembership.objects.filter(
+                organization=organization, user=existing_user
+            ).exists()
+        ):
             raise serializers.ValidationError(
-                {"email": "A user with this email is already a member of this organization."}
+                {
+                    "email": "A user with this email is already a member of this organization."
+                }
             )
 
         # Check for active pending invitation:
@@ -170,4 +173,3 @@ class OrganizationInvitationTokenSerializer(serializers.Serializer):
 
 
 OrganizationInvitationAcceptSerializer = OrganizationInvitationTokenSerializer
-

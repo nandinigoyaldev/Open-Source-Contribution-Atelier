@@ -1,4 +1,5 @@
 import logging
+
 from django.conf import settings
 from django.db import models
 
@@ -304,7 +305,9 @@ class OrganizationInvitation(models.Model):
     class Meta:
         ordering = ["-created_at"]
         indexes = [
-            models.Index(fields=["organization", "status"], name="idx_org_inv_org_status"),
+            models.Index(
+                fields=["organization", "status"], name="idx_org_inv_org_status"
+            ),
             models.Index(fields=["email", "status"], name="idx_org_inv_email_status"),
         ]
 
@@ -324,6 +327,7 @@ class OrganizationInvitation(models.Model):
     def save(self, *args, **kwargs):
         import secrets
         from datetime import timedelta
+
         from django.utils import timezone
 
         if not self.token:
@@ -407,6 +411,7 @@ class OrganizationInvitation(models.Model):
         """
         import os
         from urllib.parse import urlencode
+
         from django.conf import settings
         from django.core.mail import send_mail
 
@@ -449,4 +454,3 @@ class OrganizationInvitation(models.Model):
         except Exception as exc:
             logger.warning("Failed to send invitation email to %s: %s", self.email, exc)
             return False
-

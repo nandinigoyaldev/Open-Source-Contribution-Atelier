@@ -21,9 +21,9 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from scripts.release_license_report import (
+from scripts.release_license_report import (  # noqa: E402  # isort: skip
     generate_release_license_report,
-)  # noqa: E402  # isort: skip
+)
 
 
 def load_allowlist(path):

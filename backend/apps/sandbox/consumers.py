@@ -189,7 +189,9 @@ class SandboxConsumer(AsyncWebsocketConsumer):
                             {
                                 "action": "execution_error",
                                 "error": str(exc),
-                                "quota_error": getattr(exc, "violation_type", "quota_exceeded"),
+                                "quota_error": getattr(
+                                    exc, "violation_type", "quota_exceeded"
+                                ),
                             }
                         )
                     )

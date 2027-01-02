@@ -34,6 +34,7 @@ def compute_diff(
 @dataclass
 class FeatureFlagAuditLog:
     """In-memory / repository-agnostic audit log for feature flag mutations."""
+
     _entries: List[FlagAuditEntry] = field(default_factory=list)
 
     def record_mutation(
@@ -47,7 +48,11 @@ class FeatureFlagAuditLog:
     ) -> FlagAuditEntry:
         if action not in {"create", "update", "delete"}:
             raise ValueError(f"Unsupported flag audit action: {action}")
-        ts = (timestamp or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat()
+        ts = (
+            (timestamp or datetime.now(timezone.utc))
+            .astimezone(timezone.utc)
+            .isoformat()
+        )
         before_copy = deepcopy(before) if before is not None else None
         after_copy = deepcopy(after) if after is not None else None
         entry = FlagAuditEntry(
@@ -62,7 +67,9 @@ class FeatureFlagAuditLog:
         self._entries.append(entry)
         return entry
 
-    def get_history(self, flag_key: str, *, is_authorized: bool) -> List[FlagAuditEntry]:
+    def get_history(
+        self, flag_key: str, *, is_authorized: bool
+    ) -> List[FlagAuditEntry]:
         """Return audit history for a single flag to authorized callers only."""
         if not is_authorized:
             raise PermissionError("Not authorized to view feature flag audit history.")

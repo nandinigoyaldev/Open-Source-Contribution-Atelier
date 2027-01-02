@@ -19,9 +19,7 @@ def test_org_admin_user_profile_points_at_org(org_admin_user, org_a):
     assert org_admin_user.user_profile.organization == org_a
 
 
-def test_org_admin_client_is_authenticated_as_admin(
-    org_admin_client, org_admin_user
-):
+def test_org_admin_client_is_authenticated_as_admin(org_admin_client, org_admin_user):
     assert org_admin_client.handler._force_auth_user == org_admin_user
 
 

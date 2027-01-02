@@ -33,7 +33,10 @@ class QuotaDecision:
 @dataclass
 class OrgQuotaStore:
     """In-memory / cache-backed per-org, per-window request counter."""
-    tier_limits: Dict[str, int] = field(default_factory=lambda: dict(DEFAULT_TIER_LIMITS))
+
+    tier_limits: Dict[str, int] = field(
+        default_factory=lambda: dict(DEFAULT_TIER_LIMITS)
+    )
     window_seconds: int = DEFAULT_WINDOW_SECONDS
     _counts: Dict[Tuple[str, int], int] = field(default_factory=dict)
 
@@ -77,7 +80,9 @@ class OrgQuotaStore:
         )
 
 
-def build_quota_response_payload(decision: QuotaDecision) -> Tuple[int, dict, Dict[str, str]]:
+def build_quota_response_payload(
+    decision: QuotaDecision,
+) -> Tuple[int, dict, Dict[str, str]]:
     """Return (status_code, body, headers) suitable for DRF / Django middleware."""
     headers = decision.to_headers()
     if decision.allowed:

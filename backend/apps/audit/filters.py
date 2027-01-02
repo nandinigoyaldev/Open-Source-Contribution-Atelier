@@ -112,7 +112,9 @@ def parse_audit_filters(params) -> tuple[AuditFilters, dict]:
             errors["end_date"] = ["End date must not be before the start date."]
 
     # event_type is the documented name; action is its older alias.
-    action_param = "event_type" if (params.get("event_type") or "").strip() else "action"
+    action_param = (
+        "event_type" if (params.get("event_type") or "").strip() else "action"
+    )
     action = (params.get(action_param) or "").strip().lower()
     if action and action not in VALID_ACTIONS:
         errors[action_param] = [f"Choose one of: {', '.join(VALID_ACTIONS)}."]

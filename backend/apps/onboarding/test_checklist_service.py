@@ -11,7 +11,9 @@ from .checklist_service import (
 
 def test_partial_completion_keeps_checklist_visible_with_timestamps():
     state = OnboardingChecklistState()
-    payload = mark_step_completed(state, "complete_profile", "2026-12-19T06:00:00+00:00")
+    payload = mark_step_completed(
+        state, "complete_profile", "2026-12-19T06:00:00+00:00"
+    )
     assert payload["completed_count"] == 1
     assert payload["all_completed"] is False
     assert payload["visible"] is True

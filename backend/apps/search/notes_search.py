@@ -47,8 +47,20 @@ def build_postgres_fts_queryset(queryset, *, user_id: str, query: str):
         queryset.filter(owner_id=user_id, is_deleted=False, search_vector=search_query)
         .annotate(
             rank=SearchRank(F("search_vector"), search_query),
-            title_headline=SearchHeadline("title", search_query, config="english", start_sel="<mark>", stop_sel="</mark>"),
-            body_headline=SearchHeadline("body", search_query, config="english", start_sel="<mark>", stop_sel="</mark>"),
+            title_headline=SearchHeadline(
+                "title",
+                search_query,
+                config="english",
+                start_sel="<mark>",
+                stop_sel="</mark>",
+            ),
+            body_headline=SearchHeadline(
+                "body",
+                search_query,
+                config="english",
+                start_sel="<mark>",
+                stop_sel="</mark>",
+            ),
         )
         .order_by("-rank")
     )

@@ -1,0 +1,41 @@
+name: Issue Quality Triage
+
+on:
+  issues:
+    types: [opened]
+permissions:
+  issues: write
+  contents: read
+
+jobs:
+  check-issue-quality:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check issue quality
+        uses: actions/github-script@v9
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const issue = context.payload.issue;
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const title = (issue.title || '').trim();
+            const body = (issue.body || '').trim();
+
+            if (title.length < 10 || body.length < 30) {
+              try {
+                await github.rest.issues.getLabel({ owner, repo, name: 'needs-more-info' });
+              } catch (e) {
+                await github.rest.issues.createLabel({
+                  owner, repo, name: 'needs-more-info', color: 'fef2c0', description: 'Requires additional details'
+                });
+              }
+              await github.rest.issues.addLabels({ owner, repo, issue_number: issue.number, labels: ['needs-more-info'] });
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: issue.number,
+                body: `@${issue.user.login}, please add more detail (steps to reproduce, expected behavior, or affected files) so this issue can be reviewed.`
+              });
+              console.log(`Labeled issue #${issue.number} as needs-more-info due to brevity.`);
+            }
