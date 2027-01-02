@@ -60,6 +60,47 @@ Every issue has a few helpful parts:
 
 ---
 
+## Practice: Trim a bug report
+
+A minimal reproduction is the shortest set of steps that still makes the bug happen. Try rewriting this fictional report before looking at the example below.
+
+### The original report
+
+> I signed in to Notes 2.4 on Firefox 128, switched to dark mode and added a note. I searched for oak and clicked Clear. The search box emptied, but I still saw only the Oak note. I expected all the notes back. My account email is learner@example.com and my session token is [redacted].
+
+### Find the steps that matter
+
+1. Start with the sample notebook, which contains Oak and Pine. Search for oak and click Clear. Only Oak stays visible.
+2. Repeat the test without signing in, changing the theme or adding a note. The bug still happens.
+3. Try clicking Clear before searching. Both notes stay visible, so the search step matters.
+
+[interactive-quiz id="quiz-minimal-steps"]
+
+### Decide what to share
+
+Keep the versions you tested. If the bug only happens on one operating system or device, include that detail too. Check screenshots and logs for names, email addresses, private paths and credentials before sharing them.
+
+[interactive-quiz id="quiz-safe-report"]
+
+### A smaller report
+
+**Title:** Clearing a search leaves the notes filtered
+
+**Environment:** Notes 2.4, Firefox 128
+
+1. Open the sample notebook with Oak and Pine.
+2. Search for `oak`.
+3. Click **Clear**.
+
+**Expected:** Both notes reappear.
+
+**Actual:** The search box is empty, but only Oak is visible.
+
+> [!TIP]
+> Try your steps from a fresh session. If someone else can reproduce the bug using only your report, you have enough detail.
+
+---
+
 ### 🧠 Key Takeaway
 
 Issues are the heartbeat of an open source project. They track bugs, ideas, and tasks. Before you code, look for an issue to work on — or open one yourself. That's where every great contribution begins.

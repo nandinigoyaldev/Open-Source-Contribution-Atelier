@@ -104,6 +104,8 @@ You can help without changing application code:
   propose a new language.
 - **Bug reports:** Search existing issues first, then include reproduction
   steps, expected and actual behavior, and relevant environment details.
+  Practice trimming a report and removing private details in the
+  [Issues lesson](frontend/public/content/module-3/issues.md).
 
 Use the issue labels `documentation`, `design`, `accessibility`, `testing`,
 `translation`, or `performance` to help maintainers route non-code work.
