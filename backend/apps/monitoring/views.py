@@ -117,26 +117,32 @@ class DLQListView(ListAPIView):
     serializer_class = FailedTaskLedgerSerializer
 
     def get_queryset(self):
-        status_filter = (
-            self.request.query_params.get("status", FailedTaskLedger.STATUS_DEAD)
-            .strip()
-            .lower()
-        )
+        status_param = self.request.query_params.get("status")
+        if status_param is None:
+            status_filter = FailedTaskLedger.STATUS_DEAD
+        elif isinstance(status_param, str):
+            status_filter = status_param.strip().lower()
+        else:
+            raise ValidationError({"status": "Expected a single status value."})
+
         valid_statuses = {value for value, _ in FailedTaskLedger.STATUS_CHOICES}
         if status_filter not in valid_statuses:
             raise ValidationError(
                 {"status": f"Choose one of: {', '.join(sorted(valid_statuses))}."}
             )
-        return FailedTaskLedger.objects.filter(status=status_filter)
+        return FailedTaskLedger.objects.filter(  # pyright: ignore[reportAttributeAccessIssue]
+            status=status_filter
+        )
 
 
 class DLQReplayView(APIView):
     permission_classes = [permissions.IsAdminUser]
 
     def post(self, request, task_id):
-        with transaction.atomic():
+        with transaction.atomic():  # pyright: ignore[reportGeneralTypeIssues]
             entry = get_object_or_404(
-                FailedTaskLedger.objects.select_for_update(), task_id=task_id
+                FailedTaskLedger.objects.select_for_update(),  # pyright: ignore[reportAttributeAccessIssue]
+                task_id=task_id,
             )
             if entry.status != FailedTaskLedger.STATUS_DEAD:
                 return Response(
@@ -175,9 +181,10 @@ class DLQPurgeView(APIView):
     permission_classes = [permissions.IsAdminUser]
 
     def post(self, request, task_id):
-        with transaction.atomic():
+        with transaction.atomic():  # pyright: ignore[reportGeneralTypeIssues]
             entry = get_object_or_404(
-                FailedTaskLedger.objects.select_for_update(), task_id=task_id
+                FailedTaskLedger.objects.select_for_update(),  # pyright: ignore[reportAttributeAccessIssue]
+                task_id=task_id,
             )
             if entry.status != FailedTaskLedger.STATUS_DEAD:
                 return Response(

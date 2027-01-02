@@ -9,6 +9,9 @@ on:
 jobs:
   verify-schema:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -16,5 +19,5 @@ jobs:
           python-version: "3.11"
       - name: Run OpenAPI registry tests
         run: |
-          pip install -r backend/requirements-prod.txt pytest
-          pytest backend/schemas/test_openapi_registry.py
+          pip install -r requirements-prod.txt pytest pytest-django
+          pytest -c pytest.ini schemas/test_openapi_registry.py

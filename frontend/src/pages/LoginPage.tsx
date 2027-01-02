@@ -271,8 +271,12 @@ export function LoginPage() {
           )}
         </button>
       </header>
-      <main id="main-content" tabIndex={-1} className="mx-auto min-h-[calc(100dvh-60px)] w-full max-w-6xl px-5 py-2 sm:px-8">
-        <div className="relative flex min-h-[calc(100dvh-76px)] w-full flex-col overflow-hidden rounded-[28px] border border-slate-900/10 bg-[#171923] shadow-[0_28px_80px_rgba(15,23,42,0.18)] dark:border-white/10">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto w-full max-w-5xl px-5 py-5 sm:px-8 sm:py-8"
+      >
+        <div className="relative flex w-full flex-col overflow-hidden rounded-[24px] border border-slate-900/10 bg-[#171923] shadow-[0_20px_56px_rgba(15,23,42,0.16)] dark:border-white/10">
           <div className="absolute inset-0 opacity-[0.13] [background-image:linear-gradient(rgba(255,255,255,.38)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.38)_1px,transparent_1px)] [background-size:32px_32px]" />
           <div className="relative flex items-center justify-between border-b border-white/10 px-5 py-3 font-mono text-[11px] text-slate-400 sm:px-6">
             <span className="flex items-center gap-2">
@@ -360,11 +364,11 @@ export function LoginPage() {
               </button>
             </div>
           </aside>
-          <section className="relative ml-auto min-h-[calc(100dvh-105px)] w-full max-w-[29rem] border-white/10 bg-white p-5 sm:p-6 lg:border-l dark:bg-[#20232f]">
+          <section className="relative ml-auto w-full max-w-[27rem] border-white/10 bg-white p-5 sm:p-6 lg:border-l dark:bg-[#20232f]">
             <span className="absolute left-0 top-9 hidden -translate-x-1/2 rounded-full border border-white/20 bg-[#171923] px-2 py-1 font-mono text-[9px] text-emerald-300 lg:block">
               HEAD
             </span>
-            <div className="mb-7">
+            <div className="mb-5">
               <p className="font-mono text-xs text-indigo-600 dark:text-indigo-300">
                 $ your next contribution starts here
               </p>
@@ -391,7 +395,7 @@ export function LoginPage() {
                 </button>
               </div>
             )}
-            <form onSubmit={handleSubmit} className="space-y-5">
+            <form onSubmit={handleSubmit} className="space-y-4">
               {requires2FA ? (
                 <>
                   <div>
