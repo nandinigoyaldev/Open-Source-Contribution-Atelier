@@ -133,5 +133,3 @@ def test_mark_all_read(user_a, notif_for_a, user_b, notif_for_b):
     assert notif_for_a.is_read is True
     notif_for_b.refresh_from_db()
     assert notif_for_b.is_read is False
-
-

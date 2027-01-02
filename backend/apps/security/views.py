@@ -255,9 +255,7 @@ class CSPReportView(APIView):
 
         sanitized = parse_and_sanitize_csp_report(data)
         if not sanitized or not sanitized.get("directive"):
-            return Response(
-                {"status": "ignored"}, status=status.HTTP_204_NO_CONTENT
-            )
+            return Response({"status": "ignored"}, status=status.HTTP_204_NO_CONTENT)
 
         directive = sanitized["directive"]
         disposition = sanitized["disposition"]

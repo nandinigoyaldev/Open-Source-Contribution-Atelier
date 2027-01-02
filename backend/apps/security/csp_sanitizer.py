@@ -89,9 +89,7 @@ def parse_and_sanitize_csp_report(report_payload: Any) -> Dict[str, Any]:
     Normalizes both traditional application/csp-report and Reporting API v3
     formats into a clean, sanitized dictionary free of sensitive data.
     """
-    if not isinstance(report_payload, dict) and not isinstance(
-        report_payload, list
-    ):
+    if not isinstance(report_payload, dict) and not isinstance(report_payload, list):
         return {}
 
     # Handle Reporting API v3 format: [ { type: "csp-violation", body: { ... } } ]
@@ -103,8 +101,7 @@ def parse_and_sanitize_csp_report(report_payload: Any) -> Dict[str, Any]:
         return _extract_report_fields(
             document_uri=body.get("documentURL") or item.get("url"),
             blocked_uri=body.get("blockedURL"),
-            directive=body.get("effectiveDirective")
-            or body.get("violatedDirective"),
+            directive=body.get("effectiveDirective") or body.get("violatedDirective"),
             disposition=body.get("disposition", "report"),
             status_code=body.get("statusCode"),
             sample=body.get("sample"),
@@ -150,9 +147,7 @@ def _extract_report_fields(
 
     clean_directive = str(directive or "default-src").strip()
     clean_disposition = (
-        "enforce"
-        if str(disposition).lower() in ("enforce", "enforced")
-        else "report"
+        "enforce" if str(disposition).lower() in ("enforce", "enforced") else "report"
     )
 
     clean_status = None

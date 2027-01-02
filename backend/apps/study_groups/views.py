@@ -572,7 +572,9 @@ class StudyGroupSessionsIcsView(views.APIView):
             )
             if not is_member:
                 return Response(
-                    {"detail": "You do not have permission to view this group's sessions."},
+                    {
+                        "detail": "You do not have permission to view this group's sessions."
+                    },
                     status=status.HTTP_403_FORBIDDEN,
                 )
 

@@ -185,7 +185,11 @@ class UserUpdateSerializer(serializers.ModelSerializer):
                 revoke_user_sessions,
             )
 
-            request = getattr(self, "context", {}).get("request") if hasattr(self, "context") else None
+            request = (
+                getattr(self, "context", {}).get("request")
+                if hasattr(self, "context")
+                else None
+            )
             keep_session_id = None
             keep_session_key = None
             if request:

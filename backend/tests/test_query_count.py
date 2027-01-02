@@ -3,6 +3,7 @@ Test to detect excessive query counts in API endpoints.
 """
 
 import time
+
 from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test import TransactionTestCase

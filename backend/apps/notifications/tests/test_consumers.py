@@ -121,5 +121,3 @@ class TestNotificationConsumer:
         assert response["notification"]["title"] == "Broadcast Test"
 
         await communicator.disconnect()
-
-

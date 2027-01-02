@@ -1,9 +1,6 @@
 blank_issues_enabled: false
 contact_links:
-  - name: ❄️ NSoC '26 Project Portal
-    url: https://www.nsoc.in/projects
-    about: Official Nexus Spring / Winter of Code repository listing & project guidelines.
   - name: 💬 Community Discussions
     url: https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/discussions
-    about: Ask questions, brainstorm features, or report a missing label or assignment issue (#3658).
+    about: Ask questions, brainstorm features, or share feedback.
 

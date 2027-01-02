@@ -6,7 +6,9 @@ class QueryBudgetExceeded(AssertionError):
     """Raised when a block executes more database queries than its budget."""
 
 
-def format_executed_queries(queries: List[str], max_queries: int, label: str = "request") -> str:
+def format_executed_queries(
+    queries: List[str], max_queries: int, label: str = "request"
+) -> str:
     lines = [
         f"Query budget exceeded for {label}: executed {len(queries)} queries (max allowed: {max_queries}).",
         "Executed queries:",
@@ -34,11 +36,14 @@ def assert_max_queries(
     if connection is None:
         try:
             from django.db import connection as default_connection
+
             connection = default_connection
         except Exception:
             yield executed
             if len(executed) > max_queries:
-                raise QueryBudgetExceeded(format_executed_queries(executed, max_queries, label))
+                raise QueryBudgetExceeded(
+                    format_executed_queries(executed, max_queries, label)
+                )
             return
 
     from django.test.utils import CaptureQueriesContext

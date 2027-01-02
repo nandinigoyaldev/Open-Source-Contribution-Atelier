@@ -112,9 +112,7 @@ class IssueRouter:
                     pass
 
         assigned_username = (
-            primary_match["username"]
-            if primary_match and not below_threshold
-            else None
+            primary_match["username"] if primary_match and not below_threshold else None
         )
 
         # Cache routing result
@@ -129,9 +127,7 @@ class IssueRouter:
             timeout=3600,
         )
 
-        logger.info(
-            f"Issue #{issue_number} routed to {assigned_username or 'no one'}"
-        )
+        logger.info(f"Issue #{issue_number} routed to {assigned_username or 'no one'}")
 
         return {
             "routed": not below_threshold,

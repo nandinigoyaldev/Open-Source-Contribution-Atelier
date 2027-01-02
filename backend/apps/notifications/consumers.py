@@ -205,5 +205,3 @@ class NotificationConsumer(AsyncWebsocketConsumer):
         await Notification.objects.filter(
             id=notif_id, recipient=self.scope["user"]
         ).aupdate(is_read=True)
-
-

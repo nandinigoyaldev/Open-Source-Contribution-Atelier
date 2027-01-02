@@ -1,4 +1,5 @@
 from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.test import TestCase
@@ -123,8 +124,16 @@ class CurriculumReleaseAndMigrationTest(TestCase):
         self.v1_data = {
             "items": [
                 {"slug": "lesson-1", "title": "Lesson 1", "prerequisites": []},
-                {"slug": "lesson-2", "title": "Lesson 2", "prerequisites": ["lesson-1"]},
-                {"slug": "lesson-deprecated", "title": "Old Deprecated Lesson", "prerequisites": ["lesson-2"]},
+                {
+                    "slug": "lesson-2",
+                    "title": "Lesson 2",
+                    "prerequisites": ["lesson-1"],
+                },
+                {
+                    "slug": "lesson-deprecated",
+                    "title": "Old Deprecated Lesson",
+                    "prerequisites": ["lesson-2"],
+                },
             ]
         }
         self.release_v1 = create_release_manifest(
@@ -146,9 +155,21 @@ class CurriculumReleaseAndMigrationTest(TestCase):
         self.v2_data = {
             "items": [
                 {"slug": "lesson-1", "title": "Lesson 1", "prerequisites": []},
-                {"slug": "lesson-1-ext", "title": "Lesson 1 Extension", "prerequisites": ["lesson-1"]},
-                {"slug": "lesson-2", "title": "Lesson 2", "prerequisites": ["lesson-1", "lesson-1-ext"]},
-                {"slug": "lesson-3", "title": "Lesson 3", "prerequisites": ["lesson-2"]},
+                {
+                    "slug": "lesson-1-ext",
+                    "title": "Lesson 1 Extension",
+                    "prerequisites": ["lesson-1"],
+                },
+                {
+                    "slug": "lesson-2",
+                    "title": "Lesson 2",
+                    "prerequisites": ["lesson-1", "lesson-1-ext"],
+                },
+                {
+                    "slug": "lesson-3",
+                    "title": "Lesson 3",
+                    "prerequisites": ["lesson-2"],
+                },
             ]
         }
         self.release_v2 = create_release_manifest(
@@ -167,9 +188,13 @@ class CurriculumReleaseAndMigrationTest(TestCase):
         self.release_v2.refresh_from_db()
 
         self.assertFalse(self.release_v1.is_active)
-        self.assertEqual(self.release_v1.status, CurriculumReleaseManifest.STATUS_ARCHIVED)
+        self.assertEqual(
+            self.release_v1.status, CurriculumReleaseManifest.STATUS_ARCHIVED
+        )
         self.assertTrue(self.release_v2.is_active)
-        self.assertEqual(self.release_v2.status, CurriculumReleaseManifest.STATUS_ACTIVE)
+        self.assertEqual(
+            self.release_v2.status, CurriculumReleaseManifest.STATUS_ACTIVE
+        )
 
         # Existing enrollment stays locked to V1 until explicitly migrated
         self.enrollment.refresh_from_db()

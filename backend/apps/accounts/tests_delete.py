@@ -234,6 +234,7 @@ class SecureAccountDeleteTest(TestCase):
     def test_scheduled_deletion_resumable_and_retry_tolerant(self):
         """Worker handles transient errors gracefully and supports retries."""
         from unittest.mock import patch
+
         from apps.accounts.deletion_service import process_scheduled_deletions
 
         AccountDeletionRequest.objects.create(
@@ -242,7 +243,10 @@ class SecureAccountDeleteTest(TestCase):
             scheduled_for=timezone.now() - timedelta(minutes=5),
         )
 
-        with patch("apps.accounts.deletion_service.execute_account_deletion", side_effect=RuntimeError("Transient DB lock")):
+        with patch(
+            "apps.accounts.deletion_service.execute_account_deletion",
+            side_effect=RuntimeError("Transient DB lock"),
+        ):
             results = process_scheduled_deletions(batch_size=10)
             self.assertEqual(results["total"], 1)
             self.assertEqual(results["failed"], 1)
@@ -256,4 +260,3 @@ class SecureAccountDeleteTest(TestCase):
         self.assertEqual(retry_results["total"], 1)
         self.assertEqual(retry_results["succeeded"], 1)
         self.assertFalse(User.objects.filter(username="john_doe").exists())
-

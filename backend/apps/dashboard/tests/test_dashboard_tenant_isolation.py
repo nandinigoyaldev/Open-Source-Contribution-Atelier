@@ -106,5 +106,3 @@ class TestDashboardAnalyticsRejectTenantMember:
     ):
         response = authed_client_a.get(url)
         assert response.status_code == 403
-
-

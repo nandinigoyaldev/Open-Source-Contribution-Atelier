@@ -27,22 +27,3 @@ body:
       description: Describe how you envision this feature working.
     validations:
       required: true
-
-  - type: dropdown
-    id: program
-    attributes:
-      label: Open Source Program Track
-      description: Is this proposed feature part of a seasonal open source program?
-      options:
-        - "None / General Community"
-        - "❄️ NSoC '26 (Nexus Spring / Winter of Code)"
-    validations:
-      required: false
-
-  - type: checkboxes
-    id: nsoc26
-    attributes:
-      label: NSoC '26 participation
-      options:
-        - label: Add the `nsoc26` label to this issue
-          required: false

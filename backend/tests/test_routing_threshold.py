@@ -26,12 +26,13 @@ def _route_with_score(score):
         "score": score,
         "primary_domains": ["backend"],
     }
-    with patch.object(
-        router.domain_detector, "detect_domains", return_value=[]
-    ), patch.object(
-        router.expertise_matcher,
-        "match_to_maintainers",
-        return_value=[match],
+    with (
+        patch.object(router.domain_detector, "detect_domains", return_value=[]),
+        patch.object(
+            router.expertise_matcher,
+            "match_to_maintainers",
+            return_value=[match],
+        ),
     ):
         return router.route_issue(
             {"id": "1", "number": 1, "title": "Bug", "body": "Broken"}
@@ -41,9 +42,7 @@ def _route_with_score(score):
 def test_default_threshold_preserves_previous_behaviour():
     assert DEFAULT_CONFIDENCE_THRESHOLD == 0.0
     with override_settings():
-        assert get_confidence_threshold() == pytest.approx(
-            DEFAULT_CONFIDENCE_THRESHOLD
-        )
+        assert get_confidence_threshold() == pytest.approx(DEFAULT_CONFIDENCE_THRESHOLD)
 
 
 @override_settings(ISSUE_ROUTING_CONFIDENCE_THRESHOLD=0.8)

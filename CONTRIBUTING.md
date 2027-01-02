@@ -6,47 +6,17 @@ We welcome all kinds of contributions: code improvements, new features, bug fixe
 
 ---
 
-## ❄️ Contributing via NSoC '26 (Nexus Spring / Winter of Code)
+## 💬 Community Discussion Forum
 
-We are thrilled to participate in **NSoC '26**! If you are participating as an NSoC contributor:
-
-1. **Mandatory Issue Labels**:
-   - Every eligible task must have the compulsory label: **`NSOC26`**
-   - Choose the difficulty label that best fits the work:
-     - 🟢 **`LEVEL1`**: Beginner-friendly fixes, documentation polish, simple UI adjustments, test additions.
-     - 🟡 **`LEVEL2`**: Feature enhancements, new components, API endpoint enhancements, bug fixes.
-     - 🔴 **`LEVEL3`**: Architecture refactoring, complex full-stack features, security improvements, performance optimizations.
-
-2. **Claiming an Issue**:
-   - Find issues labeled [`NSOC26`](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/labels/NSOC26).
-   - Comment `/claim` or `/assign` to be automatically assigned by our bot.
-   - **48-Hour Inactivity Policy**: To ensure fair participation during the sprint, please submit a draft PR or progress update within **48 hours**. Issues inactive after **72 hours** will be automatically unassigned.
-   - Maximum **5 active assigned issues** per contributor.
-
-3. **Branch & Commit Conventions**:
-   - Branch: `feat/nsoc-<issue-number>-<short-name>` or `fix/nsoc-...`
-   - Commit message: `feat(nsoc): <short summary>` (e.g. `feat(nsoc): implement visual progress indicator`)
-
-4. **Pull Request Submission**:
-   - In your PR body, include **`Fixes #<issue-number>`**.
-   - Ensure backend (`pytest`) and frontend (`npm test && npm run build`) checks pass locally.
-
----
-
-## 💬 Community Discussion Forum (Questions, Missing Labels & Issues)
-
-We now have an official **[Community Discussion Forum](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/discussions)**!
-
-- **Missing a Label or Assignment Issue?** If a maintainer or bot missed a required label (`nsoc26`, `LEVEL1`, `LEVEL2`, or `LEVEL3`) on your issue or PR, or if something looks off with assignment or automation, please drop a note in our **[Missing Label & Discrepancy Thread](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/discussions/3658)**.
-- **Questions & Ideas:** Ask setup questions, share feedback, or propose new ideas anytime in [Discussions](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/discussions).
+Ask setup questions, share feedback, or propose ideas in [Discussions](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/discussions).
 
 ---
 
 ## 🚀 Quick Start Guide
 
 1. **Find an Issue**:
-   - Check out issues tagged with [`NSOC26`](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/labels/NSOC26), [`good first issue`](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/labels/good%20first%20issue), or [`help wanted`](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/labels/help%20wanted).
-   - Comment `/claim` or `/assign` on any unassigned issue to have our bot assign it to you.
+   - Check out issues tagged with [`good first issue`](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/labels/good%20first%20issue) or [`help wanted`](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/labels/help%20wanted).
+   - For a substantial change, open an issue or discuss your approach before starting so maintainers can confirm the scope.
 
 2. **Set Up Locally**:
    ```bash
@@ -109,8 +79,8 @@ You can help without changing application code:
 
 Use the issue labels `documentation`, `design`, `accessibility`, `testing`,
 `translation`, or `performance` to help maintainers route non-code work.
-Ask to be assigned before starting; the same assignment limit and 48-hour
-progress check apply.
+Small fixes can be submitted directly as pull requests; for larger changes,
+please get maintainer feedback on an issue first.
 
 ---
 

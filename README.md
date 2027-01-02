@@ -1,39 +1,52 @@
+<div align="center">
+
 # Open Source Contribution Atelier
 
-> A hands-on space for learning how open source actually works—one fork, commit, review, and pull request at a time.
+**Learn the open-source workflow by doing it.**
 
-[Live app](https://open-source-contribution-atelier.vercel.app) · [API](https://nandinigoyaldev-atelier-backend.hf.space) · [Contributing](CONTRIBUTING.md) · [Discussions](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/discussions) · [Report an issue](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/issues)
+Practice Git, write clearer issues, review pull requests, and build confidence
+with interactive lessons and sandboxes.
 
-![React](https://img.shields.io/badge/React_19-20232A?logo=react&logoColor=61DAFB) ![Django](https://img.shields.io/badge/Django_5-092E20?logo=django) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white) [![License](https://img.shields.io/github/license/nandinigoyaldev/Open-Source-Contribution-Atelier)](LICENSE)
+[Live app](https://open-source-contribution-atelier.vercel.app) ·
+[Contributing](CONTRIBUTING.md) ·
+[Discussions](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/discussions) ·
+[Report a bug](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/issues/new/choose)
 
-## Why Atelier?
+![License](https://img.shields.io/github/license/nandinigoyaldev/Open-Source-Contribution-Atelier)
+![React](https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white)
+![Django](https://img.shields.io/badge/Django-5-0C4B33?logo=django&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
 
-Open source can feel intimidating before you make your first contribution. Atelier turns the workflow into something you can practice: explore the curriculum, work through Git scenarios safely, get feedback, and build a record of progress as you go.
+<img src=".github/social-preview.png" alt="Open Source Contribution Atelier — From Zero to Open Source" width="720">
 
-| Learn                                        | Practice                                           | Grow                                                        |
-| -------------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------- |
-| Modular lessons, quizzes, and Git explainers | Interactive Git sandboxes and conflict simulations | XP, badges, certificates, peer review, and community spaces |
+</div>
 
-## What’s inside
+## Explore the contribution flow
 
-- A Markdown-driven curriculum for Git, GitHub, collaboration, reviews, and contribution etiquette.
-- Interactive sandboxes for branches, rebases, conflicts, bisects, stashes, and more.
-- Progress tracking, streaks, badges, certificates, and learning paths.
-- Peer-review and community features, plus real-time collaboration where configured.
-- A Django REST API with JWT authentication and an accessible React 19 frontend.
+![Animated overview of exploring an issue, practicing a change, and opening a pull request](docs/assets/contribution-flow.gif)
 
-## Stack
+## What you can do
 
-| Layer          | Built with                                                                            |
-| -------------- | ------------------------------------------------------------------------------------- |
-| Frontend       | React 19, TypeScript, Vite, Tailwind CSS, React Router, Redux Toolkit, TanStack Query |
-| Backend        | Django 5, Django REST Framework, Django Channels, Celery                              |
-| Local services | SQLite by default; Postgres and Redis with Docker                                     |
-| Quality        | Vitest, Playwright, Pytest, ESLint, Prettier, Black                                   |
+| Learn | Practice | Contribute |
+| --- | --- | --- |
+| Follow lessons on Git, GitHub, collaboration, and review etiquette. | Safely try branching, rebasing, merge conflicts, and other workflows in interactive sandboxes. | Draft better issues, get comfortable with pull requests, and track your learning progress. |
 
-## Run it locally
+Atelier combines a Markdown-driven curriculum with an accessible React frontend
+and a Django REST API. It also includes quizzes, learning paths, peer review,
+community features, and progress tracking.
 
-**Prerequisites:** Node 20+, Python 3.9+, and `make` (optional but helpful).
+## Tech stack
+
+| Area | Technology |
+| --- | --- |
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS |
+| Backend | Django 5, Django REST Framework, Channels, Celery |
+| Data and services | SQLite for local development; PostgreSQL and Redis with Docker |
+| Quality | Vitest, Playwright, Pytest, ESLint, Prettier, Black |
+
+## Run locally
+
+**Prerequisites:** Node.js 20+, Python 3.9+, and `make` (optional).
 
 ```bash
 git clone https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier.git
@@ -41,12 +54,12 @@ cd Open-Source-Contribution-Atelier
 make setup
 ```
 
-Start the API in one terminal:
+Start the backend in one terminal:
 
 ```bash
 cd backend
 python -m venv .venv
-source .venv/bin/activate # Windows PowerShell: .\.venv\Scripts\Activate.ps1
+source .venv/bin/activate # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 python manage.py migrate
 python manage.py seed_lessons
@@ -54,7 +67,7 @@ python manage.py seed_dashboard
 python manage.py runserver
 ```
 
-Start the app in another:
+Start the frontend in another terminal:
 
 ```bash
 cd frontend
@@ -62,49 +75,49 @@ npm install
 npm run dev
 ```
 
-Open [localhost:5173](http://localhost:5173). The API is available at [localhost:8000/api](http://localhost:8000/api/).
+Open [localhost:5173](http://localhost:5173). The API is available at
+[localhost:8000/api](http://localhost:8000/api/).
 
-> `make setup` copies the environment templates. You can also copy `backend/.env.example` and `frontend/.env.example` manually. OAuth sign-in needs the corresponding Google or GitHub credentials in those files.
+`make setup` copies the environment templates. You can also copy
+`backend/.env.example` and `frontend/.env.example` manually. OAuth sign-in
+requires the corresponding provider credentials.
 
 ### Docker
 
-Prefer the whole stack at once?
+To start the full development stack:
 
 ```bash
 docker compose up --build
 ```
 
-That starts Postgres, Redis, Django, the notifications worker, and Vite. See the [Docker hot-reload guide](docs/DOCKER_HOT_RELOAD.md) for development mounts.
+This starts PostgreSQL, Redis, Django, the notifications worker, and Vite. See
+the [Docker hot-reload guide](docs/DOCKER_HOT_RELOAD.md) for details.
 
-Database credentials come from `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD`. The defaults work for local dev; to change them, copy `.env.example` to `.env` in the repo root. Use your own password anywhere outside local dev.
+## Checks
 
-Keep these values to letters, digits, `-`, `_` and `.`, since they are inserted into `DATABASE_URL` without URL-encoding (characters such as `#`, `@`, `:`, `/` or `%` would break it). Postgres only applies them when the `postgres_data` volume is first created, so after changing them on an existing setup either run `docker compose down -v` (this wipes the local database) or update the role/password/database inside Postgres to match.
+| Check | Command |
+| --- | --- |
+| Frontend lint and tests | `cd frontend && npm run lint && npm run test` |
+| Frontend production build | `cd frontend && npm run build` |
+| Backend tests | `cd backend && pytest` |
+| Curriculum validation | `python scripts/validate_curriculum.py` |
 
-## Useful commands
+## Contributing
 
-| Area                        | Command                                                 |
-| --------------------------- | ------------------------------------------------------- |
-| Frontend checks             | `cd frontend && npm run lint && npm run test`           |
-| Frontend build              | `cd frontend && npm run build`                          |
-| Backend tests               | `cd backend && pytest`                                  |
-| Format backend              | `cd backend && black . && isort .`                      |
-| Check curriculum slugs      | `cd backend && python manage.py check_curriculum_slugs` |
-| Validate curriculum content | `python scripts/validate_curriculum.py`                 |
+Contributions of all sizes are welcome. Start with the
+[contribution guide](CONTRIBUTING.md), browse
+[good first issues](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/labels/good%20first%20issue),
+and open a pull request when your change is ready. For larger changes, discuss
+the approach in an issue first.
 
-## Contribute
+Please follow our [Code of Conduct](.github/CODE_OF_CONDUCT.md). For security
+concerns, see the [security policy](.github/SECURITY.md).
 
-New contributors are welcome. Find a [`good first issue`](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/labels/good%20first%20issue), read the [contribution guide](CONTRIBUTING.md), then open a focused pull request.
+## Recognition
 
-We now have a **[Community Discussion Forum](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/discussions)**! Have questions, or noticed a missing label (`nsoc26` / `LEVEL1`–`LEVEL3`) or anything off? Drop it in our **[Discussion Thread](https://github.com/nandinigoyaldev/Open-Source-Contribution-Atelier/discussions/3658)**.
-
-- [Code of Conduct](.github/CODE_OF_CONDUCT.md)
-- [Security policy](.github/SECURITY.md)
-- [Content guide](docs/CONTENT_GUIDE.md)
-- [Architecture notes](docs/ARCHITECTURE.md)
-- [Troubleshooting](docs/TROUBLESHOOTING.md)
-- [Release checklist](docs/RELEASE_CHECKLIST.md) (maintainers)
-- [Admin audit events](docs/AUDIT_EVENTS.md)
-- [Local setup FAQ](docs/TROUBLESHOOTING_SETUP.md)
+Open-Source Contribution Atelier was recognized among NSoC '26's top 10
+projects. The program has concluded; the project continues as a community
+open-source project.
 
 ## License
 

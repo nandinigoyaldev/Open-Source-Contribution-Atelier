@@ -270,11 +270,14 @@ class OrganizationInvitationViewSet(viewsets.ModelViewSet):
             OrganizationInvitation.STATUS_CANCELLED,
         ):
             raise ValidationError(
-                {"detail": f"Cannot resend an invitation with status '{invitation.status}'."}
+                {
+                    "detail": f"Cannot resend an invitation with status '{invitation.status}'."
+                }
             )
 
         import secrets
         from datetime import timedelta
+
         from django.conf import settings
 
         invitation.token = secrets.token_urlsafe(32)
@@ -334,7 +337,9 @@ class OrganizationInvitationViewSet(viewsets.ModelViewSet):
 
         if invitation.status != OrganizationInvitation.STATUS_PENDING:
             raise ValidationError(
-                {"detail": f"Cannot cancel invitation with status '{invitation.status}'."}
+                {
+                    "detail": f"Cannot cancel invitation with status '{invitation.status}'."
+                }
             )
 
         invitation.status = OrganizationInvitation.STATUS_CANCELLED
@@ -488,7 +493,9 @@ class OrganizationInvitationAcceptView(APIView):
             )
 
             # Invalidate cached organization role for permissions
-            cache.delete(f"user_org_role:{request.user.id}:{invitation.organization_id}")
+            cache.delete(
+                f"user_org_role:{request.user.id}:{invitation.organization_id}"
+            )
 
             OrganizationAuditLog.objects.create(
                 organization_id=invitation.organization_id,
@@ -556,9 +563,7 @@ class OrganizationInvitationDeclineView(APIView):
         invitation.status = OrganizationInvitation.STATUS_DECLINED
         invitation.save(update_fields=["status", "updated_at"])
 
-        actor = (
-            request.user if request.user and request.user.is_authenticated else None
-        )
+        actor = request.user if request.user and request.user.is_authenticated else None
 
         OrganizationAuditLog.objects.create(
             organization_id=invitation.organization_id,
@@ -583,7 +588,4 @@ class OrganizationInvitationDeclineView(APIView):
             summary=f"Invitation #{invitation.id} to {invitation.organization.name} was declined",
         )
 
-        return Response(
-            {"detail": "Invitation declined."}, status=status.HTTP_200_OK
-        )
-
+        return Response({"detail": "Invitation declined."}, status=status.HTTP_200_OK)

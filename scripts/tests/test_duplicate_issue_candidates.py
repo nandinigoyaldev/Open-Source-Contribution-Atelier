@@ -22,7 +22,7 @@ class TestNormalizeTitle(unittest.TestCase):
             "navbar overlaps content",
         )
         self.assertEqual(
-            normalize_title("[NSoC][Feature] Add dark mode"), "add dark mode"
+            normalize_title("[Feature] Add dark mode"), "add dark mode"
         )
 
     def test_empty(self):

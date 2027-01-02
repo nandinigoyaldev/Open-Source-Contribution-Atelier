@@ -31,12 +31,8 @@ invitation_list = OrganizationInvitationViewSet.as_view(
 invitation_detail = OrganizationInvitationViewSet.as_view(
     {"get": "retrieve", "delete": "destroy"}
 )
-invitation_resend = OrganizationInvitationViewSet.as_view(
-    {"post": "resend"}
-)
-invitation_cancel = OrganizationInvitationViewSet.as_view(
-    {"post": "cancel"}
-)
+invitation_resend = OrganizationInvitationViewSet.as_view({"post": "resend"})
+invitation_cancel = OrganizationInvitationViewSet.as_view({"post": "cancel"})
 
 urlpatterns = [
     path(

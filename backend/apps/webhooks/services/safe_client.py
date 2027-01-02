@@ -25,29 +25,31 @@ MAX_RESPONSE_SIZE = 2 * 1024 * 1024  # 2 MB
 # Standard blocked IPv4 and IPv6 networks
 BLOCKED_NETWORKS = [
     # IPv4 Private & Reserved (RFC 1918, RFC 3927, RFC 6598, etc.)
-    ipaddress.ip_network("0.0.0.0/8"),          # Current network (only valid as source)
-    ipaddress.ip_network("10.0.0.0/8"),          # RFC 1918 Private
-    ipaddress.ip_network("100.64.0.0/10"),       # RFC 6598 Shared Address Space (CGNAT)
-    ipaddress.ip_network("127.0.0.0/8"),         # RFC 1122 Loopback
-    ipaddress.ip_network("169.254.0.0/16"),      # RFC 3927 Link-Local & Cloud Metadata (169.254.169.254)
-    ipaddress.ip_network("172.16.0.0/12"),       # RFC 1918 Private
-    ipaddress.ip_network("192.0.0.0/24"),        # RFC 6890 IETF Protocol Assignments
-    ipaddress.ip_network("192.0.2.0/24"),        # RFC 5737 TEST-NET-1
-    ipaddress.ip_network("192.168.0.0/16"),      # RFC 1918 Private
-    ipaddress.ip_network("198.18.0.0/15"),       # RFC 2544 Network Interconnect Benchmarking
-    ipaddress.ip_network("198.51.100.0/24"),     # RFC 5737 TEST-NET-2
-    ipaddress.ip_network("203.0.113.0/24"),      # RFC 5737 TEST-NET-3
-    ipaddress.ip_network("224.0.0.0/4"),         # RFC 5771 Multicast
-    ipaddress.ip_network("240.0.0.0/4"),         # RFC 1112 Reserved / Class E
+    ipaddress.ip_network("0.0.0.0/8"),  # Current network (only valid as source)
+    ipaddress.ip_network("10.0.0.0/8"),  # RFC 1918 Private
+    ipaddress.ip_network("100.64.0.0/10"),  # RFC 6598 Shared Address Space (CGNAT)
+    ipaddress.ip_network("127.0.0.0/8"),  # RFC 1122 Loopback
+    ipaddress.ip_network(
+        "169.254.0.0/16"
+    ),  # RFC 3927 Link-Local & Cloud Metadata (169.254.169.254)
+    ipaddress.ip_network("172.16.0.0/12"),  # RFC 1918 Private
+    ipaddress.ip_network("192.0.0.0/24"),  # RFC 6890 IETF Protocol Assignments
+    ipaddress.ip_network("192.0.2.0/24"),  # RFC 5737 TEST-NET-1
+    ipaddress.ip_network("192.168.0.0/16"),  # RFC 1918 Private
+    ipaddress.ip_network("198.18.0.0/15"),  # RFC 2544 Network Interconnect Benchmarking
+    ipaddress.ip_network("198.51.100.0/24"),  # RFC 5737 TEST-NET-2
+    ipaddress.ip_network("203.0.113.0/24"),  # RFC 5737 TEST-NET-3
+    ipaddress.ip_network("224.0.0.0/4"),  # RFC 5771 Multicast
+    ipaddress.ip_network("240.0.0.0/4"),  # RFC 1112 Reserved / Class E
     ipaddress.ip_network("255.255.255.255/32"),  # Broadcast
     # IPv6 Blocked Ranges
-    ipaddress.ip_network("::/128"),              # Unspecified
-    ipaddress.ip_network("::1/128"),            # Loopback
-    ipaddress.ip_network("100::/64"),            # Discard-only prefix
-    ipaddress.ip_network("2001:db8::/32"),       # Documentation
-    ipaddress.ip_network("fc00::/7"),            # Unique Local Address (ULA / Private)
-    ipaddress.ip_network("fe80::/10"),           # Link-Local
-    ipaddress.ip_network("ff00::/8"),            # Multicast
+    ipaddress.ip_network("::/128"),  # Unspecified
+    ipaddress.ip_network("::1/128"),  # Loopback
+    ipaddress.ip_network("100::/64"),  # Discard-only prefix
+    ipaddress.ip_network("2001:db8::/32"),  # Documentation
+    ipaddress.ip_network("fc00::/7"),  # Unique Local Address (ULA / Private)
+    ipaddress.ip_network("fe80::/10"),  # Link-Local
+    ipaddress.ip_network("ff00::/8"),  # Multicast
 ]
 
 # Explicit cloud metadata IPs
@@ -56,7 +58,7 @@ METADATA_IPS: set[str] = {
     "169.254.169.250",  # Azure scheduled events
     "169.254.169.251",  # Azure wire server
     "169.254.169.253",  # Azure DNS
-    "fd00:ec2::254",    # AWS IPv6 IMDS
+    "fd00:ec2::254",  # AWS IPv6 IMDS
 }
 
 # Blocked hostnames and suffixes
@@ -111,14 +113,13 @@ class PinnedIPAdapter(HTTPAdapter):
         self.original_host = original_host
         super().__init__(**kwargs)
 
-    def init_poolmanager(self, connections: int, maxsize: int, block: bool = False, **pool_kwargs: Any) -> Any:
+    def init_poolmanager(
+        self, connections: int, maxsize: int, block: bool = False, **pool_kwargs: Any
+    ) -> Any:
         pool_kwargs["assert_hostname"] = self.original_host
         pool_kwargs["server_hostname"] = self.original_host
         self.poolmanager = urllib3.PoolManager(
-            num_pools=connections,
-            maxsize=maxsize,
-            block=block,
-            **pool_kwargs
+            num_pools=connections, maxsize=maxsize, block=block, **pool_kwargs
         )
 
 
@@ -152,7 +153,9 @@ class SafeHTTPClient:
         if ip_obj.is_loopback:
             raise BlockedIPError(f"Loopback IP {ip_obj} is blocked.")
         if ip_obj.is_private:
-            raise BlockedIPError(f"Private IP {ip_obj} is blocked (RFC 1918 / RFC 4193).")
+            raise BlockedIPError(
+                f"Private IP {ip_obj} is blocked (RFC 1918 / RFC 4193)."
+            )
         if ip_obj.is_link_local:
             raise BlockedIPError(f"Link-local IP {ip_obj} is blocked.")
         if ip_obj.is_multicast:
@@ -185,7 +188,9 @@ class SafeHTTPClient:
 
         for suffix in BLOCKED_HOST_SUFFIXES:
             if lower_host.endswith(suffix):
-                raise BlockedIPError(f"Hostname '{lower_host}' ends with prohibited domain suffix '{suffix}'.")
+                raise BlockedIPError(
+                    f"Hostname '{lower_host}' ends with prohibited domain suffix '{suffix}'."
+                )
 
         # Check if the hostname is directly an IP literal
         is_ip = False
@@ -202,7 +207,9 @@ class SafeHTTPClient:
         try:
             addr_info = socket.getaddrinfo(hostname, port, type=socket.SOCK_STREAM)
         except socket.gaierror as err:
-            raise DNSResolutionError(f"DNS resolution failed for hostname '{hostname}': {err}") from err
+            raise DNSResolutionError(
+                f"DNS resolution failed for hostname '{hostname}': {err}"
+            ) from err
 
         if not addr_info:
             raise DNSResolutionError(f"No DNS records found for hostname '{hostname}'.")
@@ -226,7 +233,9 @@ class SafeHTTPClient:
         split = urlsplit(url)
         scheme = split.scheme.lower()
         if scheme not in ("http", "https"):
-            raise InvalidSchemeError(f"Prohibited URL scheme '{scheme}'. Only http and https are allowed.")
+            raise InvalidSchemeError(
+                f"Prohibited URL scheme '{scheme}'. Only http and https are allowed."
+            )
 
         hostname = split.hostname
         if not hostname:
@@ -239,13 +248,15 @@ class SafeHTTPClient:
         pinned_host = f"[{pinned_ip}]" if ":" in pinned_ip else pinned_ip
         pinned_netloc = f"{pinned_host}:{port}" if split.port else pinned_host
 
-        pinned_url = urlunsplit((
-            split.scheme,
-            pinned_netloc,
-            split.path or "/",
-            split.query,
-            split.fragment,
-        ))
+        pinned_url = urlunsplit(
+            (
+                split.scheme,
+                pinned_netloc,
+                split.path or "/",
+                split.query,
+                split.fragment,
+            )
+        )
 
         return pinned_ip, hostname, port, pinned_url
 
@@ -262,7 +273,15 @@ class SafeHTTPClient:
         """
         Safely execute an HTTP POST request with SSRF validation and DNS rebinding protection.
         """
-        return cls.request("POST", url, data=data, json=json, headers=headers, timeout=timeout, **kwargs)
+        return cls.request(
+            "POST",
+            url,
+            data=data,
+            json=json,
+            headers=headers,
+            timeout=timeout,
+            **kwargs,
+        )
 
     @classmethod
     def request(
@@ -284,13 +303,19 @@ class SafeHTTPClient:
         # Enforce payload size cap
         if data is not None:
             if isinstance(data, (bytes, bytearray)) and len(data) > MAX_PAYLOAD_SIZE:
-                raise PayloadTooLargeError(f"Payload size {len(data)} bytes exceeds limit {MAX_PAYLOAD_SIZE}")
+                raise PayloadTooLargeError(
+                    f"Payload size {len(data)} bytes exceeds limit {MAX_PAYLOAD_SIZE}"
+                )
             elif isinstance(data, str) and len(data.encode("utf-8")) > MAX_PAYLOAD_SIZE:
-                raise PayloadTooLargeError(f"Payload size exceeds limit {MAX_PAYLOAD_SIZE}")
+                raise PayloadTooLargeError(
+                    f"Payload size exceeds limit {MAX_PAYLOAD_SIZE}"
+                )
 
         req_headers = dict(headers or {})
         # Ensure Host header matches original target hostname
-        req_headers.setdefault("Host", f"{hostname}:{port}" if port not in (80, 443) else hostname)
+        req_headers.setdefault(
+            "Host", f"{hostname}:{port}" if port not in (80, 443) else hostname
+        )
 
         # Cap timeout
         effective_timeout = min(float(timeout or DEFAULT_TIMEOUT), MAX_TIMEOUT)

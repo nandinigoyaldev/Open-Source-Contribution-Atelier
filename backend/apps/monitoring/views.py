@@ -2,13 +2,21 @@ import threading
 from datetime import timedelta
 
 from django.core.management import call_command
-from django.db import models
+from django.db import models, transaction
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
+from rest_framework.generics import ListAPIView
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.audit.admin_events import record_admin_event, target_type_for
+from apps.audit.models import AuditEvent
+from apps.core.dlq import replay_dead_letter_entry
+from apps.core.models import FailedTaskLedger
+from apps.core.serializers import FailedTaskLedgerSerializer
 from apps.monitoring import job_ops
 from apps.monitoring.celery_monitor import get_celery_stats, get_task_type_stats
 from apps.monitoring.models import BackupVerification, TaskRun
@@ -101,6 +109,96 @@ class TriggerTaskView(APIView):
                 "message": f"Celery task '{task_name}' dispatched successfully to background queue.",
             },
             status=status.HTTP_202_ACCEPTED,
+        )
+
+
+class DLQListView(ListAPIView):
+    permission_classes = [permissions.IsAdminUser]
+    serializer_class = FailedTaskLedgerSerializer
+
+    def get_queryset(self):
+        status_filter = (
+            self.request.query_params.get("status", FailedTaskLedger.STATUS_DEAD)
+            .strip()
+            .lower()
+        )
+        valid_statuses = {value for value, _ in FailedTaskLedger.STATUS_CHOICES}
+        if status_filter not in valid_statuses:
+            raise ValidationError(
+                {"status": f"Choose one of: {', '.join(sorted(valid_statuses))}."}
+            )
+        return FailedTaskLedger.objects.filter(status=status_filter)
+
+
+class DLQReplayView(APIView):
+    permission_classes = [permissions.IsAdminUser]
+
+    def post(self, request, task_id):
+        with transaction.atomic():
+            entry = get_object_or_404(
+                FailedTaskLedger.objects.select_for_update(), task_id=task_id
+            )
+            if entry.status != FailedTaskLedger.STATUS_DEAD:
+                return Response(
+                    {"detail": "Only dead-lettered tasks can be replayed."},
+                    status=status.HTTP_409_CONFLICT,
+                )
+
+            replayed, message, replayed_task_id = replay_dead_letter_entry(entry)
+            if not replayed:
+                return Response({"detail": message}, status=status.HTTP_409_CONFLICT)
+
+            record_admin_event(
+                operation="celery_dlq.replayed",
+                action=AuditEvent.ACTION_UPDATED,
+                target_type=target_type_for(entry),
+                target_id=entry.pk,
+                request=request,
+                payload={
+                    "task_id": entry.task_id,
+                    "replayed_task_id": replayed_task_id,
+                },
+            )
+
+        return Response(
+            {
+                "status": FailedTaskLedger.STATUS_REPLAYED,
+                "task_id": entry.task_id,
+                "replayed_task_id": replayed_task_id,
+                "detail": message,
+            },
+            status=status.HTTP_202_ACCEPTED,
+        )
+
+
+class DLQPurgeView(APIView):
+    permission_classes = [permissions.IsAdminUser]
+
+    def post(self, request, task_id):
+        with transaction.atomic():
+            entry = get_object_or_404(
+                FailedTaskLedger.objects.select_for_update(), task_id=task_id
+            )
+            if entry.status != FailedTaskLedger.STATUS_DEAD:
+                return Response(
+                    {"detail": "Only dead-lettered tasks can be purged."},
+                    status=status.HTTP_409_CONFLICT,
+                )
+
+            entry.status = FailedTaskLedger.STATUS_PURGED
+            entry.save(update_fields=["status", "updated_at"])
+            record_admin_event(
+                operation="celery_dlq.purged",
+                action=AuditEvent.ACTION_UPDATED,
+                target_type=target_type_for(entry),
+                target_id=entry.pk,
+                request=request,
+                payload={"task_id": entry.task_id},
+            )
+
+        return Response(
+            {"status": entry.status, "task_id": entry.task_id},
+            status=status.HTTP_200_OK,
         )
 
 

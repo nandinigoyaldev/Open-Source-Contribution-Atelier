@@ -41,6 +41,7 @@ class ModeratedNote:
 @dataclass
 class NoteModerationQueue:
     """Manages pending notes, moderator decisions, filtering, pagination, and author notifications."""
+
     _notes: Dict[str, ModeratedNote] = field(default_factory=dict)
 
     def submit_note(
@@ -75,7 +76,8 @@ class NoteModerationQueue:
         if page < 1 or page_size < 1:
             raise ValueError("page and page_size must be positive integers")
         pending = [
-            n for n in self._notes.values()
+            n
+            for n in self._notes.values()
             if n.status == "pending" and (reason is None or n.flag_reason == reason)
         ]
         total = len(pending)
@@ -110,7 +112,9 @@ class NoteModerationQueue:
         note.status = "approved" if action == "approve" else "rejected"
         note.decision_reason = reason
         note.decided_by = moderator_id
-        note.decided_at = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat()
+        note.decided_at = (
+            (now or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat()
+        )
 
         notify_author(
             note.author_id,
